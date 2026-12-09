@@ -1,6 +1,7 @@
 # Rust / Cargo build outputs
 /target/
 src-tauri/target/
+src-tauri/gen/schemas/
 **/*.rs.bk
 
 # Frontend build outputs & dependencies (managed by Vite/Node)

@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { getLocaleDirection, type LocaleCode } from '@/lib/i18n';
+import { getLocaleDirection, translate, type LocaleCode } from '@/lib/i18n';
 
 export type ThemeMode = 'light' | 'dark';
 
@@ -223,20 +223,18 @@ export const useAppStore = create<AppState>((set, get) => ({
     }));
 
     if (prevPower || prevRunning > 0) {
-      const groupName = get().activeGroup.name;
-      get().addToast({
+      const state = get();
+      const groupName = state.activeGroup.name;
+      state.addToast({
         tone: 'undo',
-        title: get().language === 'id' ? 'Stack aktif dihentikan' : 'Active stack stopped',
-        description:
-          get().language === 'id'
-            ? `Semua layanan di ${groupName} dihentikan dengan aman. Tekan Ctrl+Z untuk membatalkan.`
-            : `All services in ${groupName} were stopped cleanly. Press Ctrl+Z to undo.`,
+        title: translate(state.language, 'toast.stackStoppedTitle'),
+        description: translate(state.language, 'toast.stackStoppedDesc', { group: groupName }),
         durationMs: 8000,
         onUndo: () => {
-          set((state) => ({
+          set((curr) => ({
             masterPowerOn: prevPower,
             activeGroup: {
-              ...state.activeGroup,
+              ...curr.activeGroup,
               runningCount: prevRunning,
             },
           }));

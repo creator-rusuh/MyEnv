@@ -4,11 +4,11 @@ version.workspace = true
 edition.workspace = true
 license.workspace = true
 authors.workspace = true
+repository.workspace = true
 description = "Core configuration, paths, error envelope, CLI dispatch, platform abstraction, and SQLite v1.5 schema for MyEnv."
 
 [features]
-default = []
-# Enable real rusqlite migration execution once MSVC Build Tools / MinGW-w64 C compiler is available.
+default = ["sqlite-bundled"]
 sqlite-bundled = ["dep:rusqlite"]
 
 [dependencies]

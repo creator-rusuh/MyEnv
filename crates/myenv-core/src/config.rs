@@ -13,60 +13,36 @@ pub const DEFAULT_DUMPS_TCP_PORT: u16 = 9912;
 pub const DEFAULT_DUMPS_HTTP_PORT: u16 = 9913;
 pub const DEFAULT_MODERN_POPOVER_SIZE: [u32; 2] = [320, 480];
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum ThemeMode {
+    #[default]
     Light,
     Dark,
     System,
 }
 
-impl Default for ThemeMode {
-    fn default() -> Self {
-        Self::Light
-    }
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum PrivilegeMode {
+    #[default]
     HelperDaemon,
     OnDemandUac,
 }
 
-impl Default for PrivilegeMode {
-    fn default() -> Self {
-        Self::HelperDaemon
-    }
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum TrayStyle {
+    #[default]
     Classic,
     ModernPopover,
 }
 
-impl Default for TrayStyle {
-    fn default() -> Self {
-        Self::Classic
-    }
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct PrivilegeSettings {
     pub mode: PrivilegeMode,
     pub helper_installed: bool,
-}
-
-impl Default for PrivilegeSettings {
-    fn default() -> Self {
-        Self {
-            mode: PrivilegeMode::HelperDaemon,
-            helper_installed: false,
-        }
-    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -447,9 +423,11 @@ mod tests {
         assert_eq!(initial, Settings::default());
 
         // First write
-        let mut updated = Settings::default();
-        updated.language = "id".to_string();
-        updated.theme = ThemeMode::Dark;
+        let mut updated = Settings {
+            language: "id".to_string(),
+            theme: ThemeMode::Dark,
+            ..Settings::default()
+        };
         updated.save_atomic(&path).unwrap();
 
         let loaded = Settings::load_from_path(&path).unwrap();

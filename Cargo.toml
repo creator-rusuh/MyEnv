@@ -5,12 +5,8 @@ members = [
     "crates/myenv-services",
     "crates/myenv-helper",
     "crates/myenv-mcp-stdio",
+    "src-tauri",
 ]
-# `src-tauri` is temporarily excluded from default workspace builds on this host
-# because only `x86_64-pc-windows-gnu` with self-contained `rust-lld` is present
-# (no MSVC Build Tools / MinGW-w64 `gcc`/`windres` yet for Tauri Win32 resources).
-# Move `"src-tauri"` into `members` once MSVC Build Tools or MinGW-w64 is installed.
-exclude = ["src-tauri"]
 
 [workspace.package]
 version = "1.0.0"

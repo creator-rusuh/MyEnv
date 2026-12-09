@@ -294,7 +294,7 @@ fn has_legacy_shell_command_column(table_body_lower: &str) -> bool {
     false
 }
 
-/// Real SQLite migration runner compiled when `--features sqlite-bundled` is enabled.
+/// Real SQLite migration runner (enabled by default via `sqlite-bundled`).
 #[cfg(feature = "sqlite-bundled")]
 pub mod sqlite_runner {
     use super::*;
@@ -320,7 +320,7 @@ pub mod sqlite_runner {
         Ok(conn)
     }
 
-    fn apply_init_migration(conn: &Connection) -> MyEnvResult<()> {
+    pub fn apply_init_migration(conn: &Connection) -> MyEnvResult<()> {
         conn.execute_batch(MIGRATION_0001_INIT)
             .map_err(|e| MyEnvError::internal(format!("Failed executing 0001_init.sql: {e}")))?;
         let now = crate::utc_now_rfc3339();
@@ -362,5 +362,318 @@ mod tests {
         let no_wal = MIGRATION_0001_INIT.replace("PRAGMA journal_mode = WAL;", "");
         let err = verify_migration_sql(&no_wal).unwrap_err();
         assert_eq!(err.code, ErrorCode::ErrConfigSyntaxInvalid);
+    }
+
+    #[cfg(feature = "sqlite-bundled")]
+    mod sqlite_integration_tests {
+        use super::*;
+        use rusqlite::params;
+        use std::env;
+        use std::fs;
+        use std::path::PathBuf;
+
+        struct TempDirGuard(PathBuf);
+
+        impl Drop for TempDirGuard {
+            fn drop(&mut self) {
+                let _ = fs::remove_dir_all(&self.0);
+            }
+        }
+
+        #[test]
+        fn sqlite_file_backed_wal_mode_and_idempotent_migrations() {
+            let dir = TempDirGuard(
+                env::temp_dir().join(format!("myenv-sqlite-wal-{}", crate::new_uuid_v4())),
+            );
+            let db_path = dir.0.join("myenv.db");
+
+            let conn = sqlite_runner::run_migrations(&db_path).unwrap();
+
+            let journal_mode: String = conn
+                .pragma_query_value(None, "journal_mode", |row| row.get(0))
+                .unwrap();
+            assert_eq!(journal_mode.to_ascii_lowercase(), "wal");
+
+            let foreign_keys: i64 = conn
+                .pragma_query_value(None, "foreign_keys", |row| row.get(0))
+                .unwrap();
+            assert_eq!(foreign_keys, 1);
+
+            for &table in REQUIRED_TABLES {
+                let count: i64 = conn
+                    .query_row(
+                        "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = ?1",
+                        params![table],
+                        |row| row.get(0),
+                    )
+                    .unwrap();
+                assert_eq!(count, 1, "Expected table '{table}' to exist");
+            }
+
+            for &vtable in REQUIRED_VIRTUAL_TABLES {
+                let count: i64 = conn
+                    .query_row(
+                        "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = ?1",
+                        params![vtable],
+                        |row| row.get(0),
+                    )
+                    .unwrap();
+                assert_eq!(count, 1, "Expected FTS5 table '{vtable}' to exist");
+            }
+
+            for &trigger in REQUIRED_TRIGGERS {
+                let count: i64 = conn
+                    .query_row(
+                        "SELECT COUNT(*) FROM sqlite_master WHERE type = 'trigger' AND name = ?1",
+                        params![trigger],
+                        |row| row.get(0),
+                    )
+                    .unwrap();
+                assert_eq!(count, 1, "Expected FTS5 trigger '{trigger}' to exist");
+            }
+
+            // Re-applying on an open connection must be idempotent.
+            sqlite_runner::apply_init_migration(&conn).unwrap();
+            drop(conn);
+
+            // Re-opening and migrating a second time on disk must also be idempotent.
+            let conn2 = sqlite_runner::run_migrations(&db_path).unwrap();
+            let journal_mode2: String = conn2
+                .pragma_query_value(None, "journal_mode", |row| row.get(0))
+                .unwrap();
+            assert_eq!(journal_mode2.to_ascii_lowercase(), "wal");
+
+            let migration_count: i64 = conn2
+                .query_row(
+                    "SELECT COUNT(*) FROM schema_migrations WHERE version = 1 AND name = '0001_init'",
+                    [],
+                    |row| row.get(0),
+                )
+                .unwrap();
+            assert_eq!(migration_count, 1);
+
+            drop(conn2);
+        }
+
+        #[test]
+        fn sqlite_enforces_foreign_keys_and_cascades() {
+            let conn = sqlite_runner::run_migrations_in_memory().unwrap();
+            let now = crate::utc_now_rfc3339();
+
+            let fk_enabled: i64 = conn
+                .pragma_query_value(None, "foreign_keys", |row| row.get(0))
+                .unwrap();
+            assert_eq!(fk_enabled, 1);
+
+            // Inserting a child site_process for a nonexistent site must fail FK check.
+            let fk_err = conn
+                .execute(
+                    "INSERT INTO site_processes (id, site_id, kind, name, executable, args_json)
+                     VALUES (?1, ?2, 'queue_worker', 'horizon', 'php.exe', '[\"artisan\",\"horizon\"]')",
+                    params!["proc-orphan", "missing-site"],
+                )
+                .unwrap_err();
+            assert!(
+                fk_err.to_string().contains("FOREIGN KEY"),
+                "Expected FOREIGN KEY constraint error, got: {fk_err}"
+            );
+
+            // Insert valid parent site + child process, then verify ON DELETE CASCADE.
+            conn.execute(
+                "INSERT INTO sites (id, domain, root_path, doc_root, created_at, updated_at)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+                params![
+                    "site-1",
+                    "shop.test",
+                    r"C:\Sites\shop",
+                    r"C:\Sites\shop\public",
+                    &now,
+                    &now
+                ],
+            )
+            .unwrap();
+
+            conn.execute(
+                "INSERT INTO site_processes (id, site_id, kind, name, executable, args_json)
+                 VALUES (?1, ?2, 'queue_worker', 'horizon', 'php.exe', '[\"artisan\",\"horizon\"]')",
+                params!["proc-1", "site-1"],
+            )
+            .unwrap();
+
+            conn.execute("DELETE FROM sites WHERE id = ?1", params!["site-1"])
+                .unwrap();
+
+            let remaining: i64 = conn
+                .query_row(
+                    "SELECT COUNT(*) FROM site_processes WHERE site_id = ?1",
+                    params!["site-1"],
+                    |row| row.get(0),
+                )
+                .unwrap();
+            assert_eq!(remaining, 0);
+        }
+
+        #[test]
+        fn sqlite_fts5_ai_memories_triggers_sync_insert_update_delete() {
+            let conn = sqlite_runner::run_migrations_in_memory().unwrap();
+            let now = crate::utc_now_rfc3339();
+
+            // INSERT -> ai_memories_ai trigger populates ai_memories_fts
+            conn.execute(
+                "INSERT INTO ai_memories (id, scope, project_path, category, title, content, tags_json, created_at, updated_at)
+                 VALUES (?1, 'project', ?2, 'procedure', ?3, ?4, ?5, ?6, ?7)",
+                params![
+                    "mem-1",
+                    r"D:\Projects\MyEnv",
+                    "PostgreSQL WAL Tuning",
+                    "Configure checkpoint timeout and shared buffers for local Laravel workflows",
+                    r#"["postgresql","wal"]"#,
+                    &now,
+                    &now
+                ],
+            )
+            .unwrap();
+
+            // Porter stemmer matches "checkpoints" -> "checkpoint"
+            let matched_ids: Vec<String> = conn
+                .prepare(
+                    "SELECT m.id FROM ai_memories m
+                     JOIN ai_memories_fts f ON m.rowid = f.rowid
+                     WHERE ai_memories_fts MATCH ?1",
+                )
+                .unwrap()
+                .query_map(params!["checkpoints"], |row| row.get(0))
+                .unwrap()
+                .collect::<Result<Vec<_>, _>>()
+                .unwrap();
+            assert_eq!(matched_ids, vec!["mem-1"]);
+
+            // UPDATE -> ai_memories_au trigger replaces indexed content
+            conn.execute(
+                "UPDATE ai_memories SET content = ?1, updated_at = ?2 WHERE id = ?3",
+                params![
+                    "Configure InnoDB buffer pool size for MariaDB local snapshots",
+                    &now,
+                    "mem-1"
+                ],
+            )
+            .unwrap();
+
+            let old_match_count: i64 = conn
+                .query_row(
+                    "SELECT COUNT(*) FROM ai_memories_fts WHERE ai_memories_fts MATCH 'checkpoints'",
+                    [],
+                    |row| row.get(0),
+                )
+                .unwrap();
+            assert_eq!(old_match_count, 0);
+
+            let new_match_count: i64 = conn
+                .query_row(
+                    "SELECT COUNT(*) FROM ai_memories_fts WHERE ai_memories_fts MATCH 'innodb'",
+                    [],
+                    |row| row.get(0),
+                )
+                .unwrap();
+            assert_eq!(new_match_count, 1);
+
+            // DELETE -> ai_memories_ad trigger removes entry from FTS5 index
+            conn.execute("DELETE FROM ai_memories WHERE id = ?1", params!["mem-1"])
+                .unwrap();
+
+            let after_delete_count: i64 = conn
+                .query_row(
+                    "SELECT COUNT(*) FROM ai_memories_fts WHERE ai_memories_fts MATCH 'innodb'",
+                    [],
+                    |row| row.get(0),
+                )
+                .unwrap();
+            assert_eq!(after_delete_count, 0);
+        }
+
+        #[test]
+        fn sqlite_db_snapshots_check_constraint_accepts_all_six_engines_and_rejects_invalid() {
+            let conn = sqlite_runner::run_migrations_in_memory().unwrap();
+            let now = crate::utc_now_rfc3339();
+
+            for (idx, &engine) in PORTABLE_DB_ENGINES.iter().enumerate() {
+                conn.execute(
+                    "INSERT INTO db_snapshots (id, site_id, engine, database_name, label, file_path, is_pre_restore_safety, size_bytes, created_at)
+                     VALUES (?1, NULL, ?2, 'app_db', 'pre-migration', ?3, 1, 4096, ?4)",
+                    params![
+                        format!("snap-{idx}"),
+                        engine,
+                        format!(r"C:\MyEnv\snapshots\{engine}.bak"),
+                        &now
+                    ],
+                )
+                .unwrap_or_else(|e| panic!("Expected engine '{engine}' to be accepted: {e}"));
+            }
+
+            let count: i64 = conn
+                .query_row("SELECT COUNT(*) FROM db_snapshots", [], |row| row.get(0))
+                .unwrap();
+            assert_eq!(count, PORTABLE_DB_ENGINES.len() as i64);
+
+            for invalid_engine in ["oracle", "mssql", "clickhouse"] {
+                let err = conn
+                    .execute(
+                        "INSERT INTO db_snapshots (id, site_id, engine, database_name, label, file_path, is_pre_restore_safety, size_bytes, created_at)
+                         VALUES (?1, NULL, ?2, 'app_db', 'bad', 'bad.bak', 0, 0, ?3)",
+                        params![format!("snap-bad-{invalid_engine}"), invalid_engine, &now],
+                    )
+                    .unwrap_err();
+                assert!(
+                    err.to_string().contains("CHECK"),
+                    "Expected CHECK constraint error for engine '{invalid_engine}', got: {err}"
+                );
+            }
+        }
+
+        #[test]
+        fn sqlite_mcp_audit_logs_check_constraint_accepts_timeout_denied_and_rejects_invalid() {
+            let conn = sqlite_runner::run_migrations_in_memory().unwrap();
+            let now = crate::utc_now_rfc3339();
+
+            let valid_outcomes = [
+                "auto",
+                "allow_once",
+                "always_allow",
+                "denied",
+                "timeout_denied",
+                "disabled",
+            ];
+            for (idx, outcome) in valid_outcomes.iter().enumerate() {
+                conn.execute(
+                    "INSERT INTO mcp_audit_logs (id, client_name, tool_name, arguments_redacted_json, approval_outcome, status, duration_ms, created_at)
+                     VALUES (?1, 'claude-code', 'db_restore_snapshot', '{}', ?2, 'ok', 15, ?3)",
+                    params![format!("audit-{idx}"), outcome, &now],
+                )
+                .unwrap_or_else(|e| panic!("Expected outcome '{outcome}' to be accepted: {e}"));
+            }
+
+            let count: i64 = conn
+                .query_row(
+                    "SELECT COUNT(*) FROM mcp_audit_logs WHERE approval_outcome = 'timeout_denied'",
+                    [],
+                    |row| row.get(0),
+                )
+                .unwrap();
+            assert_eq!(count, 1);
+
+            for invalid_outcome in ["bypassed", "approved", "timeout"] {
+                let err = conn
+                    .execute(
+                        "INSERT INTO mcp_audit_logs (id, client_name, tool_name, arguments_redacted_json, approval_outcome, status, duration_ms, created_at)
+                         VALUES (?1, 'claude-code', 'db_restore_snapshot', '{}', ?2, 'error', 0, ?3)",
+                        params![format!("audit-bad-{invalid_outcome}"), invalid_outcome, &now],
+                    )
+                    .unwrap_err();
+                assert!(
+                    err.to_string().contains("CHECK"),
+                    "Expected CHECK constraint error for outcome '{invalid_outcome}', got: {err}"
+                );
+            }
+        }
     }
 }

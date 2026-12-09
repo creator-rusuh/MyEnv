@@ -44,17 +44,12 @@ pub const RESERVED_V2_LOCAL_CLUSTERS_BAND: RangeInclusive<u16> = 13300..=13999;
 pub const RESERVED_V2_STAGING_TUNNELS_BAND: RangeInclusive<u16> = 23300..=23999;
 pub const RESERVED_V2_PROD_TUNNELS_BAND: RangeInclusive<u16> = 33300..=33999;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum PortProtocol {
+    #[default]
     Tcp,
     Udp,
-}
-
-impl Default for PortProtocol {
-    fn default() -> Self {
-        Self::Tcp
-    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]

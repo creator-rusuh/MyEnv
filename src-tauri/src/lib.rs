@@ -68,3 +68,25 @@ pub fn run() {
         .run(tauri::generate_context!())
         .expect("error while running MyEnv Tauri application");
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn db_verify_schema_command_validates_v15_ddl() {
+        let report = db_verify_schema().unwrap();
+        assert!(report.wal_pragma_present);
+        assert!(report.foreign_keys_pragma_present);
+        assert_eq!(report.verified_virtual_tables, vec!["ai_memories_fts"]);
+    }
+
+    #[test]
+    fn default_port_registry_initializes_without_collisions() {
+        let registry = GlobalPortRegistry::with_v1_defaults();
+        let allocations = registry.list_allocations();
+        assert!(!allocations.is_empty());
+        assert!(allocations.iter().any(|a| a.owner_id == "mysql" && a.port == 3306));
+        assert!(allocations.iter().any(|a| a.owner_id == "mariadb" && a.port == 3307));
+    }
+}

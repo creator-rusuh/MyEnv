@@ -11,9 +11,9 @@ fn main() {
     // run cleanly with minimal RAM and zero WebView2 overhead.
     let result = dispatch_cli_mode(
         args,
-        || myenv_helper::run_daemon(),
+        myenv_helper::run_daemon,
         |request_file| myenv_helper::run_oneshot(&request_file),
-        || myenv_mcp_stdio::run_stdio_bridge(),
+        myenv_mcp_stdio::run_stdio_bridge,
         || {
             myenv_app_lib::run();
             Ok(0)

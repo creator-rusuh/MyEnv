@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024" fill="none">
+  <!-- MyEnv v1.5 Precision Workstation App Icon — Logo/StackedTerminalNode -->
+  <!-- Rounded-square dark slate surface with crisp inner ring for Windows 11 Light & Dark taskbars -->
+  <rect x="32" y="32" width="960" height="960" rx="224" fill="#0F172A" />
+  <rect
+    x="44"
+    y="44"
+    width="936"
+    height="936"
+    rx="212"
+    fill="none"
+    stroke="#1E293B"
+    stroke-width="24"
+  />
+  <rect
+    x="36"
+    y="36"
+    width="952"
+    height="952"
+    rx="220"
+    fill="none"
+    stroke="#334155"
+    stroke-opacity="0.55"
+    stroke-width="8"
+  />
+
+  <!-- Canonical 16x16 StackedTerminalNode grid scaled 52x and centered (+96, +96) -->
+  <g transform="translate(96, 96) scale(52)">
+    <!-- Symmetrical top & bottom stack bars (y=2..4 and y=12..14) -->
+    <rect x="2" y="2" width="12" height="2" rx="1" fill="#F8FAFC" />
+    <rect x="2" y="12" width="12" height="2" rx="1" fill="#F8FAFC" />
+    <!-- Central terminal node chevron >_ in Sky Blue accent -->
+    <path
+      d="M3 6.2 5.8 8 3 9.8"
+      stroke="#38BDF8"
+      stroke-width="1.6"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+    />
+    <path
+      d="M7.5 9.5H13"
+      stroke="#38BDF8"
+      stroke-width="1.6"
+      stroke-linecap="round"
+    />
+  </g>
+</svg>
