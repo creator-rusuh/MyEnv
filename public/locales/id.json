@@ -1,0 +1,148 @@
+{
+  "app": {
+    "name": "MyEnv",
+    "version": "v1.0.0",
+    "tagline": "Lingkungan pengembangan full-stack dan AI lokal"
+  },
+  "titlebar": {
+    "collapseSidebar": "Ciutkan bilah samping (Ctrl+B)",
+    "expandSidebar": "Luaskan bilah samping (Ctrl+B)",
+    "switchLanguage": "Ganti bahasa antarmuka",
+    "languageCode": "ID",
+    "switchToDark": "Beralih ke mode gelap Neutral Graphite",
+    "switchToLight": "Beralih ke mode terang Architectural Light",
+    "minimize": "Kecilkan jendela",
+    "maximize": "Maksimalkan jendela",
+    "restore": "Pulihkan ukuran jendela",
+    "closeToTray": "Tutup ke system tray"
+  },
+  "nav": {
+    "groupPrimary": "Ruang kerja",
+    "groupStack": "Stack & runtime",
+    "groupDebug": "Debug & otomasi",
+    "dashboard": "Dashboard",
+    "startupGroups": "Startup Groups",
+    "sites": "Sites",
+    "services": "Services",
+    "databases": "Databases",
+    "network": "Network",
+    "environment": "Environment",
+    "debug": "Debug",
+    "cron": "Cron",
+    "aiMcp": "AI & MCP",
+    "settings": "Pengaturan"
+  },
+  "health": {
+    "runningSummary": "{count} berjalan · MCP :{port}",
+    "stoppedSummary": "Stack berhenti · MCP :{port}",
+    "daemonActive": "Helper daemon aktif",
+    "uacMode": "Mode UAC sesuai kebutuhan",
+    "degraded": "Helper terdegradasi"
+  },
+  "header": {
+    "openStartupGroups": "Buka Startup Groups",
+    "masterStackToggle": "Alihkan daya stack aktif",
+    "stopAll": "Hentikan semua",
+    "reapply": "Terapkan ulang",
+    "reload": "Muat ulang",
+    "terminal": "Terminal",
+    "toolbox": "Toolbox",
+    "moreActions": "Aksi header lainnya",
+    "commandPalette": "Palet perintah"
+  },
+  "toast": {
+    "dismiss": "Tutup notifikasi",
+    "undo": "Batalkan",
+    "stackStoppedTitle": "Stack aktif dihentikan",
+    "stackStoppedDesc": "Semua layanan di {group} dihentikan dengan aman. Tekan Ctrl+Z untuk membatalkan.",
+    "stackStartedTitle": "Stack aktif dijalankan",
+    "stackStartedDesc": "Layanan di {group} berjalan pada port lokal.",
+    "stackRestoredTitle": "Status stack dipulihkan",
+    "stackRestoredDesc": "Status layanan sebelumnya untuk {group} telah dikembalikan.",
+    "reapplySuccess": "Konfigurasi diterapkan ulang ke seluruh layanan lokal.",
+    "reloadSuccess": "Server web dimuat ulang dengan bersih."
+  },
+  "modal": {
+    "close": "Tutup dialog",
+    "cancel": "Batal",
+    "confirm": "Konfirmasi",
+    "typeToConfirm": "Ketik {token} untuk mengaktifkan aksi destruktif ini",
+    "inputPlaceholder": "Masukkan teks konfirmasi persis"
+  },
+  "terminal": {
+    "title": "Terminal PTY tersemat",
+    "subtitle": "Shell ConPTY · tombol Esc diteruskan ke Vim/CLI",
+    "close": "Tutup terminal (Ctrl+J)",
+    "clear": "Bersihkan buffer",
+    "promptPlaceholder": "Ketik perintah (mis. php -v, myenv status)..."
+  },
+  "toolbox": {
+    "title": "Developer toolbox",
+    "subtitle": "10 utilitas luring · state dipertahankan di memori",
+    "close": "Tutup toolbox (Esc)",
+    "searchPlaceholder": "Saring 10 alat (tekan /)",
+    "searchLabel": "Cari alat developer",
+    "emptySearch": "Tidak ada alat yang cocok dengan pencarian Anda.",
+    "resetFilter": "Reset filter",
+    "inputLabel": "Data masukan",
+    "outputLabel": "Hasil langsung",
+    "tools": {
+      "playground": "Code playground",
+      "json": "Pemformat JSON / YAML",
+      "codec": "Base64 / URL / JWT",
+      "hash": "Hash & UUID v7",
+      "regex": "Penguji regex",
+      "timestamp": "Pengurai timestamp",
+      "envDiff": "Pembanding .env",
+      "ports": "Inspektor port & proses",
+      "chmodCron": "Bantuan chmod & cron",
+      "qr": "QR URL lokal"
+    }
+  },
+  "palette": {
+    "title": "Palet perintah",
+    "placeholder": "Lompat ke layar, site, layanan, atau aksi...",
+    "searchLabel": "Pencarian palet perintah",
+    "hintTab": "Tab pindah fokus · Enter jalankan · Esc tutup",
+    "sectionNavigation": "Navigasi",
+    "sectionActions": "Aksi cepat",
+    "noResults": "Tidak ada perintah yang cocok.",
+    "actionToggleTheme": "Alihkan tema terang dan gelap",
+    "actionToggleSidebar": "Alihkan lebar bilah samping",
+    "actionOpenTerminal": "Buka terminal PTY tersemat",
+    "actionOpenToolbox": "Buka developer toolbox"
+  },
+  "dashboard": {
+    "topologyTitle": "Topologi stack lokal",
+    "topologySubtitle": "Stasiun kerja terang arsitektural · runtime native Windows biner tunggal",
+    "runningServices": "Layanan berjalan",
+    "activeSites": "Situs lokal aktif",
+    "hybridLogTitle": "Pratinjau stream log langsung",
+    "demoControlsTitle": "Kontrol verifikasi Fase 0",
+    "demoUndoBtn": "Uji toast undo (8d)",
+    "demoConfirmBtn": "Uji modal konfirmasi ketik",
+    "demoConfirmTitle": "Hapus basis data shop_local",
+    "demoConfirmDesc": "Aksi ini menghapus skema lokal sambil tetap menjaga snapshot di folder backups/.",
+    "demoConfirmAction": "Hapus basis data",
+    "statusRunning": "Berjalan",
+    "statusStopped": "Berhenti",
+    "statusWarning": "Peringatan port",
+    "statusReady": "Siap"
+  },
+  "routes": {
+    "phaseBadge": "Shell Fase 0 siap",
+    "previewNotice": "Mode pratinjau browser aktif (jembatan IPC Tauri memakai fallback lokal yang aman).",
+    "descriptions": {
+      "startup-groups": "Kelola grup multi-layanan berurutan, profil bawaan, dan deteksi konflik port.",
+      "sites": "Kelola situs HTTPS .test lokal, folder parkir, sinkronisasi myenv.json, dan detail runtime per situs.",
+      "services": "Pasang dan kelola 33 layanan bawaan native, editor konfigurasi dua mode, dan modul kustom non-shell.",
+      "databases": "Jalankan 6 mesin basis data portabel mandiri dengan snapshot pra-pulih dan konfirmasi hapus bertipe.",
+      "network": "Kelola tunnel Cloudflared, blok Windows Hosts, DNS lokal :53, proxy HTTP/SOCKS5, dan Root CA rcgen.",
+      "environment": "Atur daftar izin otomatis .myenv CLI, hook PowerShell dan Git Bash, urutan PATH, serta importer stack.",
+      "debug": "Pantau log ring-buffer langsung, dump SQL N+1, dan antarmuka Mailpit terisolasi dalam satu hub.",
+      "cron": "Jadwalkan tugas lokal tanpa hak istimewa serta tinjau riwayat eksekusi terbaru.",
+      "ai-mcp": "Kendalikan kebijakan server MCP, memori AI FTS5, injeksi CLI coding, serta model lokal Ollama atau llama.cpp.",
+      "settings": "Sesuaikan bahasa, tema, direktori data, mode system tray klasik atau modern, pembaruan, dan reset 3 tingkat."
+    }
+  }
+}

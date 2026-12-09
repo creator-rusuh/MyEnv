@@ -1,0 +1,17 @@
+[package]
+name = "myenv-helper"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+description = "Privileged Windows helper RPC security contract: HMAC-SHA256, nonce replay cache, Allowed-Roots ACL, and PID 4 HTTP.sys guard."
+
+[dependencies]
+chrono.workspace = true
+hex.workspace = true
+hmac.workspace = true
+myenv-core.workspace = true
+rand.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true

@@ -1,0 +1,26 @@
+[package]
+name = "myenv-app"
+version = "1.0.0"
+edition = "2021"
+license = "MIT"
+description = "MyEnv Single Multi-Call Binary (myenv.exe: Tauri v2 GUI + --helper + --mcp-stdio)."
+
+[lib]
+name = "myenv_app_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[[bin]]
+name = "myenv"
+path = "src/main.rs"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+myenv-core = { path = "../crates/myenv-core" }
+myenv-helper = { path = "../crates/myenv-helper" }
+myenv-mcp-stdio = { path = "../crates/myenv-mcp-stdio" }
+myenv-services = { path = "../crates/myenv-services" }
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+tauri = { version = "2", features = ["tray-icon"] }

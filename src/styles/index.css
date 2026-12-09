@@ -1,0 +1,27 @@
+@import "tailwindcss";
+@import "../../design/tokens.css";
+
+/* Ensure self-hosted @fontsource-variable packages resolve seamlessly offline */
+:root {
+  --font-ui: "Geist Variable", "Geist", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --font-code: "JetBrains Mono Variable", "JetBrains Mono", "Cascadia Code", Consolas, ui-monospace, monospace;
+}
+
+@layer components {
+  /* Alias .myenv-scrim to match SSOT .myenv-overlay-scrim (top: 40px below Titlebar) */
+  .myenv-scrim {
+    position: fixed;
+    inset-inline: 0;
+    top: var(--overlay-top-offset);
+    bottom: 0;
+    z-index: 40;
+    background-color: var(--overlay-scrim);
+    overscroll-behavior: contain;
+  }
+
+  /* Functional dot-grid strictly scoped to Dashboard Stack Topology card only */
+  .myenv-topology-grid {
+    background-image: radial-gradient(circle, var(--topology-dot) 1px, transparent 1px);
+    background-size: 16px 16px;
+  }
+}

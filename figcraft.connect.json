@@ -1,0 +1,673 @@
+{
+  "version": 1,
+  "project": "MyEnv",
+  "framework": "react-19-tailwind-v4-tauri-v2",
+  "tokensCss": "design/tokens.css",
+  "designSource": "design/MyEnv-UI.figcraft",
+  "links": [
+    {
+      "component": "App/Titlebar",
+      "language": "react",
+      "importPath": "@/components/chrome/Titlebar",
+      "name": "Titlebar",
+      "source": "src/components/chrome/Titlebar.tsx",
+      "template": "<Titlebar theme={Theme} width={Width} />",
+      "values": {
+        "Theme": {
+          "Light": "\"light\"",
+          "Dark": "\"dark\""
+        },
+        "Width": {
+          "Desktop": "\"desktop\"",
+          "Narrow": "\"narrow\""
+        }
+      },
+      "notes": "40px z-50 Win32 custom titlebar with data-tauri-drag-region, 16x16 Logo/StackedTerminalNode, PanelLeft toggle (hidden on Onboarding), accurate Moon/Sun theme toggle, and flush-right 46x40px WM_NCHITTEST Win11 caption controls."
+    },
+    {
+      "component": "App/PageHeader",
+      "language": "react",
+      "importPath": "@/components/chrome/PageHeader",
+      "name": "PageHeader",
+      "source": "src/components/chrome/PageHeader.tsx",
+      "template": "<PageHeader sidebar={Sidebar} />",
+      "values": {
+        "Sidebar": {
+          "Expanded": "\"expanded\"",
+          "Collapsed": "\"collapsed\"",
+          "Narrow": "\"narrow\""
+        }
+      },
+      "notes": "44px page header with sibling Btn GroupLink + standalone MasterPowerSwitch + StopAll + Re-apply/Reload + Terminal (Ctrl+J) + Toolbox (Ctrl+Shift+T). Narrow variant uses icon-only Reload and overflow menu."
+    },
+    {
+      "component": "Nav/Sidebar",
+      "language": "react",
+      "importPath": "@/components/chrome/Sidebar",
+      "name": "Sidebar",
+      "source": "src/components/chrome/Sidebar.tsx",
+      "template": "<Sidebar state={State} />",
+      "values": {
+        "State": {
+          "Expanded": "\"expanded\"",
+          "IconRail": "\"icon-rail\""
+        }
+      },
+      "notes": "220px Expanded / 64px IconRail navigation with 10 v1.0 destinations inside flex-1 overflow-y-auto min-h-0 (<=580px safe at 150% DPI) plus pinned StackHealthPill and Settings footer."
+    },
+    {
+      "component": "Button/SidebarToggle",
+      "language": "react",
+      "importPath": "@/components/chrome/SidebarToggle",
+      "name": "SidebarToggle",
+      "source": "src/components/chrome/SidebarToggle.tsx",
+      "template": "<SidebarToggle state={State} />",
+      "values": {
+        "State": {
+          "Collapse": "\"collapse\"",
+          "Expand": "\"expand\""
+        }
+      },
+      "notes": "28x28 PanelLeft ghost toggle aligned past the 220px sidebar seam; synced with Ctrl+B shortcut."
+    },
+    {
+      "component": "Widget/StackHealthPill",
+      "language": "react",
+      "importPath": "@/components/chrome/StackHealthPill",
+      "name": "StackHealthPill",
+      "source": "src/components/chrome/StackHealthPill.tsx",
+      "template": "<StackHealthPill />",
+      "notes": "Pinned sidebar footer operational widget showing live running service count and Helper Daemon HMAC status (12px tabular JetBrains Mono)."
+    },
+    {
+      "component": "Control/Switch",
+      "language": "react",
+      "importPath": "@/components/ui/Switch",
+      "name": "Switch",
+      "source": "src/components/ui/Switch.tsx",
+      "template": "<Switch state={State} />",
+      "values": {
+        "State": {
+          "On": "\"on\"",
+          "Off": "\"off\"",
+          "Disabled": "\"disabled\""
+        }
+      },
+      "notes": "WCAG SC 1.4.11 (>=3.0:1) accessible switch using control/trackOff, border/strong, control/knobOn, control/knobOff, and explicit control/disabledBg."
+    },
+    {
+      "component": "Button/Primary/Default",
+      "language": "react",
+      "importPath": "@/components/ui/Button",
+      "name": "Button",
+      "source": "src/components/ui/Button.tsx",
+      "template": "<Button variant=\"primary\" />",
+      "notes": "Primary CTA using brand/ctaFill (#0369A1 Light 5.93:1 / #388BFD Dark) and brand/ctaInk (#FFFFFF Light / #0B0E13 Dark)."
+    },
+    {
+      "component": "Button/Primary/Hover",
+      "language": "react",
+      "importPath": "@/components/ui/Button",
+      "name": "Button",
+      "source": "src/components/ui/Button.tsx",
+      "template": "<Button variant=\"primary\" data-state=\"hover\" />",
+      "notes": "Hover state reference for primary Button."
+    },
+    {
+      "component": "Button/Primary/Focus",
+      "language": "react",
+      "importPath": "@/components/ui/Button",
+      "name": "Button",
+      "source": "src/components/ui/Button.tsx",
+      "template": "<Button variant=\"primary\" data-state=\"focus-visible\" />",
+      "notes": "Focus-visible state with unclipped 2px outline-offset ring using brand/accent and forced-colors Highlight fallback."
+    },
+    {
+      "component": "Button/Primary/Disabled",
+      "language": "react",
+      "importPath": "@/components/ui/Button",
+      "name": "Button",
+      "source": "src/components/ui/Button.tsx",
+      "template": "<Button variant=\"primary\" disabled />",
+      "notes": "Disabled primary button using explicit control/disabledBg and control/disabledText tokens instead of opacity reduction."
+    },
+    {
+      "component": "Button/Outline",
+      "language": "react",
+      "importPath": "@/components/ui/Button",
+      "name": "Button",
+      "source": "src/components/ui/Button.tsx",
+      "template": "<Button variant=\"outline\">{Label}</Button>",
+      "notes": "Secondary outline button with border/strong (>=3.0:1 SC 1.4.11) and Sentence case label."
+    },
+    {
+      "component": "Button/Destructive",
+      "language": "react",
+      "importPath": "@/components/ui/Button",
+      "name": "Button",
+      "source": "src/components/ui/Button.tsx",
+      "template": "<Button variant=\"destructive\">{Label}</Button>",
+      "notes": "Destructive action button using status/errorBg, status/errorBorder, and status/errorText."
+    },
+    {
+      "component": "Badge/Running",
+      "language": "react",
+      "importPath": "@/components/ui/Badge",
+      "name": "Badge",
+      "source": "src/components/ui/Badge.tsx",
+      "template": "<Badge tone=\"running\" />",
+      "notes": "Running status pill (status/runningBg + status/runningDot + status/runningText)."
+    },
+    {
+      "component": "Badge/Running State",
+      "language": "react",
+      "importPath": "@/components/ui/Badge",
+      "name": "Badge",
+      "source": "src/components/ui/Badge.tsx",
+      "template": "<Badge tone=\"running\" />",
+      "notes": "Canonical running state badge in Component State Matrix."
+    },
+    {
+      "component": "Badge/Warning",
+      "language": "react",
+      "importPath": "@/components/ui/Badge",
+      "name": "Badge",
+      "source": "src/components/ui/Badge.tsx",
+      "template": "<Badge tone=\"warning\" />",
+      "notes": "Warning / port conflict badge using status/warningBg and status/warningText."
+    },
+    {
+      "component": "Badge/Error",
+      "language": "react",
+      "importPath": "@/components/ui/Badge",
+      "name": "Badge",
+      "source": "src/components/ui/Badge.tsx",
+      "template": "<Badge tone=\"error\" />",
+      "notes": "Error / N+1 alert badge using status/errorBg and status/errorText."
+    },
+    {
+      "component": "Badge/Info",
+      "language": "react",
+      "importPath": "@/components/ui/Badge",
+      "name": "Badge",
+      "source": "src/components/ui/Badge.tsx",
+      "template": "<Badge tone=\"info\" />",
+      "notes": "Recommended / informational badge using brand/wash and brand/primaryText."
+    },
+    {
+      "component": "Badge/Neutral",
+      "language": "react",
+      "importPath": "@/components/ui/Badge",
+      "name": "Badge",
+      "source": "src/components/ui/Badge.tsx",
+      "template": "<Badge tone=\"neutral\" />",
+      "notes": "Stopped / neutral status badge using surface/subtle and text/muted."
+    },
+    {
+      "component": "Chip/Mono",
+      "language": "react",
+      "importPath": "@/components/ui/MonoChip",
+      "name": "MonoChip",
+      "source": "src/components/ui/MonoChip.tsx",
+      "template": "<MonoChip>{Label}</MonoChip>",
+      "notes": "Tabular JetBrains Mono port, PID, or keyboard shortcut chip wrapped in <bdi dir=\"ltr\"> for RTL safety."
+    },
+    {
+      "component": "Input/Default",
+      "language": "react",
+      "importPath": "@/components/ui/Input",
+      "name": "Input",
+      "source": "src/components/ui/Input.tsx",
+      "template": "<Input />",
+      "notes": "36px text input with border/strong (>=3.0:1) and surface/card fill."
+    },
+    {
+      "component": "Input/Focus",
+      "language": "react",
+      "importPath": "@/components/ui/Input",
+      "name": "Input",
+      "source": "src/components/ui/Input.tsx",
+      "template": "<Input data-state=\"focus\" />",
+      "notes": "Focused input with 1.5px brand/accent border and focus ring."
+    },
+    {
+      "component": "Input/Error",
+      "language": "react",
+      "importPath": "@/components/ui/Input",
+      "name": "Input",
+      "source": "src/components/ui/Input.tsx",
+      "template": "<Input invalid />",
+      "notes": "Validation error input using status/errorBorder and status/errorText helper message."
+    },
+    {
+      "component": "Input/Disabled",
+      "language": "react",
+      "importPath": "@/components/ui/Input",
+      "name": "Input",
+      "source": "src/components/ui/Input.tsx",
+      "template": "<Input disabled />",
+      "notes": "Disabled input using explicit surface/disabled and control/disabledText tokens."
+    },
+    {
+      "component": "Toast/Success",
+      "language": "react",
+      "importPath": "@/components/ui/Toast",
+      "name": "Toast",
+      "source": "src/components/ui/Toast.tsx",
+      "template": "<Toast tone=\"success\" />",
+      "notes": "Non-blocking success feedback toast with dismiss button."
+    },
+    {
+      "component": "Toast/Undo",
+      "language": "react",
+      "importPath": "@/components/ui/Toast",
+      "name": "Toast",
+      "source": "src/components/ui/Toast.tsx",
+      "template": "<Toast tone=\"undo\" durationMs={8000} pauseOnHover />",
+      "notes": "WCAG 2.2 SC 2.2.1 compliant Undo Toast: >=8s duration, mandatory pause-on-hover/focus, close button, and Ctrl+Z binding."
+    },
+    {
+      "component": "Toast/Error",
+      "language": "react",
+      "importPath": "@/components/ui/Toast",
+      "name": "Toast",
+      "source": "src/components/ui/Toast.tsx",
+      "template": "<Toast tone=\"error\" />",
+      "notes": "Persistent error toast with retry/inspect action until dismissed."
+    },
+    {
+      "component": "Nav/Tabs",
+      "language": "react",
+      "importPath": "@/components/ui/Tabs",
+      "name": "Tabs",
+      "source": "src/components/ui/Tabs.tsx",
+      "template": "<Tabs />",
+      "notes": "Canonical horizontal workspace tabs with 2px bottom brand/accent underline (used across Debug Hub, Network Hub, AI Hub, and Service Detail)."
+    },
+    {
+      "component": "Surface/CodeWellDark",
+      "language": "react",
+      "importPath": "@/components/ui/CodeWellDark",
+      "name": "CodeWellDark",
+      "source": "src/components/ui/CodeWellDark.tsx",
+      "template": "<CodeWellDark data-well-theme=\"dark\" />",
+      "notes": "Hybrid Dark code/log/terminal well using surface/codeWell (#14171C Light / #0B0E13 Dark), >=12px JetBrains Mono, and scoped [data-well-theme=\"dark\"]."
+    },
+    {
+      "component": "Overlay/ModalBase",
+      "language": "react",
+      "importPath": "@/components/ui/ModalBase",
+      "name": "ModalBase",
+      "source": "src/components/ui/ModalBase.tsx",
+      "template": "<ModalBase />",
+      "notes": "Standard modal shell with scrim starting at top: 40px below Titlebar, focus trap, and Escape dismissal."
+    },
+    {
+      "component": "Overlay/ProdTypedConfirm",
+      "language": "react",
+      "importPath": "@/components/ui/TypedConfirmModal",
+      "name": "TypedConfirmModal",
+      "source": "src/components/ui/TypedConfirmModal.tsx",
+      "template": "<TypedConfirmModal />",
+      "notes": "Destructive confirmation modal (used by 42B DB Delete and 19B 3-Tier Reset) requiring exact typed token confirmation before enabling primary destructive CTA."
+    },
+    {
+      "component": "Banner/Alert",
+      "language": "react",
+      "importPath": "@/components/ui/AlertBanner",
+      "name": "AlertBanner",
+      "source": "src/components/ui/AlertBanner.tsx",
+      "template": "<AlertBanner tone={Tone} />",
+      "values": {
+        "Tone": {
+          "Info": "\"info\"",
+          "Warning": "\"warning\"",
+          "Error": "\"error\""
+        }
+      },
+      "notes": "Inline alert banner for Port Conflict, Public Tunnel Exposure Warning, Config Syntax Rollback, and Helper Degraded alerts."
+    },
+    {
+      "component": "VendorTile/Nginx",
+      "language": "react",
+      "importPath": "@/components/ui/VendorTile",
+      "name": "VendorTile",
+      "source": "src/components/ui/VendorTile.tsx",
+      "template": "<VendorTile vendor=\"nginx\" />",
+      "notes": "32x32 pure-SVG vendor tile for Nginx."
+    },
+    {
+      "component": "VendorTile/PHP",
+      "language": "react",
+      "importPath": "@/components/ui/VendorTile",
+      "name": "VendorTile",
+      "source": "src/components/ui/VendorTile.tsx",
+      "template": "<VendorTile vendor=\"php\" />",
+      "notes": "32x32 pure-SVG vendor tile for PHP (vectorized oval & glyph paths)."
+    },
+    {
+      "component": "VendorTile/MySQL",
+      "language": "react",
+      "importPath": "@/components/ui/VendorTile",
+      "name": "VendorTile",
+      "source": "src/components/ui/VendorTile.tsx",
+      "template": "<VendorTile vendor=\"mysql\" />",
+      "notes": "32x32 pure-SVG vendor tile for MySQL."
+    },
+    {
+      "component": "VendorTile/PostgreSQL",
+      "language": "react",
+      "importPath": "@/components/ui/VendorTile",
+      "name": "VendorTile",
+      "source": "src/components/ui/VendorTile.tsx",
+      "template": "<VendorTile vendor=\"postgresql\" />",
+      "notes": "32x32 pure-SVG vendor tile for PostgreSQL."
+    },
+    {
+      "component": "VendorTile/Redis",
+      "language": "react",
+      "importPath": "@/components/ui/VendorTile",
+      "name": "VendorTile",
+      "source": "src/components/ui/VendorTile.tsx",
+      "template": "<VendorTile vendor=\"redis\" />",
+      "notes": "32x32 pure-SVG vendor tile for Redis."
+    },
+    {
+      "component": "VendorTile/Mailpit",
+      "language": "react",
+      "importPath": "@/components/ui/VendorTile",
+      "name": "VendorTile",
+      "source": "src/components/ui/VendorTile.tsx",
+      "template": "<VendorTile vendor=\"mailpit\" />",
+      "notes": "32x32 pure-SVG vendor tile for Mailpit."
+    },
+    {
+      "component": "VendorTile/NodeJS",
+      "language": "react",
+      "importPath": "@/components/ui/VendorTile",
+      "name": "VendorTile",
+      "source": "src/components/ui/VendorTile.tsx",
+      "template": "<VendorTile vendor=\"nodejs\" />",
+      "notes": "32x32 pure-SVG vendor tile for Node.js."
+    },
+    {
+      "component": "VendorTile/MongoDB",
+      "language": "react",
+      "importPath": "@/components/ui/VendorTile",
+      "name": "VendorTile",
+      "source": "src/components/ui/VendorTile.tsx",
+      "template": "<VendorTile vendor=\"mongodb\" />",
+      "notes": "32x32 pure-SVG vendor tile for MongoDB."
+    },
+    {
+      "component": "VendorTile/Laravel",
+      "language": "react",
+      "importPath": "@/components/ui/VendorTile",
+      "name": "VendorTile",
+      "source": "src/components/ui/VendorTile.tsx",
+      "template": "<VendorTile vendor=\"laravel\" />",
+      "notes": "32x32 pure-SVG vendor tile for Laravel."
+    },
+    {
+      "component": "VendorTile/WordPress",
+      "language": "react",
+      "importPath": "@/components/ui/VendorTile",
+      "name": "VendorTile",
+      "source": "src/components/ui/VendorTile.tsx",
+      "template": "<VendorTile vendor=\"wordpress\" />",
+      "notes": "32x32 pure-SVG vendor tile for WordPress."
+    },
+    {
+      "component": "VendorTile/NextJS",
+      "language": "react",
+      "importPath": "@/components/ui/VendorTile",
+      "name": "VendorTile",
+      "source": "src/components/ui/VendorTile.tsx",
+      "template": "<VendorTile vendor=\"nextjs\" />",
+      "notes": "32x32 pure-SVG vendor tile for Next.js."
+    },
+    {
+      "component": "VendorTile/Vite",
+      "language": "react",
+      "importPath": "@/components/ui/VendorTile",
+      "name": "VendorTile",
+      "source": "src/components/ui/VendorTile.tsx",
+      "template": "<VendorTile vendor=\"vite\" />",
+      "notes": "32x32 pure-SVG vendor tile for Vite."
+    },
+    {
+      "component": "VendorTile/Apache",
+      "language": "react",
+      "importPath": "@/components/ui/VendorTile",
+      "name": "VendorTile",
+      "source": "src/components/ui/VendorTile.tsx",
+      "template": "<VendorTile vendor=\"apache\" />",
+      "notes": "32x32 pure-SVG vendor tile for Apache HTTP Server."
+    },
+    {
+      "component": "VendorTile/Caddy",
+      "language": "react",
+      "importPath": "@/components/ui/VendorTile",
+      "name": "VendorTile",
+      "source": "src/components/ui/VendorTile.tsx",
+      "template": "<VendorTile vendor=\"caddy\" />",
+      "notes": "32x32 pure-SVG vendor tile for Caddy."
+    },
+    {
+      "component": "VendorTile/FrankenPHP",
+      "language": "react",
+      "importPath": "@/components/ui/VendorTile",
+      "name": "VendorTile",
+      "source": "src/components/ui/VendorTile.tsx",
+      "template": "<VendorTile vendor=\"frankenphp\" />",
+      "notes": "32x32 pure-SVG vendor tile for FrankenPHP."
+    },
+    {
+      "component": "VendorTile/Meilisearch",
+      "language": "react",
+      "importPath": "@/components/ui/VendorTile",
+      "name": "VendorTile",
+      "source": "src/components/ui/VendorTile.tsx",
+      "template": "<VendorTile vendor=\"meilisearch\" />",
+      "notes": "32x32 pure-SVG vendor tile for Meilisearch."
+    },
+    {
+      "component": "VendorTile/Podman",
+      "language": "react",
+      "importPath": "@/components/ui/VendorTile",
+      "name": "VendorTile",
+      "source": "src/components/ui/VendorTile.tsx",
+      "template": "<VendorTile vendor=\"podman\" />",
+      "notes": "32x32 pure-SVG vendor tile for Podman (retained in Page 1 library for v2.0)."
+    },
+    {
+      "component": "VendorTile/Cloudflare",
+      "language": "react",
+      "importPath": "@/components/ui/VendorTile",
+      "name": "VendorTile",
+      "source": "src/components/ui/VendorTile.tsx",
+      "template": "<VendorTile vendor=\"cloudflare\" />",
+      "notes": "32x32 pure-SVG vendor tile for Cloudflared."
+    },
+    {
+      "component": "VendorTile/Frpc",
+      "language": "react",
+      "importPath": "@/components/ui/VendorTile",
+      "name": "VendorTile",
+      "source": "src/components/ui/VendorTile.tsx",
+      "template": "<VendorTile vendor=\"frpc\" />",
+      "notes": "32x32 pure-SVG vendor tile for frpc."
+    },
+    {
+      "component": "VendorTile/DNS",
+      "language": "react",
+      "importPath": "@/components/ui/VendorTile",
+      "name": "VendorTile",
+      "source": "src/components/ui/VendorTile.tsx",
+      "template": "<VendorTile vendor=\"dns\" />",
+      "notes": "32x32 pure-SVG vendor tile for Local DNS (:53)."
+    },
+    {
+      "component": "VendorTile/Proxy",
+      "language": "react",
+      "importPath": "@/components/ui/VendorTile",
+      "name": "VendorTile",
+      "source": "src/components/ui/VendorTile.tsx",
+      "template": "<VendorTile vendor=\"proxy\" />",
+      "notes": "32x32 pure-SVG vendor tile for Network Proxy."
+    },
+    {
+      "component": "VendorTile/LocalCA",
+      "language": "react",
+      "importPath": "@/components/ui/VendorTile",
+      "name": "VendorTile",
+      "source": "src/components/ui/VendorTile.tsx",
+      "template": "<VendorTile vendor=\"localca\" />",
+      "notes": "32x32 pure-SVG vendor tile for MyEnv Local Root CA (rcgen)."
+    },
+    {
+      "component": "VendorTile/Composer",
+      "language": "react",
+      "importPath": "@/components/ui/VendorTile",
+      "name": "VendorTile",
+      "source": "src/components/ui/VendorTile.tsx",
+      "template": "<VendorTile vendor=\"composer\" />",
+      "notes": "32x32 pure-SVG vendor tile for Composer."
+    },
+    {
+      "component": "VendorTile/Claude",
+      "language": "react",
+      "importPath": "@/components/ui/VendorTile",
+      "name": "VendorTile",
+      "source": "src/components/ui/VendorTile.tsx",
+      "template": "<VendorTile vendor=\"claude\" />",
+      "notes": "32x32 pure-SVG vendor tile for Claude Code."
+    },
+    {
+      "component": "VendorTile/Antigravity",
+      "language": "react",
+      "importPath": "@/components/ui/VendorTile",
+      "name": "VendorTile",
+      "source": "src/components/ui/VendorTile.tsx",
+      "template": "<VendorTile vendor=\"antigravity\" />",
+      "notes": "32x32 pure-SVG geometric mark tile for Antigravity."
+    },
+    {
+      "component": "VendorTile/Cursor",
+      "language": "react",
+      "importPath": "@/components/ui/VendorTile",
+      "name": "VendorTile",
+      "source": "src/components/ui/VendorTile.tsx",
+      "template": "<VendorTile vendor=\"cursor\" />",
+      "notes": "32x32 pure-SVG vendor tile for Cursor."
+    },
+    {
+      "component": "VendorTile/Codex",
+      "language": "react",
+      "importPath": "@/components/ui/VendorTile",
+      "name": "VendorTile",
+      "source": "src/components/ui/VendorTile.tsx",
+      "template": "<VendorTile vendor=\"codex\" />",
+      "notes": "32x32 pure-SVG vendor tile for Codex CLI."
+    },
+    {
+      "component": "VendorTile/Gemini",
+      "language": "react",
+      "importPath": "@/components/ui/VendorTile",
+      "name": "VendorTile",
+      "source": "src/components/ui/VendorTile.tsx",
+      "template": "<VendorTile vendor=\"gemini\" />",
+      "notes": "32x32 pure-SVG vendor tile for Gemini CLI."
+    },
+    {
+      "component": "VendorTile/OpenCode",
+      "language": "react",
+      "importPath": "@/components/ui/VendorTile",
+      "name": "VendorTile",
+      "source": "src/components/ui/VendorTile.tsx",
+      "template": "<VendorTile vendor=\"opencode\" />",
+      "notes": "32x32 pure-SVG vendor tile for OpenCode."
+    },
+    {
+      "component": "VendorTile/Ollama",
+      "language": "react",
+      "importPath": "@/components/ui/VendorTile",
+      "name": "VendorTile",
+      "source": "src/components/ui/VendorTile.tsx",
+      "template": "<VendorTile vendor=\"ollama\" />",
+      "notes": "32x32 pure-SVG vendor tile for Ollama."
+    },
+    {
+      "component": "VendorTile/LlamaCpp",
+      "language": "react",
+      "importPath": "@/components/ui/VendorTile",
+      "name": "VendorTile",
+      "source": "src/components/ui/VendorTile.tsx",
+      "template": "<VendorTile vendor=\"llamacpp\" />",
+      "notes": "32x32 pure-SVG vendor tile for llama.cpp."
+    },
+    {
+      "component": "VendorTile/CLIProxy",
+      "language": "react",
+      "importPath": "@/components/ui/VendorTile",
+      "name": "VendorTile",
+      "source": "src/components/ui/VendorTile.tsx",
+      "template": "<VendorTile vendor=\"cliproxy\" />",
+      "notes": "32x32 pure-SVG vendor tile retained in Page 1 library."
+    },
+    {
+      "component": "VendorTile/MariaDB",
+      "language": "react",
+      "importPath": "@/components/ui/VendorTile",
+      "name": "VendorTile",
+      "source": "src/components/ui/VendorTile.tsx",
+      "template": "<VendorTile vendor=\"mariadb\" />",
+      "notes": "32x32 pure-SVG vendor tile for MariaDB (:3307)."
+    },
+    {
+      "component": "VendorTile/SQLServer",
+      "language": "react",
+      "importPath": "@/components/ui/VendorTile",
+      "name": "VendorTile",
+      "source": "src/components/ui/VendorTile.tsx",
+      "template": "<VendorTile vendor=\"sqlserver\" />",
+      "notes": "32x32 pure-SVG vendor tile retained in Page 1 library for v2.0."
+    },
+    {
+      "component": "VendorTile/SQLite",
+      "language": "react",
+      "importPath": "@/components/ui/VendorTile",
+      "name": "VendorTile",
+      "source": "src/components/ui/VendorTile.tsx",
+      "template": "<VendorTile vendor=\"sqlite\" />",
+      "notes": "32x32 pure-SVG vendor tile for SQLite / LibSQL."
+    },
+    {
+      "component": "VendorTile/ClickHouse",
+      "language": "react",
+      "importPath": "@/components/ui/VendorTile",
+      "name": "VendorTile",
+      "source": "src/components/ui/VendorTile.tsx",
+      "template": "<VendorTile vendor=\"clickhouse\" />",
+      "notes": "32x32 pure-SVG vendor tile retained in Page 1 library for v2.0."
+    },
+    {
+      "component": "VendorTile/Neo4j",
+      "language": "react",
+      "importPath": "@/components/ui/VendorTile",
+      "name": "VendorTile",
+      "source": "src/components/ui/VendorTile.tsx",
+      "template": "<VendorTile vendor=\"neo4j\" />",
+      "notes": "32x32 pure-SVG vendor tile retained in Page 1 library for v2.0."
+    },
+    {
+      "component": "VendorTile/Qdrant",
+      "language": "react",
+      "importPath": "@/components/ui/VendorTile",
+      "name": "VendorTile",
+      "source": "src/components/ui/VendorTile.tsx",
+      "template": "<VendorTile vendor=\"qdrant\" />",
+      "notes": "32x32 pure-SVG vendor tile for Qdrant Vector DB (:6333)."
+    }
+  ]
+}

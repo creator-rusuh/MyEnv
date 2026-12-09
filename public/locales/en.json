@@ -1,0 +1,148 @@
+{
+  "app": {
+    "name": "MyEnv",
+    "version": "v1.0.0",
+    "tagline": "Local full-stack and AI workstation"
+  },
+  "titlebar": {
+    "collapseSidebar": "Collapse sidebar (Ctrl+B)",
+    "expandSidebar": "Expand sidebar (Ctrl+B)",
+    "switchLanguage": "Switch interface language",
+    "languageCode": "EN",
+    "switchToDark": "Switch to Neutral Graphite dark mode",
+    "switchToLight": "Switch to Architectural Light mode",
+    "minimize": "Minimize window",
+    "maximize": "Maximize window",
+    "restore": "Restore window",
+    "closeToTray": "Close to system tray"
+  },
+  "nav": {
+    "groupPrimary": "Workspace",
+    "groupStack": "Stack & runtime",
+    "groupDebug": "Debug & automation",
+    "dashboard": "Dashboard",
+    "startupGroups": "Startup Groups",
+    "sites": "Sites",
+    "services": "Services",
+    "databases": "Databases",
+    "network": "Network",
+    "environment": "Environment",
+    "debug": "Debug",
+    "cron": "Cron",
+    "aiMcp": "AI & MCP",
+    "settings": "Settings"
+  },
+  "health": {
+    "runningSummary": "{count} running · MCP :{port}",
+    "stoppedSummary": "Stack stopped · MCP :{port}",
+    "daemonActive": "Helper daemon active",
+    "uacMode": "On-demand UAC mode",
+    "degraded": "Helper degraded"
+  },
+  "header": {
+    "openStartupGroups": "Open Startup Groups",
+    "masterStackToggle": "Toggle active stack power",
+    "stopAll": "Stop all",
+    "reapply": "Re-apply",
+    "reload": "Reload",
+    "terminal": "Terminal",
+    "toolbox": "Toolbox",
+    "moreActions": "More header actions",
+    "commandPalette": "Command palette"
+  },
+  "toast": {
+    "dismiss": "Dismiss notification",
+    "undo": "Undo",
+    "stackStoppedTitle": "Active stack stopped",
+    "stackStoppedDesc": "All services in {group} were stopped cleanly. Press Ctrl+Z to undo.",
+    "stackStartedTitle": "Active stack started",
+    "stackStartedDesc": "Services in {group} are running on local ports.",
+    "stackRestoredTitle": "Stack state restored",
+    "stackRestoredDesc": "Previous service state for {group} has been restored.",
+    "reapplySuccess": "Configuration re-applied across local services.",
+    "reloadSuccess": "Web servers reloaded cleanly."
+  },
+  "modal": {
+    "close": "Close dialog",
+    "cancel": "Cancel",
+    "confirm": "Confirm",
+    "typeToConfirm": "Type {token} to enable this destructive action",
+    "inputPlaceholder": "Enter exact confirmation text"
+  },
+  "terminal": {
+    "title": "Embedded PTY terminal",
+    "subtitle": "ConPTY shell · Esc passes through to Vim/CLI",
+    "close": "Close terminal (Ctrl+J)",
+    "clear": "Clear buffer",
+    "promptPlaceholder": "Type a command (e.g. php -v, myenv status)..."
+  },
+  "toolbox": {
+    "title": "Developer toolbox",
+    "subtitle": "10 offline utilities · state preserved in memory",
+    "close": "Close toolbox (Esc)",
+    "searchPlaceholder": "Filter 10 tools (press /)",
+    "searchLabel": "Search developer tools",
+    "emptySearch": "No tools match your search query.",
+    "resetFilter": "Reset filter",
+    "inputLabel": "Input payload",
+    "outputLabel": "Live output",
+    "tools": {
+      "playground": "Code playground",
+      "json": "JSON / YAML formatter",
+      "codec": "Base64 / URL / JWT",
+      "hash": "Hash & UUID v7",
+      "regex": "Regex tester",
+      "timestamp": "Timestamp parser",
+      "envDiff": ".env diff viewer",
+      "ports": "Port & process inspector",
+      "chmodCron": "Chmod & cron helper",
+      "qr": "QR local URL"
+    }
+  },
+  "palette": {
+    "title": "Command palette",
+    "placeholder": "Jump to screen, site, service, or action...",
+    "searchLabel": "Command palette search",
+    "hintTab": "Tab moves focus · Enter runs · Esc closes",
+    "sectionNavigation": "Navigation",
+    "sectionActions": "Quick actions",
+    "noResults": "No matching commands found.",
+    "actionToggleTheme": "Toggle light and dark theme",
+    "actionToggleSidebar": "Toggle sidebar width",
+    "actionOpenTerminal": "Open embedded PTY terminal",
+    "actionOpenToolbox": "Open developer toolbox"
+  },
+  "dashboard": {
+    "topologyTitle": "Local stack topology",
+    "topologySubtitle": "Architectural light workstation · Windows native single-binary runtime",
+    "runningServices": "Running services",
+    "activeSites": "Active local sites",
+    "hybridLogTitle": "Live runtime stream preview",
+    "demoControlsTitle": "Phase 0 verification controls",
+    "demoUndoBtn": "Test undo toast (8s)",
+    "demoConfirmBtn": "Test typed-confirm modal",
+    "demoConfirmTitle": "Delete database shop_local",
+    "demoConfirmDesc": "This drops the local schema while preserving existing snapshots under backups/.",
+    "demoConfirmAction": "Delete database",
+    "statusRunning": "Running",
+    "statusStopped": "Stopped",
+    "statusWarning": "Port notice",
+    "statusReady": "Ready"
+  },
+  "routes": {
+    "phaseBadge": "Phase 0 shell ready",
+    "previewNotice": "Browser preview mode active (Tauri IPC bridge uses safe local fallback).",
+    "descriptions": {
+      "startup-groups": "Coordinate ordered multi-service groups, default stack launch, and port conflict checks.",
+      "sites": "Manage local .test HTTPS sites, parked folders, myenv.json sync, and per-site runtime details.",
+      "services": "Install and manage 33 native built-in services, dual-mode config editors, and non-shell custom modules.",
+      "databases": "Run 6 portable standalone database engines with pre-restore snapshots and typed-confirm delete guards.",
+      "network": "Manage Cloudflared tunnels, Windows Hosts blocks, local DNS :53, HTTP/SOCKS5 proxy, and rcgen Root CA.",
+      "environment": "Configure .myenv CLI auto-switch allowlists, PowerShell and Git Bash hooks, PATH order, and stack importers.",
+      "debug": "Inspect live ring-buffer logs, SQL N+1 dump events, and sandboxed Mailpit webmail in one unified hub.",
+      "cron": "Schedule unprivileged local tasks without shell injection and review recent run logs.",
+      "ai-mcp": "Control hardened MCP server policies, FTS5 AI memory, coding CLI MCP injection, and local Ollama or llama.cpp models.",
+      "settings": "Adjust language, theme, data paths, classic or modern system tray mode, updates, and 3-tier reset."
+    }
+  }
+}

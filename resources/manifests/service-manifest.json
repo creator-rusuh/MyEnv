@@ -1,0 +1,959 @@
+{
+  "$schema": "https://myenv.local/schemas/service-manifest-v1.json",
+  "schemaVersion": 1,
+  "generatedAt": "2026-12-09T00:00:00Z",
+  "services": [
+    {
+      "id": "nginx",
+      "name": "Nginx",
+      "category": "web_server",
+      "exclusiveSingleInstance": true,
+      "platformSupport": {
+        "windows-x64": { "status": "supported" },
+        "macos-arm64": { "status": "planned_v2" },
+        "linux-x64": { "status": "planned_v2" }
+      },
+      "defaultPorts": { "http": 80, "https": 443 },
+      "portRegistryGroup": "web_server_primary",
+      "binRelPath": "nginx.exe",
+      "dependencies": [],
+      "shutdownSignal": { "kind": "command", "args": ["-s", "quit"], "gracefulTimeoutMs": 4000 },
+      "healthCheck": { "kind": "tcp_port", "portKey": "http", "intervalMs": 3000 },
+      "configTemplates": [
+        { "name": "nginx.conf", "templateRef": "templates/vhost/nginx.conf.tmpl", "targetRelPath": "conf/nginx.conf" }
+      ],
+      "logPaths": ["logs/error.log", "logs/access.log"],
+      "versionSources": {
+        "kind": "upstream_index",
+        "indexUrl": "https://nginx.org/en/download.html",
+        "allowCustomVersion": true,
+        "downloadUrlTemplate": "https://nginx.org/download/nginx-{{version}}.zip"
+      },
+      "versions": [
+        {
+          "version": "1.27.4",
+          "channel": "mainline",
+          "archiveType": "zip",
+          "url": "https://nginx.org/download/nginx-1.27.4.zip",
+          "sha256": "pending_upstream_verification",
+          "stripTopDir": true
+        }
+      ],
+      "windowsNotes": "Uses forward slashes and double quotes for all paths; validates nginx -t before reload."
+    },
+    {
+      "id": "apache",
+      "name": "Apache HTTP Server",
+      "category": "web_server",
+      "exclusiveSingleInstance": true,
+      "platformSupport": {
+        "windows-x64": { "status": "supported" },
+        "macos-arm64": { "status": "planned_v2" },
+        "linux-x64": { "status": "planned_v2" }
+      },
+      "defaultPorts": { "http": 80, "https": 443 },
+      "portRegistryGroup": "web_server_primary",
+      "binRelPath": "bin/httpd.exe",
+      "dependencies": [],
+      "shutdownSignal": { "kind": "ctrl_break", "args": [], "gracefulTimeoutMs": 4000 },
+      "healthCheck": { "kind": "tcp_port", "portKey": "http", "intervalMs": 3000 },
+      "configTemplates": [
+        { "name": "httpd.conf", "templateRef": "templates/vhost/apache.conf.tmpl", "targetRelPath": "conf/httpd.conf" }
+      ],
+      "logPaths": ["logs/error.log", "logs/access.log"],
+      "versionSources": {
+        "kind": "upstream_index",
+        "indexUrl": "https://www.apachelounge.com/download/",
+        "allowCustomVersion": true
+      },
+      "versions": [],
+      "windowsNotes": "Quotes Define SRVROOT safely for Windows paths with spaces; validates httpd -t before reload."
+    },
+    {
+      "id": "caddy",
+      "name": "Caddy",
+      "category": "web_server",
+      "exclusiveSingleInstance": true,
+      "platformSupport": {
+        "windows-x64": { "status": "supported" },
+        "macos-arm64": { "status": "planned_v2" },
+        "linux-x64": { "status": "planned_v2" }
+      },
+      "defaultPorts": { "http": 80, "https": 443 },
+      "portRegistryGroup": "web_server_primary",
+      "binRelPath": "caddy.exe",
+      "dependencies": [],
+      "shutdownSignal": { "kind": "command", "args": ["stop"], "gracefulTimeoutMs": 4000 },
+      "healthCheck": { "kind": "tcp_port", "portKey": "http", "intervalMs": 3000 },
+      "configTemplates": [
+        { "name": "Caddyfile", "templateRef": "templates/vhost/caddyfile.tmpl", "targetRelPath": "Caddyfile" }
+      ],
+      "logPaths": ["logs/caddy.log"],
+      "versionSources": {
+        "kind": "github_releases",
+        "indexUrl": "https://api.github.com/repos/caddyserver/caddy/releases",
+        "allowCustomVersion": true
+      },
+      "versions": [],
+      "windowsNotes": "Uses local Caddyfile with MyEnv Root CA leaf SAN certificates."
+    },
+    {
+      "id": "frankenphp",
+      "name": "FrankenPHP",
+      "category": "web_server",
+      "exclusiveSingleInstance": true,
+      "platformSupport": {
+        "windows-x64": {
+          "status": "unsupported_native",
+          "reason": "Linux/macOS/WSL-only: FrankenPHP does not provide an official stable native Windows binary."
+        },
+        "macos-arm64": { "status": "planned_v2" },
+        "linux-x64": { "status": "planned_v2" }
+      },
+      "defaultPorts": { "http": 80, "https": 443 },
+      "portRegistryGroup": "web_server_primary",
+      "binRelPath": "frankenphp",
+      "dependencies": [],
+      "shutdownSignal": { "kind": "win_job_terminate", "args": [], "gracefulTimeoutMs": 4000 },
+      "healthCheck": { "kind": "tcp_port", "portKey": "http", "intervalMs": 3000 },
+      "configTemplates": [],
+      "logPaths": ["logs/frankenphp.log"],
+      "versionSources": {
+        "kind": "github_releases",
+        "indexUrl": "https://api.github.com/repos/dunglas/frankenphp/releases",
+        "allowCustomVersion": false
+      },
+      "versions": [],
+      "windowsNotes": "Linux/macOS/WSL-only on Windows. Card renders disabled with explicit WSL/v2.0 guidance."
+    },
+    {
+      "id": "httpserver",
+      "name": "Instant Static HTTP Server",
+      "category": "network",
+      "exclusiveSingleInstance": false,
+      "platformSupport": {
+        "windows-x64": { "status": "supported" },
+        "macos-arm64": { "status": "planned_v2" },
+        "linux-x64": { "status": "planned_v2" }
+      },
+      "defaultPorts": { "http": 8080 },
+      "portRegistryGroup": "network_httpserver",
+      "binRelPath": "embedded://httpserver",
+      "dependencies": [],
+      "shutdownSignal": { "kind": "win_job_terminate", "args": [], "gracefulTimeoutMs": 1500 },
+      "healthCheck": { "kind": "tcp_port", "portKey": "http", "intervalMs": 3000 },
+      "configTemplates": [],
+      "logPaths": ["logs/httpserver.log"],
+      "versionSources": { "kind": "embedded", "allowCustomVersion": false },
+      "versions": [],
+      "windowsNotes": "Built-in native Rust axum static server inside myenv.exe with zero external downloads."
+    },
+    {
+      "id": "ftp-srv",
+      "name": "Embedded FTP Server",
+      "category": "network",
+      "exclusiveSingleInstance": false,
+      "platformSupport": {
+        "windows-x64": { "status": "supported" },
+        "macos-arm64": { "status": "planned_v2" },
+        "linux-x64": { "status": "planned_v2" }
+      },
+      "defaultPorts": { "ftp": 2121 },
+      "portRegistryGroup": "network_ftp",
+      "binRelPath": "embedded://ftp-srv",
+      "dependencies": [],
+      "shutdownSignal": { "kind": "win_job_terminate", "args": [], "gracefulTimeoutMs": 1500 },
+      "healthCheck": { "kind": "tcp_port", "portKey": "ftp", "intervalMs": 3000 },
+      "configTemplates": [],
+      "logPaths": ["logs/ftp-srv.log"],
+      "versionSources": { "kind": "embedded", "allowCustomVersion": false },
+      "versions": [],
+      "windowsNotes": "Built-in Rust async FTP/FTPS server on non-privileged port 2121."
+    },
+    {
+      "id": "dns",
+      "name": "Optional Port-53 Wildcard DNS",
+      "category": "network",
+      "exclusiveSingleInstance": true,
+      "platformSupport": {
+        "windows-x64": { "status": "supported" },
+        "macos-arm64": { "status": "planned_v2" },
+        "linux-x64": { "status": "planned_v2" }
+      },
+      "defaultPorts": { "dns": 53 },
+      "portRegistryGroup": "network_dns",
+      "binRelPath": "embedded://dns",
+      "dependencies": [],
+      "shutdownSignal": { "kind": "win_job_terminate", "args": [], "gracefulTimeoutMs": 1500 },
+      "healthCheck": { "kind": "process_alive", "intervalMs": 3000 },
+      "configTemplates": [],
+      "logPaths": ["logs/dns.log"],
+      "versionSources": { "kind": "embedded", "allowCustomVersion": false },
+      "versions": [],
+      "windowsNotes": "Opt-in wildcard *.test -> 127.0.0.1 server with NIC DNS snapshot & automatic rollback."
+    },
+    {
+      "id": "php",
+      "name": "PHP (Multi-Version)",
+      "category": "language_runtime",
+      "exclusiveSingleInstance": false,
+      "platformSupport": {
+        "windows-x64": { "status": "supported" },
+        "macos-arm64": { "status": "planned_v2" },
+        "linux-x64": { "status": "planned_v2" }
+      },
+      "defaultPorts": {},
+      "portRegistryGroup": "php_fpm_pool",
+      "binRelPath": "php.exe",
+      "dependencies": [],
+      "shutdownSignal": { "kind": "win_job_terminate", "args": [], "gracefulTimeoutMs": 3000 },
+      "healthCheck": { "kind": "command_exit_zero", "intervalMs": 5000 },
+      "configTemplates": [
+        { "name": "php.ini", "templateRef": "templates/php/php.ini.tmpl", "targetRelPath": "php.ini" }
+      ],
+      "logPaths": ["logs/php_errors.log"],
+      "versionSources": {
+        "kind": "upstream_index",
+        "indexUrl": "https://windows.php.net/downloads/releases/releases.json",
+        "allowCustomVersion": true
+      },
+      "versions": [],
+      "windowsNotes": "FastCGI pool in dedicated band 9500-9599, Xdebug on-demand pool in 9600-9699, strict TS/NTS VS16/VS17 .dll catalog."
+    },
+    {
+      "id": "node",
+      "name": "Node.js",
+      "category": "language_runtime",
+      "exclusiveSingleInstance": false,
+      "platformSupport": {
+        "windows-x64": { "status": "supported" },
+        "macos-arm64": { "status": "planned_v2" },
+        "linux-x64": { "status": "planned_v2" }
+      },
+      "defaultPorts": {},
+      "portRegistryGroup": "runtime_cli",
+      "binRelPath": "node.exe",
+      "dependencies": [],
+      "shutdownSignal": { "kind": "ctrl_break", "args": [], "gracefulTimeoutMs": 3000 },
+      "healthCheck": { "kind": "command_exit_zero", "intervalMs": 5000 },
+      "configTemplates": [],
+      "logPaths": [],
+      "versionSources": {
+        "kind": "upstream_index",
+        "indexUrl": "https://nodejs.org/dist/index.json",
+        "allowCustomVersion": true
+      },
+      "versions": [],
+      "windowsNotes": "Injects NODE_EXTRA_CA_CERTS for MyEnv Local CA and reads .nvmrc/.node-version."
+    },
+    {
+      "id": "bun",
+      "name": "Bun",
+      "category": "language_runtime",
+      "exclusiveSingleInstance": false,
+      "platformSupport": {
+        "windows-x64": { "status": "supported" },
+        "macos-arm64": { "status": "planned_v2" },
+        "linux-x64": { "status": "planned_v2" }
+      },
+      "defaultPorts": {},
+      "portRegistryGroup": "runtime_cli",
+      "binRelPath": "bun.exe",
+      "dependencies": [],
+      "shutdownSignal": { "kind": "ctrl_break", "args": [], "gracefulTimeoutMs": 3000 },
+      "healthCheck": { "kind": "command_exit_zero", "intervalMs": 5000 },
+      "configTemplates": [],
+      "logPaths": [],
+      "versionSources": {
+        "kind": "github_releases",
+        "indexUrl": "https://api.github.com/repos/oven-sh/bun/releases",
+        "allowCustomVersion": true
+      },
+      "versions": [],
+      "windowsNotes": "Official bun-windows-x64.zip portable runtime and package manager."
+    },
+    {
+      "id": "deno",
+      "name": "Deno",
+      "category": "language_runtime",
+      "exclusiveSingleInstance": false,
+      "platformSupport": {
+        "windows-x64": { "status": "supported" },
+        "macos-arm64": { "status": "planned_v2" },
+        "linux-x64": { "status": "planned_v2" }
+      },
+      "defaultPorts": {},
+      "portRegistryGroup": "runtime_cli",
+      "binRelPath": "deno.exe",
+      "dependencies": [],
+      "shutdownSignal": { "kind": "ctrl_break", "args": [], "gracefulTimeoutMs": 3000 },
+      "healthCheck": { "kind": "command_exit_zero", "intervalMs": 5000 },
+      "configTemplates": [],
+      "logPaths": [],
+      "versionSources": {
+        "kind": "github_releases",
+        "indexUrl": "https://api.github.com/repos/denoland/deno/releases",
+        "allowCustomVersion": true
+      },
+      "versions": [],
+      "windowsNotes": "Official deno-x86_64-pc-windows-msvc.zip with per-version cache isolation."
+    },
+    {
+      "id": "go",
+      "name": "Go",
+      "category": "language_runtime",
+      "exclusiveSingleInstance": false,
+      "platformSupport": {
+        "windows-x64": { "status": "supported" },
+        "macos-arm64": { "status": "planned_v2" },
+        "linux-x64": { "status": "planned_v2" }
+      },
+      "defaultPorts": {},
+      "portRegistryGroup": "runtime_cli",
+      "binRelPath": "bin/go.exe",
+      "dependencies": [],
+      "shutdownSignal": { "kind": "win_job_terminate", "args": [], "gracefulTimeoutMs": 2000 },
+      "healthCheck": { "kind": "command_exit_zero", "intervalMs": 5000 },
+      "configTemplates": [],
+      "logPaths": [],
+      "versionSources": {
+        "kind": "upstream_index",
+        "indexUrl": "https://go.dev/dl/?mode=json",
+        "allowCustomVersion": true
+      },
+      "versions": [],
+      "windowsNotes": "Isolated GOROOT and GOPATH managed per project via .myenv."
+    },
+    {
+      "id": "python",
+      "name": "Python",
+      "category": "language_runtime",
+      "exclusiveSingleInstance": false,
+      "platformSupport": {
+        "windows-x64": { "status": "supported" },
+        "macos-arm64": { "status": "planned_v2" },
+        "linux-x64": { "status": "planned_v2" }
+      },
+      "defaultPorts": {},
+      "portRegistryGroup": "runtime_cli",
+      "binRelPath": "python.exe",
+      "dependencies": [],
+      "shutdownSignal": { "kind": "ctrl_break", "args": [], "gracefulTimeoutMs": 3000 },
+      "healthCheck": { "kind": "command_exit_zero", "intervalMs": 5000 },
+      "configTemplates": [],
+      "logPaths": [],
+      "versionSources": {
+        "kind": "upstream_index",
+        "indexUrl": "https://www.python.org/downloads/windows/",
+        "allowCustomVersion": true
+      },
+      "versions": [],
+      "windowsNotes": "Portable embeddable Python ZIP with pip/venv bootstrap and REQUESTS_CA_BUNDLE trust."
+    },
+    {
+      "id": "java",
+      "name": "Java (Temurin JDK + Maven + Gradle)",
+      "category": "language_runtime",
+      "exclusiveSingleInstance": false,
+      "platformSupport": {
+        "windows-x64": { "status": "supported" },
+        "macos-arm64": { "status": "planned_v2" },
+        "linux-x64": { "status": "planned_v2" }
+      },
+      "defaultPorts": {},
+      "portRegistryGroup": "runtime_cli",
+      "binRelPath": "bin/java.exe",
+      "dependencies": [],
+      "shutdownSignal": { "kind": "win_job_terminate", "args": [], "gracefulTimeoutMs": 3000 },
+      "healthCheck": { "kind": "command_exit_zero", "intervalMs": 5000 },
+      "configTemplates": [],
+      "logPaths": [],
+      "versionSources": {
+        "kind": "upstream_index",
+        "indexUrl": "https://api.adoptium.net/v3/info/available_releases",
+        "allowCustomVersion": true
+      },
+      "versions": [],
+      "windowsNotes": "Manages JAVA_HOME, MAVEN_HOME, and GRADLE_HOME per project via .myenv."
+    },
+    {
+      "id": "rust",
+      "name": "Rust Toolchain",
+      "category": "language_runtime",
+      "exclusiveSingleInstance": false,
+      "platformSupport": {
+        "windows-x64": { "status": "supported" },
+        "macos-arm64": { "status": "planned_v2" },
+        "linux-x64": { "status": "planned_v2" }
+      },
+      "defaultPorts": {},
+      "portRegistryGroup": "runtime_cli",
+      "binRelPath": "bin/rustc.exe",
+      "dependencies": [],
+      "shutdownSignal": { "kind": "win_job_terminate", "args": [], "gracefulTimeoutMs": 2000 },
+      "healthCheck": { "kind": "command_exit_zero", "intervalMs": 5000 },
+      "configTemplates": [],
+      "logPaths": [],
+      "versionSources": {
+        "kind": "upstream_index",
+        "indexUrl": "https://static.rust-lang.org/dist/channel-rust-stable.toml",
+        "allowCustomVersion": true
+      },
+      "versions": [],
+      "windowsNotes": "Portable stable/nightly rustc and cargo toolchain integrated with Code Playground."
+    },
+    {
+      "id": "dotnet",
+      "name": ".NET SDK",
+      "category": "language_runtime",
+      "exclusiveSingleInstance": false,
+      "platformSupport": {
+        "windows-x64": { "status": "supported" },
+        "macos-arm64": { "status": "planned_v2" },
+        "linux-x64": { "status": "planned_v2" }
+      },
+      "defaultPorts": {},
+      "portRegistryGroup": "runtime_cli",
+      "binRelPath": "dotnet.exe",
+      "dependencies": [],
+      "shutdownSignal": { "kind": "ctrl_break", "args": [], "gracefulTimeoutMs": 3000 },
+      "healthCheck": { "kind": "command_exit_zero", "intervalMs": 5000 },
+      "configTemplates": [],
+      "logPaths": [],
+      "versionSources": {
+        "kind": "upstream_index",
+        "indexUrl": "https://dotnetcli.blob.core.windows.net/dotnet/release-metadata/releases-index.json",
+        "allowCustomVersion": true
+      },
+      "versions": [],
+      "windowsNotes": "Isolates DOTNET_ROOT per version without polluting global machine PATH."
+    },
+    {
+      "id": "flutter",
+      "name": "Flutter SDK",
+      "category": "language_runtime",
+      "exclusiveSingleInstance": false,
+      "platformSupport": {
+        "windows-x64": { "status": "supported" },
+        "macos-arm64": { "status": "planned_v2" },
+        "linux-x64": { "status": "planned_v2" }
+      },
+      "defaultPorts": {},
+      "portRegistryGroup": "runtime_cli",
+      "binRelPath": "bin/flutter.bat",
+      "dependencies": [],
+      "shutdownSignal": { "kind": "win_job_terminate", "args": [], "gracefulTimeoutMs": 3000 },
+      "healthCheck": { "kind": "command_exit_zero", "intervalMs": 5000 },
+      "configTemplates": [],
+      "logPaths": [],
+      "versionSources": {
+        "kind": "upstream_index",
+        "indexUrl": "https://storage.googleapis.com/flutter_infra_release/releases/releases_windows.json",
+        "allowCustomVersion": true
+      },
+      "versions": [],
+      "windowsNotes": "Integrated with .myenv PATH switching and flutter doctor diagnostics."
+    },
+    {
+      "id": "mysql",
+      "name": "MySQL",
+      "category": "database",
+      "exclusiveSingleInstance": false,
+      "platformSupport": {
+        "windows-x64": { "status": "supported" },
+        "macos-arm64": { "status": "planned_v2" },
+        "linux-x64": { "status": "planned_v2" }
+      },
+      "defaultPorts": { "tcp": 3306 },
+      "portRegistryGroup": "database_mysql",
+      "binRelPath": "bin/mysqld.exe",
+      "dependencies": [],
+      "shutdownSignal": { "kind": "command", "args": ["shutdown"], "gracefulTimeoutMs": 8000 },
+      "healthCheck": { "kind": "tcp_port", "portKey": "tcp", "intervalMs": 3000 },
+      "configTemplates": [],
+      "logPaths": ["logs/mysql-error.log"],
+      "versionSources": {
+        "kind": "upstream_index",
+        "indexUrl": "https://dev.mysql.com/downloads/mysql/",
+        "allowCustomVersion": true
+      },
+      "versions": [],
+      "windowsNotes": "Guards ibdata1/mysql/ before initialization; isolated DataDir under data/mysql/<major>."
+    },
+    {
+      "id": "mariadb",
+      "name": "MariaDB",
+      "category": "database",
+      "exclusiveSingleInstance": false,
+      "platformSupport": {
+        "windows-x64": { "status": "supported" },
+        "macos-arm64": { "status": "planned_v2" },
+        "linux-x64": { "status": "planned_v2" }
+      },
+      "defaultPorts": { "tcp": 3307 },
+      "portRegistryGroup": "database_mariadb",
+      "binRelPath": "bin/mariadbd.exe",
+      "dependencies": [],
+      "shutdownSignal": { "kind": "command", "args": ["shutdown"], "gracefulTimeoutMs": 8000 },
+      "healthCheck": { "kind": "tcp_port", "portKey": "tcp", "intervalMs": 3000 },
+      "configTemplates": [],
+      "logPaths": ["logs/mariadb-error.log"],
+      "versionSources": {
+        "kind": "upstream_index",
+        "indexUrl": "https://downloads.mariadb.org/rest-api/mariadb/",
+        "allowCustomVersion": true
+      },
+      "versions": [],
+      "windowsNotes": "Runs independently on :3307 in parallel with MySQL :3306 with isolated DataDir."
+    },
+    {
+      "id": "postgresql",
+      "name": "PostgreSQL",
+      "category": "database",
+      "exclusiveSingleInstance": false,
+      "platformSupport": {
+        "windows-x64": { "status": "supported" },
+        "macos-arm64": { "status": "planned_v2" },
+        "linux-x64": { "status": "planned_v2" }
+      },
+      "defaultPorts": { "tcp": 5432 },
+      "portRegistryGroup": "database_postgresql",
+      "binRelPath": "bin/pg_ctl.exe",
+      "dependencies": [],
+      "shutdownSignal": { "kind": "command", "args": ["stop", "-m", "fast"], "gracefulTimeoutMs": 8000 },
+      "healthCheck": { "kind": "tcp_port", "portKey": "tcp", "intervalMs": 3000 },
+      "configTemplates": [],
+      "logPaths": ["logs/postgresql.log"],
+      "versionSources": {
+        "kind": "upstream_index",
+        "indexUrl": "https://www.enterprisedb.com/download-postgresql-binaries",
+        "allowCustomVersion": true
+      },
+      "versions": [],
+      "windowsNotes": "Strict PG_VERSION guard prevents destructive re-init; pg_dump compressed snapshots."
+    },
+    {
+      "id": "sqlite",
+      "name": "SQLite / LibSQL",
+      "category": "database",
+      "exclusiveSingleInstance": false,
+      "platformSupport": {
+        "windows-x64": { "status": "supported" },
+        "macos-arm64": { "status": "planned_v2" },
+        "linux-x64": { "status": "planned_v2" }
+      },
+      "defaultPorts": {},
+      "portRegistryGroup": "database_sqlite",
+      "binRelPath": "sqlite3.exe",
+      "dependencies": [],
+      "shutdownSignal": { "kind": "win_job_terminate", "args": [], "gracefulTimeoutMs": 1000 },
+      "healthCheck": { "kind": "command_exit_zero", "intervalMs": 5000 },
+      "configTemplates": [],
+      "logPaths": [],
+      "versionSources": { "kind": "embedded", "allowCustomVersion": true },
+      "versions": [],
+      "windowsNotes": "Zero-daemon file-based tracker for .sqlite/.db files with WAL snapshot support."
+    },
+    {
+      "id": "mongodb",
+      "name": "MongoDB",
+      "category": "database",
+      "exclusiveSingleInstance": false,
+      "platformSupport": {
+        "windows-x64": { "status": "supported" },
+        "macos-arm64": { "status": "planned_v2" },
+        "linux-x64": { "status": "planned_v2" }
+      },
+      "defaultPorts": { "tcp": 27017 },
+      "portRegistryGroup": "database_mongodb",
+      "binRelPath": "bin/mongod.exe",
+      "dependencies": [],
+      "shutdownSignal": { "kind": "ctrl_break", "args": [], "gracefulTimeoutMs": 8000 },
+      "healthCheck": { "kind": "tcp_port", "portKey": "tcp", "intervalMs": 3000 },
+      "configTemplates": [],
+      "logPaths": ["logs/mongod.log"],
+      "versionSources": {
+        "kind": "upstream_index",
+        "indexUrl": "https://fastdl.mongodb.org/windows/",
+        "allowCustomVersion": true
+      },
+      "versions": [],
+      "windowsNotes": "Standalone plus optional 1-Node rs0 Replica Set toggle; WiredTiger non-destructive guard."
+    },
+    {
+      "id": "qdrant",
+      "name": "Qdrant (Vector DB)",
+      "category": "database",
+      "exclusiveSingleInstance": false,
+      "platformSupport": {
+        "windows-x64": { "status": "supported" },
+        "macos-arm64": { "status": "planned_v2" },
+        "linux-x64": { "status": "planned_v2" }
+      },
+      "defaultPorts": { "http": 6333, "grpc": 6334 },
+      "portRegistryGroup": "database_qdrant",
+      "binRelPath": "qdrant.exe",
+      "dependencies": [],
+      "shutdownSignal": { "kind": "ctrl_break", "args": [], "gracefulTimeoutMs": 5000 },
+      "healthCheck": { "kind": "http_get", "portKey": "http", "path": "/healthz", "intervalMs": 3000 },
+      "configTemplates": [],
+      "logPaths": ["logs/qdrant.log"],
+      "versionSources": {
+        "kind": "github_releases",
+        "indexUrl": "https://api.github.com/repos/qdrant/qdrant/releases",
+        "allowCustomVersion": true
+      },
+      "versions": [],
+      "windowsNotes": "Native Rust vector database with local dashboard at :6333/dashboard."
+    },
+    {
+      "id": "redis",
+      "name": "Redis",
+      "category": "cache_queue",
+      "exclusiveSingleInstance": false,
+      "platformSupport": {
+        "windows-x64": {
+          "status": "community_windows_build",
+          "note": "Community Windows build (redis-windows) verified via SHA-256."
+        },
+        "macos-arm64": { "status": "planned_v2" },
+        "linux-x64": { "status": "planned_v2" }
+      },
+      "defaultPorts": { "tcp": 6379 },
+      "portRegistryGroup": "cache_redis",
+      "binRelPath": "redis-server.exe",
+      "dependencies": [],
+      "shutdownSignal": { "kind": "ctrl_break", "args": [], "gracefulTimeoutMs": 4000 },
+      "healthCheck": { "kind": "tcp_port", "portKey": "tcp", "intervalMs": 3000 },
+      "configTemplates": [],
+      "logPaths": ["logs/redis.log"],
+      "versionSources": {
+        "kind": "github_releases",
+        "indexUrl": "https://api.github.com/repos/redis-windows/redis-windows/releases",
+        "allowCustomVersion": true
+      },
+      "versions": [],
+      "windowsNotes": "Community Windows build labeled transparently in UI; supports password and appendonly persistence."
+    },
+    {
+      "id": "memcached",
+      "name": "Memcached",
+      "category": "cache_queue",
+      "exclusiveSingleInstance": false,
+      "platformSupport": {
+        "windows-x64": {
+          "status": "community_windows_build",
+          "note": "Community Windows Win64 portable build verified via SHA-256."
+        },
+        "macos-arm64": { "status": "planned_v2" },
+        "linux-x64": { "status": "planned_v2" }
+      },
+      "defaultPorts": { "tcp": 11211 },
+      "portRegistryGroup": "cache_memcached",
+      "binRelPath": "memcached.exe",
+      "dependencies": [],
+      "shutdownSignal": { "kind": "win_job_terminate", "args": [], "gracefulTimeoutMs": 3000 },
+      "healthCheck": { "kind": "tcp_port", "portKey": "tcp", "intervalMs": 3000 },
+      "configTemplates": [],
+      "logPaths": ["logs/memcached.log"],
+      "versionSources": {
+        "kind": "upstream_index",
+        "indexUrl": "https://memcached.org/",
+        "allowCustomVersion": true
+      },
+      "versions": [],
+      "windowsNotes": "Community Windows build labeled transparently in UI; configured via Dual-Mode CodeMirror 6."
+    },
+    {
+      "id": "rabbitmq",
+      "name": "RabbitMQ",
+      "category": "cache_queue",
+      "exclusiveSingleInstance": false,
+      "platformSupport": {
+        "windows-x64": { "status": "supported" },
+        "macos-arm64": { "status": "planned_v2" },
+        "linux-x64": { "status": "planned_v2" }
+      },
+      "defaultPorts": { "amqp": 5672, "management": 15672 },
+      "portRegistryGroup": "queue_rabbitmq",
+      "binRelPath": "sbin/rabbitmq-server.bat",
+      "dependencies": ["erlang"],
+      "shutdownSignal": { "kind": "command", "args": ["stop"], "gracefulTimeoutMs": 8000 },
+      "healthCheck": { "kind": "tcp_port", "portKey": "amqp", "intervalMs": 4000 },
+      "configTemplates": [],
+      "logPaths": ["logs/rabbitmq.log"],
+      "versionSources": {
+        "kind": "github_releases",
+        "indexUrl": "https://api.github.com/repos/rabbitmq/rabbitmq-server/releases",
+        "allowCustomVersion": true
+      },
+      "versions": [],
+      "windowsNotes": "Automatically resolves portable Erlang/OTP dependency, injects ERLANG_HOME, and enables rabbitmq_management."
+    },
+    {
+      "id": "elasticsearch",
+      "name": "Elasticsearch",
+      "category": "search_storage",
+      "exclusiveSingleInstance": false,
+      "platformSupport": {
+        "windows-x64": { "status": "supported" },
+        "macos-arm64": { "status": "planned_v2" },
+        "linux-x64": { "status": "planned_v2" }
+      },
+      "defaultPorts": { "http": 9200, "transport": 9300 },
+      "portRegistryGroup": "search_elasticsearch",
+      "binRelPath": "bin/elasticsearch.exe",
+      "dependencies": [],
+      "shutdownSignal": { "kind": "ctrl_break", "args": [], "gracefulTimeoutMs": 10000 },
+      "healthCheck": { "kind": "http_get", "portKey": "http", "path": "/", "intervalMs": 5000 },
+      "configTemplates": [],
+      "logPaths": ["logs/elasticsearch.log"],
+      "versionSources": {
+        "kind": "upstream_index",
+        "indexUrl": "https://artifacts.elastic.co/downloads/elasticsearch/",
+        "allowCustomVersion": true
+      },
+      "versions": [],
+      "windowsNotes": "Single-node local preset with bundled JDK and 512m heap; conflict-free from PHP FastCGI 9500-9599."
+    },
+    {
+      "id": "meilisearch",
+      "name": "Meilisearch",
+      "category": "search_storage",
+      "exclusiveSingleInstance": false,
+      "platformSupport": {
+        "windows-x64": { "status": "supported" },
+        "macos-arm64": { "status": "planned_v2" },
+        "linux-x64": { "status": "planned_v2" }
+      },
+      "defaultPorts": { "http": 7700 },
+      "portRegistryGroup": "search_meilisearch",
+      "binRelPath": "meilisearch.exe",
+      "dependencies": [],
+      "shutdownSignal": { "kind": "ctrl_break", "args": [], "gracefulTimeoutMs": 4000 },
+      "healthCheck": { "kind": "http_get", "portKey": "http", "path": "/health", "intervalMs": 3000 },
+      "configTemplates": [],
+      "logPaths": ["logs/meilisearch.log"],
+      "versionSources": {
+        "kind": "github_releases",
+        "indexUrl": "https://api.github.com/repos/meilisearch/meilisearch/releases",
+        "allowCustomVersion": true
+      },
+      "versions": [],
+      "windowsNotes": "Single Windows amd64 binary with automatic local dev master key."
+    },
+    {
+      "id": "minio",
+      "name": "MinIO",
+      "category": "search_storage",
+      "exclusiveSingleInstance": false,
+      "platformSupport": {
+        "windows-x64": { "status": "supported" },
+        "macos-arm64": { "status": "planned_v2" },
+        "linux-x64": { "status": "planned_v2" }
+      },
+      "defaultPorts": { "s3": 9000, "console": 9001 },
+      "portRegistryGroup": "storage_minio",
+      "binRelPath": "minio.exe",
+      "dependencies": [],
+      "shutdownSignal": { "kind": "ctrl_break", "args": [], "gracefulTimeoutMs": 5000 },
+      "healthCheck": { "kind": "http_get", "portKey": "s3", "path": "/minio/health/live", "intervalMs": 3000 },
+      "configTemplates": [],
+      "logPaths": ["logs/minio.log"],
+      "versionSources": {
+        "kind": "upstream_index",
+        "indexUrl": "https://dl.min.io/server/minio/release/windows-amd64/",
+        "allowCustomVersion": true
+      },
+      "versions": [],
+      "windowsNotes": "Local S3-compatible object storage in <DataDir>/data/minio; conflict-free on :9000/:9001."
+    },
+    {
+      "id": "mailpit",
+      "name": "Mailpit",
+      "category": "mail",
+      "exclusiveSingleInstance": true,
+      "platformSupport": {
+        "windows-x64": { "status": "supported" },
+        "macos-arm64": { "status": "planned_v2" },
+        "linux-x64": { "status": "planned_v2" }
+      },
+      "defaultPorts": { "smtp": 1025, "ui": 8025 },
+      "portRegistryGroup": "mail_mailpit",
+      "binRelPath": "mailpit.exe",
+      "dependencies": [],
+      "shutdownSignal": { "kind": "ctrl_break", "args": [], "gracefulTimeoutMs": 3000 },
+      "healthCheck": { "kind": "http_get", "portKey": "ui", "path": "/readyz", "intervalMs": 3000 },
+      "configTemplates": [],
+      "logPaths": ["logs/mailpit.log"],
+      "versionSources": {
+        "kind": "github_releases",
+        "indexUrl": "https://api.github.com/repos/axllent/mailpit/releases",
+        "allowCustomVersion": true
+      },
+      "versions": [],
+      "windowsNotes": "Rendered inside Debug Hub Tab 3 as sandboxed iframe http://127.0.0.1:8025 isolated from __TAURI__."
+    },
+    {
+      "id": "ollama",
+      "name": "Ollama",
+      "category": "local_ai",
+      "exclusiveSingleInstance": true,
+      "platformSupport": {
+        "windows-x64": { "status": "supported" },
+        "macos-arm64": { "status": "planned_v2" },
+        "linux-x64": { "status": "planned_v2" }
+      },
+      "defaultPorts": { "http": 11434 },
+      "portRegistryGroup": "local_ai_ollama",
+      "binRelPath": "ollama.exe",
+      "dependencies": [],
+      "shutdownSignal": { "kind": "ctrl_break", "args": [], "gracefulTimeoutMs": 5000 },
+      "healthCheck": { "kind": "http_get", "portKey": "http", "path": "/api/tags", "intervalMs": 4000 },
+      "configTemplates": [],
+      "logPaths": ["logs/ollama.log"],
+      "versionSources": {
+        "kind": "github_releases",
+        "indexUrl": "https://api.github.com/repos/ollama/ollama/releases",
+        "allowCustomVersion": true
+      },
+      "versions": [],
+      "windowsNotes": "Headless ollama serve with managed OLLAMA_MODELS directory and GPU VRAM telemetry."
+    },
+    {
+      "id": "llama-cpp",
+      "name": "llama.cpp",
+      "category": "local_ai",
+      "exclusiveSingleInstance": false,
+      "platformSupport": {
+        "windows-x64": { "status": "supported" },
+        "macos-arm64": { "status": "planned_v2" },
+        "linux-x64": { "status": "planned_v2" }
+      },
+      "defaultPorts": { "http": 8081 },
+      "portRegistryGroup": "local_ai_llama_cpp",
+      "binRelPath": "llama-server.exe",
+      "dependencies": [],
+      "shutdownSignal": { "kind": "ctrl_break", "args": [], "gracefulTimeoutMs": 5000 },
+      "healthCheck": { "kind": "http_get", "portKey": "http", "path": "/health", "intervalMs": 4000 },
+      "configTemplates": [],
+      "logPaths": ["logs/llama-cpp.log"],
+      "versionSources": {
+        "kind": "github_releases",
+        "indexUrl": "https://api.github.com/repos/ggml-org/llama.cpp/releases",
+        "allowCustomVersion": true
+      },
+      "versions": [],
+      "windowsNotes": "CPU/CUDA/Vulkan backend pairing with resumable SHA-256 Hugging Face GGUF downloads."
+    },
+    {
+      "id": "n8n",
+      "name": "n8n",
+      "category": "local_ai",
+      "exclusiveSingleInstance": true,
+      "platformSupport": {
+        "windows-x64": { "status": "supported" },
+        "macos-arm64": { "status": "planned_v2" },
+        "linux-x64": { "status": "planned_v2" }
+      },
+      "defaultPorts": { "http": 5678 },
+      "portRegistryGroup": "local_ai_n8n",
+      "binRelPath": "node_modules/.bin/n8n.cmd",
+      "dependencies": ["node"],
+      "shutdownSignal": { "kind": "ctrl_break", "args": [], "gracefulTimeoutMs": 6000 },
+      "healthCheck": { "kind": "http_get", "portKey": "http", "path": "/healthz", "intervalMs": 4000 },
+      "configTemplates": [],
+      "logPaths": ["logs/n8n.log"],
+      "versionSources": {
+        "kind": "npm_registry",
+        "indexUrl": "https://registry.npmjs.org/n8n",
+        "allowCustomVersion": true
+      },
+      "versions": [],
+      "windowsNotes": "Runs on managed Node.js with persistent N8N_USER_FOLDER under <DataDir>/data/n8n."
+    }
+  ],
+  "bundledTools": [
+    {
+      "id": "dbgate",
+      "name": "DbGate (Universal Hybrid Launcher)",
+      "category": "db_admin",
+      "dependencies": ["node"],
+      "binRelPath": "tools/dbgate/run.js",
+      "archiveType": "zip",
+      "windowsNotes": "Universal web client across all 6 v1.0 portable DB engines; Adminer acts as lightweight fallback."
+    },
+    {
+      "id": "phpmyadmin",
+      "name": "phpMyAdmin",
+      "category": "db_admin",
+      "dependencies": ["php"],
+      "binRelPath": "tools/phpmyadmin/index.php",
+      "archiveType": "zip",
+      "windowsNotes": "Served locally via active PHP + web server, pre-configured for MySQL :3306 and MariaDB :3307."
+    },
+    {
+      "id": "adminer",
+      "name": "Adminer",
+      "category": "db_admin",
+      "dependencies": ["php"],
+      "binRelPath": "tools/adminer/adminer.php",
+      "archiveType": "exe",
+      "windowsNotes": "Single PHP file admin UI for instant MySQL, MariaDB, and PostgreSQL access."
+    },
+    {
+      "id": "pgadmin-ui",
+      "name": "PostgreSQL Web Admin / pgAdmin Launcher",
+      "category": "db_admin",
+      "dependencies": [],
+      "binRelPath": "tools/pgadmin-ui/launcher.json",
+      "archiveType": "zip",
+      "windowsNotes": "Launches installed pgAdmin or lightweight local PostgreSQL UI pointing to 127.0.0.1:5432."
+    },
+    {
+      "id": "mongo-ui",
+      "name": "Mongo Web UI",
+      "category": "db_admin",
+      "dependencies": ["node"],
+      "binRelPath": "tools/mongo-ui/server.js",
+      "archiveType": "zip",
+      "windowsNotes": "Local web UI for MongoDB :27017 supporting standalone and 1-node rs0 replica sets."
+    },
+    {
+      "id": "tableplus",
+      "name": "TablePlus / External DB Client Launcher",
+      "category": "db_admin",
+      "dependencies": [],
+      "binRelPath": "external://tableplus",
+      "archiveType": "exe",
+      "windowsNotes": "Detects TablePlus, DBeaver, or DataGrip on Windows and triggers 1-click connection URIs."
+    },
+    {
+      "id": "git-gh",
+      "name": "Portable Git & GitHub CLI (gh)",
+      "category": "dev_cli",
+      "dependencies": [],
+      "binRelPath": "tools/git-gh/cmd/git.exe",
+      "archiveType": "zip",
+      "windowsNotes": "Portable MinGit + gh.exe powering Per-Site Git Panel without requiring global Git installation."
+    },
+    {
+      "id": "cloudflared",
+      "name": "Cloudflare Tunnel (cloudflared)",
+      "category": "network_tunnel",
+      "dependencies": [],
+      "binRelPath": "tools/cloudflared/cloudflared.exe",
+      "archiveType": "exe",
+      "windowsNotes": "Quick Tunnel (2h auto-expire + quit cleanup) and Named Zero Trust Tunnel with APP_DEBUG guard."
+    },
+    {
+      "id": "mkcert",
+      "name": "mkcert",
+      "category": "security_ca",
+      "dependencies": [],
+      "binRelPath": "tools/mkcert/mkcert.exe",
+      "archiveType": "exe",
+      "windowsNotes": "Optional companion utility alongside MyEnv native Rust rcgen Root CA and Multi-Runtime Trust Matrix."
+    }
+  ]
+}

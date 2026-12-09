@@ -1,0 +1,51 @@
+{
+  "name": "projects/2461282862566806908",
+  "projectId": "2461282862566806908",
+  "title": "MyEnv",
+  "visibility": "PRIVATE",
+  "createTime": "2026-12-07T07:42:18.086149Z",
+  "updateTime": "2026-12-07T08:04:52.474336Z",
+  "projectType": "PROJECT_DESIGN",
+  "origin": "MCP",
+  "deviceType": "DESKTOP",
+  "designSystem": {
+    "name": "assets/5499665183340094937",
+    "assetId": "5499665183340094937",
+    "displayName": "MyEnv Precision Workstation (Light)",
+    "version": "2",
+    "instanceId": "mcp-ds-node-assets/5499665183340094937"
+  },
+  "designTheme": {
+    "colorMode": "LIGHT",
+    "font": "GEIST",
+    "headlineFont": "GEIST",
+    "bodyFont": "GEIST",
+    "labelFont": "JETBRAINS_MONO",
+    "roundness": "ROUND_EIGHT",
+    "colorVariant": "FIDELITY",
+    "customColor": "#0284c7",
+    "overridePrimaryColor": "#0369a1",
+    "overrideSecondaryColor": "#0d9488",
+    "overrideTertiaryColor": "#2563eb",
+    "overrideNeutralColor": "#f4f8fc"
+  },
+  "screens": {
+    "dashboard": {
+      "id": "fce355b2f83840aa9cac1922ddd49df6",
+      "instanceId": "mcp-screen-fce355b2f83840aa9cac1922ddd49df6",
+      "title": "MyEnv Dashboard",
+      "sourceScreen": "projects/2461282862566806908/screens/fce355b2f83840aa9cac1922ddd49df6",
+      "htmlFile": "projects/2461282862566806908/files/a58c2a3ed27f47f0a82c277491101dba",
+      "screenshotFile": "projects/2461282862566806908/files/52fc32348461405ab74057fe8c43a138",
+      "localHtml": ".stitch/designs/dashboard.html",
+      "deviceType": "DESKTOP",
+      "modelId": "GEMINI_3_8_FLASH",
+      "lastEditEventId": "db6cf9cf",
+      "width": 2560,
+      "height": 2048
+    }
+  },
+  "metadata": {
+    "userRole": "OWNER"
+  }
+}

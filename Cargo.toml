@@ -1,0 +1,45 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/myenv-core",
+    "crates/myenv-services",
+    "crates/myenv-helper",
+    "crates/myenv-mcp-stdio",
+]
+# `src-tauri` is temporarily excluded from default workspace builds on this host
+# because only `x86_64-pc-windows-gnu` with self-contained `rust-lld` is present
+# (no MSVC Build Tools / MinGW-w64 `gcc`/`windres` yet for Tauri Win32 resources).
+# Move `"src-tauri"` into `members` once MSVC Build Tools or MinGW-w64 is installed.
+exclude = ["src-tauri"]
+
+[workspace.package]
+version = "1.0.0"
+edition = "2021"
+license = "MIT"
+authors = ["MyEnv Engineering Team"]
+repository = "https://github.com/myenv-dev/myenv"
+
+[workspace.dependencies]
+async-trait = "0.1"
+chrono = { version = "0.4", default-features = false, features = ["serde", "std"] }
+hex = "0.4"
+hmac = "0.12"
+rand = "0.8"
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+sha2 = "0.10"
+thiserror = "2.0"
+uuid = { version = "1.11", default-features = false, features = ["std", "serde"] }
+
+myenv-core = { path = "crates/myenv-core" }
+myenv-services = { path = "crates/myenv-services" }
+myenv-helper = { path = "crates/myenv-helper" }
+myenv-mcp-stdio = { path = "crates/myenv-mcp-stdio" }
+
+[profile.release]
+# Target NSIS installer < 25 MB (ARCHITECTURE.md §1, IMPLEMENTATION_PLAN.md Phase 8)
+strip = true
+lto = "thin"
+opt-level = "s"
+codegen-units = 1
+panic = "abort"

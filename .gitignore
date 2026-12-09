@@ -1,0 +1,38 @@
+# Rust / Cargo build outputs
+/target/
+src-tauri/target/
+**/*.rs.bk
+
+# Frontend build outputs & dependencies (managed by Vite/Node)
+node_modules/
+dist/
+.vite/
+coverage/
+
+# Local environment & secret files
+.env
+.env.local
+.env.*.local
+myenv.local.json
+*.dpapi
+*.key
+*.pem
+
+# Local SQLite databases & runtime data
+*.db
+*.db-wal
+*.db-shm
+MyEnv-Data/
+
+# Logs & temporary files
+*.log
+*.bak
+*.tmp
+logs/
+
+# OS & editor artifacts
+.DS_Store
+Thumbs.db
+Desktop.ini
+.vscode/*.log
+.idea/

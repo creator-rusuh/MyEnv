@@ -1,0 +1,579 @@
+/* ==========================================================================
+   MyEnv Design Tokens & Platform CSS Contract (v1.5)
+   Single Source of Truth: Tailwind CSS v4 (@theme inline) + CSS Custom Props
+   Parity Target: design/MyEnv-UI.figcraft (Page 01: MyEnv Tokens)
+   Companion Specs: docs/DESAIN.md (v1.5) | design.md (v1.5)
+   Standards: WCAG 2.2 AA (SC 1.4.3, SC 1.4.11 >= 3.0:1, SC 2.2.1, SC 2.4.3)
+   ========================================================================== */
+
+/* --------------------------------------------------------------------------
+   1. Tailwind CSS v4 Dark & Hybrid Code Well Custom Variant
+   Enables dark:* utilities inside both full Dark Mode (.dark) and scoped
+   Hybrid Dark Code Wells ([data-well-theme="dark"]) rendered inside Light UI.
+   -------------------------------------------------------------------------- */
+@custom-variant dark (&:where(.dark, .dark *, [data-well-theme="dark"], [data-well-theme="dark"] *));
+
+/* --------------------------------------------------------------------------
+   2. Self-Hosted Subsetted Font Contract (.woff2, Windows ClearType Tuned)
+   Eliminates missing-font metric drift across Windows 100%/150% DPI displays.
+   Shipped as subsetted Latin/Latin-Ext .woff2 bundles under /fonts/.
+   -------------------------------------------------------------------------- */
+@font-face {
+  font-family: "Geist";
+  src: url("/fonts/Geist-Variable.woff2") format("woff2-variations");
+  font-weight: 400 800;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "JetBrains Mono";
+  src: url("/fonts/JetBrainsMono-Variable.woff2") format("woff2-variations");
+  font-weight: 400 600;
+  font-style: normal;
+  font-display: swap;
+}
+
+/* --------------------------------------------------------------------------
+   3. Layer 1: Primitive Tokens (Immutable Palette & Scale Foundations)
+   Zero legacy Obsidian hexes; strictly Architectural Light + Neutral Graphite.
+   -------------------------------------------------------------------------- */
+:root {
+  /* Architectural Light Neutrals */
+  --p-ice-50: #F4F8FC;
+  --p-ice-100: #EEF3F9;
+  --p-ice-200: #E6EEF7;
+  --p-ice-border: #DBE4EE;
+  --p-slate-50: #F1F5F9;
+  --p-slate-200: #E2E8F0;
+  --p-slate-300: #CBD5E1;
+  --p-slate-400: #94A3B8;
+  --p-slate-450: #7A8CA3;
+  --p-slate-500: #64748B;
+  --p-slate-600: #475569;
+  --p-slate-700: #334155;
+  --p-ink-900: #0F1729;
+  --p-white: #FFFFFF;
+
+  /* Neutral Graphite Dark Neutrals */
+  --p-graphite-950: #0B0E13;
+  --p-graphite-900: #0F1217;
+  --p-graphite-875: #12151A;
+  --p-graphite-850: #14171C;
+  --p-graphite-800: #191D24;
+  --p-graphite-750: #1E232C;
+  --p-graphite-700: #21262F;
+  --p-graphite-675: #232934;
+  --p-graphite-650: #272D38;
+  --p-graphite-450: #6B778C;
+  --p-graphite-350: #8E96A4;
+  --p-graphite-50: #ECEFF4;
+
+  /* Brand Accent - Electric Cyan / Calibrated Sky Blue */
+  --p-sky-400: #58A6FF;
+  --p-sky-500: #388BFD;
+  --p-cyan-600: #0284C7;
+  --p-cyan-700: #0369A1;
+  --p-cyan-800: #075985;
+
+  /* Semantic Status Primitives */
+  --p-teal-600: #0D9488;
+  --p-teal-700: #0F766E;
+  --p-emerald-400: #34D399;
+  --p-red-600: #DC2626;
+  --p-red-700: #B91C1C;
+  --p-coral-400: #F87171;
+  --p-amber-400: #FBBF24;
+  --p-amber-600: #D97706;
+  --p-amber-700: #B45309;
+  --p-gold-400: #FACC15;
+
+  /* Typography Primitives */
+  --font-ui: "Geist", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --font-code: "JetBrains Mono", "Cascadia Code", Consolas, ui-monospace, monospace;
+
+  /* 4px Strict Spatial Scale */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+
+  /* 4-Tier Radius Scale */
+  --radius-chip: 6px;
+  --radius-control: 8px;
+  --radius-card: 12px;
+  --radius-pill: 9999px;
+
+  /* Motion (DIAL: MOTION 1 - Restrained Functional) */
+  --duration-fast: 150ms;
+  --duration-base: 200ms;
+  --ease-standard: cubic-bezier(0.16, 1, 0.3, 1);
+
+  /* Shell & Platform Chrome Metrics (Tauri v2 / Win32 / macOS) */
+  --titlebar-height: 40px;
+  --titlebar-z: 50;
+  --overlay-top-offset: 40px;
+  --win-caption-width: 46px;
+  --win-caption-height: 40px;
+  --macos-traffic-light-clearance: 78px;
+  --sidebar-width-expanded: 220px;
+  --sidebar-width-rail: 64px;
+  --page-header-height: 44px;
+  --tray-popover-width: 320px;
+  --tray-popover-height: 480px;
+
+  /* Accessibility & Invariant Tokens */
+  --focus-ring-width: 2px;
+  --focus-ring-offset: 2px;
+  --toast-undo-duration: 8000ms;
+  --qr-fg: #0F1729;
+  --qr-bg: #FFFFFF;
+  --qr-quiet-zone: 12px;
+}
+
+/* --------------------------------------------------------------------------
+   4. Layer 2: Semantic Tokens - Architectural Light Mode (Default)
+   Exact 1:1 hex parity with FigCraft Page 01 (`MyEnv Tokens`, Light Mode).
+   -------------------------------------------------------------------------- */
+:root,
+.light,
+[data-theme="light"] {
+  color-scheme: light;
+
+  /* Surfaces */
+  --bg-canvas: #F4F8FC;          /* FigCraft: surface/canvas */
+  --bg-sidebar: #EEF3F9;         /* FigCraft: surface/rail */
+  --bg-surface: #FFFFFF;         /* FigCraft: surface/card */
+  --bg-elevated: #FFFFFF;        /* FigCraft: surface/elevated */
+  --bg-subtle: #F1F5F9;          /* FigCraft: surface/subtle */
+  --bg-hover: #E6EEF7;           /* FigCraft: surface/hover */
+  --bg-code-well: #14171C;       /* FigCraft: surface/codeWell */
+  --bg-disabled: #F1F5F9;        /* FigCraft: surface/disabled */
+
+  /* Borders (SC 1.4.11 Compliant Interactive Edge) */
+  --border-subtle: #DBE4EE;      /* FigCraft: border/subtle */
+  --border-strong: #7A8CA3;      /* FigCraft: border/strong (3.43:1 on #FFFFFF - PASS SC 1.4.11) */
+
+  /* Typography Ink */
+  --text-primary: #0F1729;       /* FigCraft: text/primary (17.86:1 on #FFFFFF - AAA) */
+  --text-muted: #475569;         /* FigCraft: text/muted (7.58:1 on #FFFFFF - AAA) */
+
+  /* Brand & Interactive Accent */
+  --brand-accent: #0284C7;       /* FigCraft: brand/accent (4.09:1 non-text icons/borders/rings ONLY) */
+  --brand-primary-text: #0369A1; /* FigCraft: brand/primaryText (5.93:1 on #FFFFFF - PASS AA) */
+  --brand-cta-fill: #0369A1;     /* FigCraft: brand/ctaFill (5.93:1 w/ #FFFFFF - PASS AA) */
+  --brand-cta-hover: #075985;    /* Hover CTA fill (7.43:1 w/ #FFFFFF - AAA) */
+  --brand-cta-ink: #FFFFFF;      /* FigCraft: brand/ctaInk */
+  --brand-wash: #0284C714;       /* FigCraft: brand/wash (8% alpha) */
+  --brand-border: #0284C766;     /* Active selection outline (40% alpha) */
+
+  /* Form & Switch Controls (SC 1.4.11 Verified) */
+  --control-knob-on: #FFFFFF;          /* FigCraft: control/knobOn (unified white) */
+  --control-knob-off: #FFFFFF;         /* FigCraft: control/knobOff */
+  --control-track-off: #94A3B8;        /* FigCraft: control/trackOff */
+  --control-track-off-border: #64748B; /* 4.76:1 on #FFFFFF - PASS SC 1.4.11 */
+  --control-disabled-bg: #E2E8F0;      /* FigCraft: control/disabledBg */
+  --control-disabled-text: #475569;    /* FigCraft: control/disabledText */
+
+  /* Semantic Status */
+  --status-running-dot: #0D9488;     /* FigCraft: status/runningDot (3.74:1) */
+  --status-running-text: #0F766E;    /* FigCraft: status/runningText (5.47:1 AA) */
+  --status-running-bg: #0D94881A;    /* FigCraft: status/runningBg (10% alpha) */
+  --status-running-border: #0D948847;/* Running pill border (28% alpha) */
+
+  --status-error-text: #B91C1C;      /* FigCraft: status/errorText (6.47:1 AA) */
+  --status-error-border: #DC26264D;  /* FigCraft: status/errorBorder (30% alpha) */
+  --status-error-bg: #DC262614;      /* FigCraft: status/errorBg (8% alpha) */
+
+  --status-warning-dot: #D97706;     /* FigCraft: status/warningDot (3.19:1) */
+  --status-warning-text: #B45309;    /* FigCraft: status/warningText (5.02:1 AA) */
+  --status-warning-border: #D977064D;/* FigCraft: status/warningBorder (30% alpha) */
+  --status-warning-bg: #D9770614;    /* FigCraft: status/warningBg (8% alpha) */
+
+  --status-info-text: #0369A1;       /* FigCraft: status/infoText (5.93:1 AA) */
+  --status-info-bg: #0284C714;
+  --status-info-border: #0284C74D;
+
+  --status-favorite: #D97706;
+
+  /* Overlays, Topology & Elevation */
+  --overlay-scrim: #0F172959;        /* FigCraft: overlay/scrim (35% alpha) */
+  --topology-dot: #0F172914;         /* FigCraft: topology/dot (8% alpha) */
+  --skeleton-shimmer: #E6EEF7;
+  --shadow-card: 0 1px 2px rgba(15, 23, 41, 0.05);
+  --shadow-overlay: 0 12px 32px rgba(15, 23, 41, 0.12);
+  --focus-ring-color: var(--brand-accent);
+}
+
+/* --------------------------------------------------------------------------
+   5. Layer 2: Semantic Tokens - Neutral Graphite Dark Mode
+   Exact 1:1 hex parity with FigCraft Page 01 (`MyEnv Tokens`, Dark Mode).
+   -------------------------------------------------------------------------- */
+.dark,
+[data-theme="dark"] {
+  color-scheme: dark;
+
+  /* Surfaces */
+  --bg-canvas: #0F1217;          /* FigCraft: surface/canvas */
+  --bg-sidebar: #14171C;         /* FigCraft: surface/rail */
+  --bg-surface: #191D24;         /* FigCraft: surface/card */
+  --bg-elevated: #21262F;        /* FigCraft: surface/elevated */
+  --bg-subtle: #1E232C;          /* FigCraft: surface/subtle */
+  --bg-hover: #272D38;           /* FigCraft: surface/hover */
+  --bg-code-well: #0B0E13;       /* FigCraft: surface/codeWell */
+  --bg-disabled: #12151A;        /* FigCraft: surface/disabled */
+
+  /* Borders (SC 1.4.11 Compliant Interactive Edge) */
+  --border-subtle: #FFFFFF1A;    /* FigCraft: border/subtle (10% white) */
+  --border-strong: #6B778C;      /* FigCraft: border/strong (3.71:1 on #191D24 - PASS SC 1.4.11) */
+
+  /* Typography Ink */
+  --text-primary: #ECEFF4;       /* FigCraft: text/primary (14.71:1 on #191D24 - AAA) */
+  --text-muted: #94A3B8;         /* FigCraft: text/muted (6.68:1 on #191D24 - AA) */
+
+  /* Brand & Interactive Accent */
+  --brand-accent: #58A6FF;       /* FigCraft: brand/accent */
+  --brand-primary-text: #58A6FF; /* FigCraft: brand/primaryText (7.15:1 - AAA) */
+  --brand-cta-fill: #388BFD;     /* FigCraft: brand/ctaFill (5.44:1 w/ #0B0E13 - PASS AA) */
+  --brand-cta-hover: #58A6FF;    /* Hover CTA fill (7.65:1 w/ #0B0E13 - AAA) */
+  --brand-cta-ink: #0B0E13;      /* FigCraft: brand/ctaInk */
+  --brand-wash: #58A6FF1A;       /* FigCraft: brand/wash (10% alpha) */
+  --brand-border: #58A6FF66;     /* Active selection outline (40% alpha) */
+
+  /* Form & Switch Controls (SC 1.4.11 Verified) */
+  --control-knob-on: #FFFFFF;          /* FigCraft: control/knobOn (unified white) */
+  --control-knob-off: #CBD5E1;         /* FigCraft: control/knobOff */
+  --control-track-off: #334155;        /* FigCraft: control/trackOff */
+  --control-track-off-border: #6B778C; /* 3.71:1 on #191D24 - PASS SC 1.4.11 */
+  --control-disabled-bg: #232934;      /* FigCraft: control/disabledBg */
+  --control-disabled-text: #8E96A4;    /* FigCraft: control/disabledText */
+
+  /* Semantic Status */
+  --status-running-dot: #34D399;     /* FigCraft: status/runningDot */
+  --status-running-text: #34D399;    /* FigCraft: status/runningText */
+  --status-running-bg: #34D3991A;    /* FigCraft: status/runningBg (10% alpha) */
+  --status-running-border: #34D39947;/* Running pill border (28% alpha) */
+
+  --status-error-text: #F87171;      /* FigCraft: status/errorText */
+  --status-error-border: #F871714D;  /* FigCraft: status/errorBorder (30% alpha) */
+  --status-error-bg: #F871711A;      /* FigCraft: status/errorBg (10% alpha) */
+
+  --status-warning-dot: #FBBF24;     /* FigCraft: status/warningDot */
+  --status-warning-text: #FBBF24;    /* FigCraft: status/warningText */
+  --status-warning-border: #FBBF244D;/* FigCraft: status/warningBorder (30% alpha) */
+  --status-warning-bg: #FBBF241A;    /* FigCraft: status/warningBg (10% alpha) */
+
+  --status-info-text: #58A6FF;       /* FigCraft: status/infoText */
+  --status-info-bg: #58A6FF1A;
+  --status-info-border: #58A6FF4D;
+
+  --status-favorite: #FACC15;
+
+  /* Overlays, Topology & Elevation (Stepped Graphite Luminance, Zero Heavy Shadows) */
+  --overlay-scrim: #00000080;        /* FigCraft: overlay/scrim (50% alpha; opaque #000000 never used) */
+  --topology-dot: #FFFFFF0F;         /* FigCraft: topology/dot (6% alpha) */
+  --skeleton-shimmer: #1E232C;
+  --shadow-card: none;
+  --shadow-overlay: 0 12px 32px rgba(0, 0, 0, 0.45);
+  --focus-ring-color: var(--brand-accent);
+}
+
+/* --------------------------------------------------------------------------
+   6. Scoped Hybrid Dark Code Well ([data-well-theme="dark"])
+   Used on Logs Console, CodeMirror 6 Config/VHost/Playground Editors,
+   Embedded PTY Terminal Drawer, Dumps JSON/SQL Inspector, MCP Approval JSON
+   Preview, Tunnel Stream Well, and Live DNS Query Log Well.
+   -------------------------------------------------------------------------- */
+[data-well-theme="dark"] {
+  color-scheme: dark;
+
+  --bg-canvas: #14171C;
+  --bg-sidebar: #0F1217;
+  --bg-surface: #191D24;
+  --bg-elevated: #21262F;
+  --bg-subtle: #1E232C;
+  --bg-hover: #272D38;
+  --bg-code-well: #14171C;
+  --bg-disabled: #12151A;
+
+  --border-subtle: #FFFFFF1A;
+  --border-strong: #6B778C;
+
+  --text-primary: #ECEFF4;
+  --text-muted: #94A3B8;
+
+  --brand-accent: #58A6FF;
+  --brand-primary-text: #58A6FF;
+  --brand-cta-fill: #388BFD;
+  --brand-cta-hover: #58A6FF;
+  --brand-cta-ink: #0B0E13;
+  --brand-wash: #58A6FF1A;
+  --brand-border: #58A6FF66;
+
+  --control-knob-on: #FFFFFF;
+  --control-knob-off: #CBD5E1;
+  --control-track-off: #334155;
+  --control-track-off-border: #6B778C;
+  --control-disabled-bg: #232934;
+  --control-disabled-text: #8E96A4;
+
+  --status-running-dot: #34D399;
+  --status-running-text: #34D399;
+  --status-running-bg: #34D3991A;
+  --status-running-border: #34D39947;
+
+  --status-error-text: #F87171;
+  --status-error-border: #F871714D;
+  --status-error-bg: #F871711A;
+
+  --status-warning-dot: #FBBF24;
+  --status-warning-text: #FBBF24;
+  --status-warning-border: #FBBF244D;
+  --status-warning-bg: #FBBF241A;
+
+  --status-info-text: #58A6FF;
+  --status-info-bg: #58A6FF1A;
+  --status-info-border: #58A6FF4D;
+
+  --shadow-card: none;
+  --focus-ring-color: var(--brand-accent);
+
+  background-color: var(--bg-code-well);
+  color: var(--text-primary);
+}
+
+/* Inside Full Dark Mode, deepen Code Wells to #0B0E13 for crisp separation from #191D24 cards */
+.dark [data-well-theme="dark"],
+[data-theme="dark"] [data-well-theme="dark"] {
+  --bg-canvas: #0B0E13;
+  --bg-code-well: #0B0E13;
+}
+
+/* --------------------------------------------------------------------------
+   7. Tailwind CSS v4 Theme Mapping
+   @theme inline ensures semantic utilities inline var(--*) directly so scoped
+   subtrees like [data-well-theme="dark"] inherit dark values automatically.
+   -------------------------------------------------------------------------- */
+@theme inline {
+  /* Semantic Surface Colors */
+  --color-canvas: var(--bg-canvas);
+  --color-sidebar: var(--bg-sidebar);
+  --color-surface: var(--bg-surface);
+  --color-elevated: var(--bg-elevated);
+  --color-subtle: var(--bg-subtle);
+  --color-hover: var(--bg-hover);
+  --color-code-well: var(--bg-code-well);
+  --color-disabled: var(--bg-disabled);
+
+  /* Semantic Borders */
+  --color-border-subtle: var(--border-subtle);
+  --color-border-strong: var(--border-strong);
+
+  /* Semantic Typography */
+  --color-primary: var(--text-primary);
+  --color-muted: var(--text-muted);
+
+  /* Semantic Brand */
+  --color-brand-accent: var(--brand-accent);
+  --color-brand-text: var(--brand-primary-text);
+  --color-brand-cta: var(--brand-cta-fill);
+  --color-brand-cta-hover: var(--brand-cta-hover);
+  --color-brand-cta-ink: var(--brand-cta-ink);
+  --color-brand-wash: var(--brand-wash);
+  --color-brand-border: var(--brand-border);
+
+  /* Semantic Controls */
+  --color-knob-on: var(--control-knob-on);
+  --color-knob-off: var(--control-knob-off);
+  --color-track-off: var(--control-track-off);
+  --color-track-off-border: var(--control-track-off-border);
+  --color-disabled-bg: var(--control-disabled-bg);
+  --color-disabled-text: var(--control-disabled-text);
+
+  /* Semantic Status */
+  --color-running-dot: var(--status-running-dot);
+  --color-running-text: var(--status-running-text);
+  --color-running-bg: var(--status-running-bg);
+  --color-running-border: var(--status-running-border);
+
+  --color-error-text: var(--status-error-text);
+  --color-error-border: var(--status-error-border);
+  --color-error-bg: var(--status-error-bg);
+
+  --color-warning-dot: var(--status-warning-dot);
+  --color-warning-text: var(--status-warning-text);
+  --color-warning-border: var(--status-warning-border);
+  --color-warning-bg: var(--status-warning-bg);
+
+  --color-info-text: var(--status-info-text);
+  --color-info-bg: var(--status-info-bg);
+  --color-info-border: var(--status-info-border);
+
+  --color-favorite: var(--status-favorite);
+  --color-scrim: var(--overlay-scrim);
+  --color-topology-dot: var(--topology-dot);
+
+  /* Elevation */
+  --shadow-card: var(--shadow-card);
+  --shadow-overlay: var(--shadow-overlay);
+}
+
+@theme {
+  /* Fonts */
+  --font-sans: var(--font-ui);
+  --font-mono: var(--font-code);
+
+  /* 4-Tier Radius Scale */
+  --radius-chip: 6px;
+  --radius-control: 8px;
+  --radius-card: 12px;
+  --radius-pill: 9999px;
+
+  /* Timing & Easing */
+  --ease-myenv: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* --------------------------------------------------------------------------
+   8. Base Accessibility, Tauri v2 Chrome, Operational Mono, QR & RTL Rules
+   -------------------------------------------------------------------------- */
+@layer base {
+  html {
+    font-family: var(--font-ui);
+    background-color: var(--bg-canvas);
+    color: var(--text-primary);
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
+  /* WCAG 2.2 Visible Focus Ring (never clipped; 2px offset) */
+  :where(button, a, input, select, textarea, summary, [tabindex]):focus-visible {
+    outline: var(--focus-ring-width) solid var(--focus-ring-color);
+    outline-offset: var(--focus-ring-offset);
+  }
+
+  /* Enforce minimum 12px operational monospace + tabular numerals + ligatures off */
+  code,
+  kbd,
+  pre,
+  samp,
+  .font-mono-ops {
+    font-family: var(--font-code);
+    font-size: max(0.75rem, 12px);
+    line-height: 1.5;
+    font-variant-numeric: tabular-nums;
+    font-variant-ligatures: none;
+  }
+
+  /* RTL Bidirectional Isolation for Windows/POSIX paths, ports, URLs & CLI flags */
+  bdi[dir="ltr"],
+  .bidi-ltr {
+    direction: ltr;
+    unicode-bidi: isolate;
+  }
+}
+
+@layer components {
+  /* Win32 / macOS Tauri v2 Persistent Custom Titlebar (ALWAYS z-50 above overlays) */
+  .myenv-titlebar {
+    position: relative;
+    z-index: var(--titlebar-z);
+    height: var(--titlebar-height);
+    background-color: var(--bg-sidebar);
+    border-bottom: 1px solid var(--border-subtle);
+    padding-inline-end: 0;
+    user-select: none;
+  }
+
+  /* macOS Traffic-Light Safe Clearance */
+  [data-platform="macos"] .myenv-titlebar {
+    padding-inline-start: var(--macos-traffic-light-clearance);
+  }
+
+  /* Windows 11 Fitts's Law Caption Controls (46x40px flush end; WM_NCHITTEST HTMAXBUTTON) */
+  .myenv-win-caption-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: var(--win-caption-width);
+    height: var(--win-caption-height);
+    color: var(--text-primary);
+    transition: background-color var(--duration-fast) var(--ease-standard),
+                color var(--duration-fast) var(--ease-standard);
+  }
+
+  .myenv-win-caption-btn:hover {
+    background-color: var(--bg-hover);
+  }
+
+  .myenv-win-caption-btn[data-caption="close"]:hover {
+    background-color: var(--p-red-700);
+    color: var(--p-white);
+  }
+
+  /* Modal Scrims & Global Drawers MUST start at top: 40px below App/Titlebar */
+  .myenv-overlay-scrim {
+    position: fixed;
+    inset-inline: 0;
+    top: var(--overlay-top-offset);
+    bottom: 0;
+    z-index: 40;
+    background-color: var(--overlay-scrim);
+  }
+
+  /* Sidebar Center Scroll Region (Fits <= 580px at 150% DPI without clipping footer) */
+  .myenv-sidebar-scroll {
+    flex: 1 1 0%;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  /* QR Code Invariant: ALWAYS dark ink on solid white with 12px quiet zone in Light & Dark */
+  .myenv-qr-frame {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background-color: var(--qr-bg);
+    color: var(--qr-fg);
+    padding: var(--qr-quiet-zone);
+    border-radius: var(--radius-control);
+    border: 1px solid var(--border-subtle);
+  }
+
+  /* Directional SVG icon mirror helper for RTL locales (never hardcode ASCII <- or >) */
+  [dir="rtl"] .rtl-mirror {
+    transform: rotate(180deg);
+  }
+}
+
+/* --------------------------------------------------------------------------
+   9. Reduced Motion & Windows High Contrast (Forced Colors) Safeguards
+   -------------------------------------------------------------------------- */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+[data-reduce-motion="true"] *,
+[data-reduce-motion="true"] *::before,
+[data-reduce-motion="true"] *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+}
+
+@media (forced-colors: active) {
+  :where(button, a, input, select, textarea, [role="switch"]):focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: 2px;
+  }
+}

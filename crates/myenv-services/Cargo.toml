@@ -1,0 +1,14 @@
+[package]
+name = "myenv-services"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+description = "ServiceDriver trait, GlobalPortRegistry, and typed manifest loader for MyEnv's 33 built-in modules and 9 bundled tools."
+
+[dependencies]
+async-trait.workspace = true
+chrono.workspace = true
+myenv-core.workspace = true
+serde.workspace = true
+serde_json.workspace = true

@@ -1,0 +1,887 @@
+<!DOCTYPE html>
+
+<html lang="en">
+
+<head>
+  <meta charset="utf-8" />
+  <meta content="width=device-width, initial-scale=1.0" name="viewport" />
+  <title>MyEnv - Dashboard</title>
+  <link href="https://fonts.googleapis.com" rel="preconnect" />
+  <link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect" />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;600&amp;display=swap"
+    rel="stylesheet" />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap"
+    rel="stylesheet" />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap"
+    rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "surface-container": "#eaeef2",
+            "inverse-on-surface": "#edf1f5",
+            "on-surface-variant": "#3f4850",
+            "on-primary-container": "#fdfcff",
+            "on-secondary": "#ffffff",
+            "on-secondary-fixed": "#00201d",
+            "secondary-fixed-dim": "#6bd8cb",
+            "surface": "#f6fafe",
+            "on-tertiary": "#ffffff",
+            "on-secondary-container": "#006f66",
+            "tertiary-fixed-dim": "#b4c5ff",
+            "on-primary": "#ffffff",
+            "tertiary": "#0051d5",
+            "on-background": "#171c1f",
+            "on-error": "#ffffff",
+            "surface-container-low": "#f0f4f8",
+            "error": "#ba1a1a",
+            "on-tertiary-fixed": "#00174b",
+            "background": "#f6fafe",
+            "primary": "#006195",
+            "surface-variant": "#dfe3e7",
+            "on-error-container": "#93000a",
+            "inverse-primary": "#94ccff",
+            "secondary-container": "#86f2e4",
+            "on-secondary-fixed-variant": "#005049",
+            "surface-dim": "#d6dade",
+            "surface-container-highest": "#dfe3e7",
+            "on-primary-fixed": "#001d32",
+            "tertiary-fixed": "#dbe1ff",
+            "primary-fixed": "#cde5ff",
+            "tertiary-container": "#316bf3",
+            "secondary": "#006a61",
+            "surface-container-lowest": "#ffffff",
+            "on-surface": "#171c1f",
+            "surface-bright": "#f6fafe",
+            "primary-fixed-dim": "#94ccff",
+            "on-primary-fixed-variant": "#004b74",
+            "inverse-surface": "#2c3134",
+            "error-container": "#ffdad6",
+            "outline": "#707881",
+            "outline-variant": "#bfc7d2",
+            "on-tertiary-container": "#fefcff",
+            "surface-container-high": "#e4e9ed",
+            "surface-tint": "#006399",
+            "primary-container": "#287ab3",
+            "on-tertiary-fixed-variant": "#003ea8",
+            "secondary-fixed": "#89f5e7"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.25rem",
+            "lg": "0.5rem",
+            "xl": "0.75rem",
+            "full": "9999px"
+          },
+          "spacing": {},
+          "fontFamily": {
+            "headline": ["Geist", "Segoe UI", "system-ui", "sans-serif"],
+            "display": ["Geist", "Segoe UI", "system-ui", "sans-serif"],
+            "body": ["Geist", "Segoe UI", "system-ui", "sans-serif"],
+            "label": ["JetBrains Mono", "monospace"]
+          },
+          "fontSize": {}
+        }
+      }
+    }
+  </script>
+  <style>
+    body {
+      font-family: 'Geist', 'Segoe UI', system-ui, sans-serif;
+    }
+
+    .font-mono-tabular {
+      font-family: 'JetBrains Mono', monospace;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 300, 'GRAD' 0, 'opsz' 20;
+      font-size: 18px;
+      line-height: 1;
+      user-select: none;
+    }
+
+    .topology-dot-grid {
+      background-image: radial-gradient(rgba(15, 23, 41, 0.08) 1px, transparent 1px);
+      background-size: 16px 16px;
+    }
+
+    .card-whisper {
+      box-shadow: 0 1px 2px rgba(15, 23, 41, 0.05);
+    }
+  </style>
+</head>
+
+<body
+  class="bg-surface text-on-surface antialiased selection:bg-primary-fixed selection:text-on-primary-fixed overflow-hidden h-screen flex flex-col">
+  <!-- 1. Slim Custom Titlebar (38px/40px) -->
+  <header
+    class="bg-surface-container-low dark:bg-inverse-surface border-b border-outline-variant dark:border-outline flex justify-between items-center w-full px-4 h-10 shrink-0 select-none">
+    <div class="flex items-center gap-2.5">
+      <div class="w-5 h-5 flex items-center justify-center">
+        <svg class="w-4 h-4 text-primary" fill="none" stroke="currentColor" stroke-linecap="round"
+          stroke-linejoin="round" stroke-width="2" viewbox="0 0 24 24">
+          <path d="M4 7l8-4 8 4-8 4-8-4z"></path>
+          <path d="M4 12l8 4 8-4"></path>
+          <path d="M4 17l8 4 8-4"></path>
+        </svg>
+      </div>
+      <span class="text-sm font-semibold tracking-tight font-headline">
+        <span class="text-on-surface dark:text-inverse-on-surface">My</span><span
+          class="text-primary dark:text-inverse-primary">Env</span>
+      </span>
+    </div>
+    <div class="flex items-center gap-1.5">
+      <span
+        class="font-mono-tabular text-[11px] font-medium px-2 py-0.5 rounded bg-surface-container-lowest border border-outline-variant text-on-surface-variant">v1.0.0</span>
+      <button
+        class="flex items-center gap-1 px-2 py-1 rounded text-xs font-medium text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors duration-150"
+        type="button">
+        <span class="material-symbols-outlined !text-[15px]">language</span>
+        <span>English</span>
+      </button>
+      <button
+        class="p-1.5 rounded text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors duration-150"
+        title="Toggle theme" type="button">
+        <span class="material-symbols-outlined !text-[16px]">contrast</span>
+      </button>
+      <div class="w-px h-4 bg-outline-variant mx-1"></div>
+      <button
+        class="p-1.5 rounded text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors duration-150"
+        title="Minimize" type="button">
+        <span class="material-symbols-outlined !text-[16px]">minimize</span>
+      </button>
+      <button
+        class="p-1.5 rounded text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors duration-150"
+        title="Maximize" type="button">
+        <span class="material-symbols-outlined !text-[15px]">crop_square</span>
+      </button>
+      <button
+        class="p-1.5 rounded text-on-surface-variant hover:bg-error-container hover:text-error transition-colors duration-150"
+        title="Close" type="button">
+        <span class="material-symbols-outlined !text-[16px]">close</span>
+      </button>
+    </div>
+  </header>
+  <!-- Main Desktop Shell -->
+  <div class="flex flex-1 min-h-0">
+    <!-- 2. Collapsible Left Sidebar (220px / w-56) -->
+    <aside
+      class="bg-surface-container-low dark:bg-inverse-surface border-r border-outline-variant dark:border-outline flex flex-col justify-between h-full w-56 px-3 py-3 shrink-0 select-none">
+      <div class="flex flex-col gap-4 overflow-y-auto pr-0.5">
+        <!-- Brand Strip + Collapse Chevron -->
+        <div class="flex items-center justify-between px-2 pt-0.5 pb-1">
+          <span class="text-[11px] font-semibold tracking-[0.03em] text-on-surface-variant">Workstation</span>
+          <button
+            class="p-1 rounded text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors duration-150"
+            title="Collapse sidebar" type="button">
+            <span class="material-symbols-outlined !text-[16px]">chevron_left</span>
+          </button>
+        </div>
+        <!-- Group 1: Primary -->
+        <div class="flex flex-col gap-0.5">
+          <div class="px-2 pb-1 text-[11px] font-semibold tracking-[0.03em] text-on-surface-variant">Primary</div>
+          <a class="flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg bg-surface-container-lowest border border-outline-variant border-l-2 border-l-primary text-on-surface dark:text-inverse-on-surface font-semibold text-[13px] transition-colors duration-150"
+            href="#">
+            <span class="material-symbols-outlined text-primary">dashboard</span>
+            <span>Dashboard</span>
+          </a>
+          <a class="flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg text-on-surface-variant dark:text-outline-variant hover:bg-surface-container hover:text-on-surface text-[13px] font-medium transition-colors duration-150"
+            href="#">
+            <span class="material-symbols-outlined">layers</span>
+            <span>Startup Groups</span>
+          </a>
+          <a class="flex items-center justify-between px-2.5 py-1.5 rounded-lg text-on-surface-variant dark:text-outline-variant hover:bg-surface-container hover:text-on-surface text-[13px] font-medium transition-colors duration-150"
+            href="#">
+            <span class="flex items-center gap-2.5">
+              <span class="material-symbols-outlined">language</span>
+              <span>Sites</span>
+            </span>
+            <span class="flex items-center gap-1.5">
+              <span class="w-1.5 h-1.5 rounded-full bg-secondary"></span>
+              <span class="font-mono-tabular text-[11px] text-on-surface-variant">6</span>
+            </span>
+          </a>
+        </div>
+        <!-- Group 2: Stack -->
+        <div class="flex flex-col gap-0.5">
+          <div class="px-2 pb-1 text-[11px] font-semibold tracking-[0.03em] text-on-surface-variant">Stack</div>
+          <a class="flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg text-on-surface-variant dark:text-outline-variant hover:bg-surface-container hover:text-on-surface text-[13px] font-medium transition-colors duration-150"
+            href="#">
+            <span class="material-symbols-outlined">dns</span>
+            <span>Services</span>
+          </a>
+          <a class="flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg text-on-surface-variant dark:text-outline-variant hover:bg-surface-container hover:text-on-surface text-[13px] font-medium transition-colors duration-150"
+            href="#">
+            <span class="material-symbols-outlined">database</span>
+            <span>Databases</span>
+          </a>
+          <a class="flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg text-on-surface-variant dark:text-outline-variant hover:bg-surface-container hover:text-on-surface text-[13px] font-medium transition-colors duration-150"
+            href="#">
+            <span class="material-symbols-outlined">handyman</span>
+            <span>Tools</span>
+          </a>
+        </div>
+        <!-- Group 3: Debug -->
+        <div class="flex flex-col gap-0.5">
+          <div class="px-2 pb-1 text-[11px] font-semibold tracking-[0.03em] text-on-surface-variant">Debug</div>
+          <a class="flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg text-on-surface-variant dark:text-outline-variant hover:bg-surface-container hover:text-on-surface text-[13px] font-medium transition-colors duration-150"
+            href="#">
+            <span class="material-symbols-outlined">terminal</span>
+            <span>Logs</span>
+          </a>
+          <a class="flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg text-on-surface-variant dark:text-outline-variant hover:bg-surface-container hover:text-on-surface text-[13px] font-medium transition-colors duration-150"
+            href="#">
+            <span class="material-symbols-outlined">bug_report</span>
+            <span>Dumps</span>
+          </a>
+          <a class="flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg text-on-surface-variant dark:text-outline-variant hover:bg-surface-container hover:text-on-surface text-[13px] font-medium transition-colors duration-150"
+            href="#">
+            <span class="material-symbols-outlined">mail</span>
+            <span>Mailpit</span>
+          </a>
+        </div>
+        <!-- Group 4: Automation & AI -->
+        <div class="flex flex-col gap-0.5">
+          <div class="px-2 pb-1 text-[11px] font-semibold tracking-[0.03em] text-on-surface-variant">Automation &amp; AI
+          </div>
+          <a class="flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg text-on-surface-variant dark:text-outline-variant hover:bg-surface-container hover:text-on-surface text-[13px] font-medium transition-colors duration-150"
+            href="#">
+            <span class="material-symbols-outlined">schedule</span>
+            <span>Cron</span>
+          </a>
+          <a class="flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg text-on-surface-variant dark:text-outline-variant hover:bg-surface-container hover:text-on-surface text-[13px] font-medium transition-colors duration-150"
+            href="#">
+            <span class="material-symbols-outlined">hub</span>
+            <span>AI &amp; MCP</span>
+          </a>
+        </div>
+      </div>
+      <!-- Pinned Bottom Area -->
+      <div class="flex flex-col gap-2 pt-3 border-t border-outline-variant">
+        <!-- Stack Health & Helper Pill Card -->
+        <button
+          class="w-full text-left bg-surface-container-lowest border border-outline-variant rounded-lg p-2.5 hover:bg-surface-container transition-colors duration-150 flex items-center justify-between"
+          type="button">
+          <div class="flex flex-col gap-0.5 min-w-0">
+            <div class="flex items-center gap-1.5">
+              <span class="w-2 h-2 rounded-full bg-secondary shrink-0"></span>
+              <span class="text-xs font-medium text-on-surface truncate">Helper: Daemon active</span>
+            </div>
+            <span class="font-mono-tabular text-[11px] text-on-surface-variant pl-3.5 truncate">6 running · MCP
+              :7685</span>
+          </div>
+          <span class="material-symbols-outlined !text-[16px] text-on-surface-variant shrink-0">chevron_right</span>
+        </button>
+        <!-- Settings Nav Item -->
+        <a class="flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg text-on-surface-variant dark:text-outline-variant hover:bg-surface-container hover:text-on-surface text-[13px] font-medium transition-colors duration-150"
+          href="#">
+          <span class="material-symbols-outlined">settings</span>
+          <span>Settings</span>
+        </a>
+      </div>
+    </aside>
+    <!-- Right Content Area -->
+    <main class="flex-1 flex flex-col min-w-0 bg-surface overflow-y-auto">
+      <!-- 3. Sticky Page Header (56px) -->
+      <div
+        class="h-14 bg-surface-container-lowest border-b border-outline-variant px-6 flex items-center justify-between sticky top-0 z-10 shrink-0">
+        <h1 class="text-xl font-semibold tracking-tight text-on-surface font-headline">Dashboard</h1>
+        <div class="flex items-center gap-2">
+          <button
+            class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-surface-container-lowest border border-outline-variant text-[13px] font-medium text-on-surface hover:bg-surface-container transition-colors duration-150"
+            type="button">
+            <span class="material-symbols-outlined !text-[16px] text-on-surface-variant">sync</span>
+            <span>Re-apply</span>
+          </button>
+          <button
+            class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-surface-container-lowest border border-outline-variant text-[13px] font-medium text-on-surface hover:bg-surface-container transition-colors duration-150"
+            type="button">
+            <span class="material-symbols-outlined !text-[16px] text-on-surface-variant">refresh</span>
+            <span>Reload all</span>
+          </button>
+          <button
+            class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-surface-container-lowest border border-outline-variant text-[13px] font-medium text-on-surface hover:bg-surface-container transition-colors duration-150"
+            type="button">
+            <span class="material-symbols-outlined !text-[16px] text-on-surface-variant">stop_circle</span>
+            <span>Stop all</span>
+          </button>
+          <div class="w-px h-5 bg-outline-variant mx-1"></div>
+          <button
+            class="inline-flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-surface-container-lowest border border-outline-variant text-[13px] font-medium text-on-surface hover:bg-surface-container transition-colors duration-150"
+            type="button">
+            <span class="material-symbols-outlined !text-[16px] text-on-surface-variant">terminal</span>
+            <span>Terminal</span>
+            <kbd
+              class="font-mono-tabular text-[11px] px-1.5 py-0.5 rounded bg-surface-container-low border border-outline-variant text-on-surface-variant">Ctrl+`</kbd>
+          </button>
+          <button
+            class="inline-flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-surface-container-lowest border border-outline-variant text-[13px] font-medium text-on-surface hover:bg-surface-container transition-colors duration-150"
+            type="button">
+            <span class="material-symbols-outlined !text-[16px] text-on-surface-variant">build</span>
+            <span>Toolbox</span>
+            <kbd
+              class="font-mono-tabular text-[11px] px-1.5 py-0.5 rounded bg-surface-container-low border border-outline-variant text-on-surface-variant">Ctrl+Shift+T</kbd>
+          </button>
+        </div>
+      </div>
+      <!-- 4. Main Workspace Canvas -->
+      <div class="p-6 flex flex-col gap-5">
+        <!-- Top Band: Interactive Stack Topology Card -->
+        <section
+          class="bg-surface-container-lowest rounded-xl border border-outline-variant overflow-hidden card-whisper">
+          <div class="px-5 py-3.5 border-b border-outline-variant flex items-center justify-between">
+            <div class="flex items-center gap-2">
+              <span class="w-2 h-2 rounded-full bg-secondary"></span>
+              <h2 class="text-[15px] font-semibold text-on-surface">All core services running</h2>
+            </div>
+            <div class="flex items-center gap-3">
+              <div aria-label="6 active services" class="flex items-center gap-1.5">
+                <span class="w-2 h-2 rounded-full bg-secondary"></span>
+                <span class="w-2 h-2 rounded-full bg-secondary"></span>
+                <span class="w-2 h-2 rounded-full bg-secondary"></span>
+                <span class="w-2 h-2 rounded-full bg-secondary"></span>
+                <span class="w-2 h-2 rounded-full bg-secondary"></span>
+                <span class="w-2 h-2 rounded-full bg-secondary"></span>
+              </div>
+              <a class="text-[13px] font-medium text-primary hover:underline" href="#">Manage services</a>
+            </div>
+          </div>
+          <div class="topology-dot-grid p-3 relative overflow-hidden">
+            <div class="flex flex-col lg:flex-row items-center gap-0 relative z-10">
+              <div
+                class="w-full lg:w-[290px] shrink-0 bg-surface-container-lowest border border-outline-variant rounded-xl p-4 card-whisper">
+                <div class="flex items-start gap-3">
+                  <div
+                    class="w-9 h-9 rounded-lg bg-surface-container-low border border-outline-variant flex items-center justify-center shrink-0">
+                    <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24">
+                      <path d="M12 2L3 7v10l9 5 9-5V7l-9-5z" fill="#009639"></path>
+                      <path d="M9 16V8l6 8V8" stroke="#ffffff" stroke-linecap="round" stroke-linejoin="round"
+                        stroke-width="2"></path>
+                    </svg>
+                  </div>
+                  <div class="flex-1 min-w-0">
+                    <div class="flex items-center justify-between">
+                      <span class="text-sm font-semibold text-on-surface">Nginx</span>
+                      <span class="text-xs font-medium text-on-surface-variant">6 sites</span>
+                    </div>
+                    <div class="font-mono-tabular text-xs text-primary mt-0.5">https://*.test</div>
+                    <div class="flex items-center gap-1.5 mt-2.5">
+                      <span
+                        class="font-mono-tabular text-[11px] font-medium px-1.5 py-0.5 rounded bg-surface-container-low border border-outline-variant text-on-surface">:80</span>
+                      <span
+                        class="font-mono-tabular text-[11px] font-medium px-1.5 py-0.5 rounded bg-surface-container-low border border-outline-variant text-on-surface">SSL
+                        :443</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <div class="hidden lg:flex w-20 shrink-0 items-center justify-center self-stretch">
+                <svg class="w-full h-28 overflow-visible" fill="none" preserveAspectRatio="none" viewBox="0 0 80 112">
+                  <path d="M 0 56 C 32 56, 48 24, 80 24" stroke="#006195" stroke-opacity="0.55" stroke-width="1.75">
+                  </path>
+                  <path d="M 0 56 C 32 56, 48 88, 80 88" stroke="#006a61" stroke-opacity="0.55" stroke-width="1.75">
+                  </path>
+                  <circle cx="0" cy="56" fill="#006195" r="3"></circle>
+                  <circle cx="80" cy="24" fill="#006195" r="3"></circle>
+                  <circle cx="80" cy="88" fill="#006a61" r="3"></circle>
+                </svg>
+              </div>
+              <div class="flex-1 min-w-0 flex flex-col gap-2.5 w-full">
+                <div
+                  class="bg-surface-container-lowest border border-outline-variant rounded-xl px-3.5 py-2.5 card-whisper flex items-center justify-between gap-3">
+                  <div class="flex items-center gap-2.5 shrink-0">
+                    <div
+                      class="w-8 h-8 rounded-lg bg-surface-container-low border border-outline-variant flex items-center justify-center shrink-0">
+                      <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24">
+                        <ellipse cx="12" cy="12" fill="#777BB4" rx="10" ry="6"></ellipse>
+                        <text fill="#ffffff" font-family="sans-serif" font-size="7" font-weight="bold"
+                          text-anchor="middle" x="12" y="14.5">php</text>
+                      </svg>
+                    </div>
+                    <div class="flex flex-col">
+                      <span class="text-sm font-semibold text-on-surface leading-tight">PHP</span>
+                      <span class="text-[11px] text-on-surface-variant leading-tight">4 sites</span>
+                    </div>
+                  </div>
+                  <div class="flex flex-wrap items-center gap-1.5">
+                    <span
+                      class="text-[11px] font-medium px-1.5 py-0.5 rounded bg-surface-container-low text-on-surface-variant">Laravel
+                      2</span>
+                    <span
+                      class="text-[11px] font-medium px-1.5 py-0.5 rounded bg-surface-container-low text-on-surface-variant">WordPress
+                      1</span>
+                    <span
+                      class="text-[11px] font-medium px-1.5 py-0.5 rounded bg-surface-container-low text-on-surface-variant">Plain
+                      PHP 1</span>
+                  </div>
+                  <div class="flex items-center gap-2.5 shrink-0">
+                    <span
+                      class="inline-flex items-center gap-1.5 font-mono-tabular text-[11px] text-on-surface-variant"><span
+                        class="w-1.5 h-1.5 rounded-full bg-secondary"></span>:9000</span>
+                    <select aria-label="PHP version"
+                      class="text-xs font-mono-tabular font-medium bg-surface-container-lowest border border-outline-variant rounded-lg py-1 pl-2 pr-6 text-on-surface focus:ring-1 focus:ring-primary focus:border-primary">
+                      <option selected="">PHP 8.4.5</option>
+                      <option>PHP 8.3.17</option>
+                      <option>PHP 8.2.27</option>
+                    </select>
+                  </div>
+                </div>
+                <div
+                  class="bg-surface-container-lowest border border-outline-variant rounded-xl px-3.5 py-2.5 card-whisper flex items-center justify-between gap-3">
+                  <div class="flex items-center gap-2.5 shrink-0">
+                    <div
+                      class="w-8 h-8 rounded-lg bg-surface-container-low border border-outline-variant flex items-center justify-center shrink-0">
+                      <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24">
+                        <path d="M12 2L3.5 7v10L12 22l8.5-5V7L12 2z" fill="#5FA04E"></path>
+                        <path d="M12 7v10" stroke="#ffffff" stroke-linecap="round" stroke-width="1.5"></path>
+                      </svg>
+                    </div>
+                    <div class="flex flex-col">
+                      <span class="text-sm font-semibold text-on-surface leading-tight">Node.js <span
+                          class="font-mono-tabular font-medium text-xs text-on-surface-variant">22.14.0</span></span>
+                      <span class="text-[11px] text-on-surface-variant leading-tight">2 dev servers</span>
+                    </div>
+                  </div>
+                  <div class="flex flex-wrap items-center gap-1.5">
+                    <span
+                      class="text-[11px] font-medium px-1.5 py-0.5 rounded bg-surface-container-low text-on-surface-variant">Next.js
+                      1</span>
+                    <span
+                      class="text-[11px] font-medium px-1.5 py-0.5 rounded bg-surface-container-low text-on-surface-variant">React
+                      · Vite 1</span>
+                  </div>
+                  <span class="text-[11px] text-on-surface-variant text-right shrink-0">Dev servers start with their
+                    site</span>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="px-5 py-3 border-t border-outline-variant flex items-center gap-2.5">
+            <span class="text-xs font-medium text-on-surface-variant">Also installed</span>
+            <span
+              class="font-mono-tabular text-[11px] font-medium px-2 py-0.5 rounded bg-surface-container-low border border-outline-variant text-on-surface">Bun
+              1.2</span>
+            <span
+              class="font-mono-tabular text-[11px] font-medium px-2 py-0.5 rounded bg-surface-container-low border border-outline-variant text-on-surface">Go
+              1.24</span>
+            <span
+              class="font-mono-tabular text-[11px] font-medium px-2 py-0.5 rounded bg-surface-container-low border border-outline-variant text-on-surface">Python
+              3.13</span>
+          </div>
+        </section>
+        <!-- Bottom Band: 65%/35% Master-Detail Services Table & Configuration Inspector -->
+        <section
+          class="bg-surface-container-lowest rounded-xl border border-outline-variant card-whisper grid grid-cols-1 lg:grid-cols-12 overflow-hidden">
+          <!-- Left Pane (65% / 8 cols): Services Table -->
+          <div class="lg:col-span-8 lg:border-r border-outline-variant flex flex-col">
+            <div class="px-5 py-3.5 border-b border-outline-variant flex items-center justify-between">
+              <h2 class="text-[15px] font-semibold text-on-surface">Services · 8 installed</h2>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left border-collapse">
+                <thead>
+                  <tr
+                    class="border-b border-outline-variant bg-surface-container-low/50 text-[11px] font-semibold text-on-surface-variant">
+                    <th class="py-2.5 pl-5 pr-3">Service</th>
+                    <th class="py-2.5 px-3">Status</th>
+                    <th class="py-2.5 px-3">Port</th>
+                    <th class="py-2.5 pl-3 pr-5 text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-outline-variant text-[13px]" id="services-table-body">
+                  <!-- Row 1: Nginx (Selected) -->
+                  <tr
+                    class="service-row h-12 bg-primary/5 border-l-2 border-l-primary cursor-pointer transition-colors duration-150"
+                    data-service="nginx">
+                    <td class="pl-4 pr-3 py-2">
+                      <div class="flex items-center gap-2.5">
+                        <div
+                          class="w-8 h-8 rounded-lg bg-surface-container-low border border-outline-variant flex items-center justify-center shrink-0">
+                          <svg class="w-4 h-4" fill="none" viewbox="0 0 24 24">
+                            <path d="M12 2L3 7v10l9 5 9-5V7l-9-5z" fill="#009639"></path>
+                            <path d="M9 16V8l6 8V8" stroke="#ffffff" stroke-linecap="round" stroke-linejoin="round"
+                              stroke-width="2"></path>
+                          </svg>
+                        </div>
+                        <span class="font-semibold text-on-surface">Nginx</span>
+                      </div>
+                    </td>
+                    <td class="px-3 py-2">
+                      <span
+                        class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium bg-secondary-container/40 text-secondary">
+                        <span class="w-1.5 h-1.5 rounded-full bg-secondary"></span>
+                        Running
+                      </span>
+                    </td>
+                    <td class="px-3 py-2">
+                      <div class="flex items-center gap-1.5">
+                        <span
+                          class="font-mono-tabular text-[11px] font-medium px-1.5 py-0.5 rounded bg-surface-container-low border border-outline-variant text-on-surface">:80</span>
+                        <span
+                          class="font-mono-tabular text-[11px] font-medium px-1.5 py-0.5 rounded bg-surface-container-low border border-outline-variant text-on-surface">:443</span>
+                      </div>
+                    </td>
+                    <td class="pl-3 pr-5 py-2 text-right">
+                      <div class="inline-flex items-center gap-1">
+                        <button
+                          class="p-1.5 rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors duration-150"
+                          title="Stop Nginx" type="button">
+                          <span class="material-symbols-outlined !text-[16px]">stop_circle</span>
+                        </button>
+                        <button
+                          class="p-1.5 rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors duration-150"
+                          title="More actions" type="button">
+                          <span class="material-symbols-outlined !text-[16px]">more_horiz</span>
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                  <!-- Row 2: PHP -->
+                  <tr
+                    class="service-row h-12 hover:bg-surface-container-low/70 cursor-pointer transition-colors duration-150"
+                    data-service="php">
+                    <td class="pl-4 pr-3 py-2">
+                      <div class="flex items-center gap-2.5">
+                        <div
+                          class="w-8 h-8 rounded-lg bg-surface-container-low border border-outline-variant flex items-center justify-center shrink-0">
+                          <svg class="w-4 h-4" fill="none" viewbox="0 0 24 24">
+                            <ellipse cx="12" cy="12" fill="#777BB4" rx="10" ry="6"></ellipse>
+                            <text fill="#ffffff" font-family="sans-serif" font-size="7" font-weight="bold"
+                              text-anchor="middle" x="12" y="14.5">php</text>
+                          </svg>
+                        </div>
+                        <span class="font-medium text-on-surface">PHP</span>
+                      </div>
+                    </td>
+                    <td class="px-3 py-2">
+                      <span
+                        class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium bg-secondary-container/40 text-secondary">
+                        <span class="w-1.5 h-1.5 rounded-full bg-secondary"></span>
+                        Running
+                      </span>
+                    </td>
+                    <td class="px-3 py-2">
+                      <span
+                        class="font-mono-tabular text-[11px] font-medium px-1.5 py-0.5 rounded bg-surface-container-low border border-outline-variant text-on-surface">:9000</span>
+                    </td>
+                    <td class="pl-3 pr-5 py-2 text-right">
+                      <div class="inline-flex items-center gap-1">
+                        <button
+                          class="p-1.5 rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors duration-150"
+                          title="Stop PHP" type="button">
+                          <span class="material-symbols-outlined !text-[16px]">stop_circle</span>
+                        </button>
+                        <button
+                          class="p-1.5 rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors duration-150"
+                          title="More actions" type="button">
+                          <span class="material-symbols-outlined !text-[16px]">more_horiz</span>
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                  <!-- Row 3: MySQL -->
+                  <tr
+                    class="service-row h-12 hover:bg-surface-container-low/70 cursor-pointer transition-colors duration-150"
+                    data-service="mysql">
+                    <td class="pl-4 pr-3 py-2">
+                      <div class="flex items-center gap-2.5">
+                        <div
+                          class="w-8 h-8 rounded-lg bg-surface-container-low border border-outline-variant flex items-center justify-center shrink-0">
+                          <svg class="w-4 h-4" fill="none" viewbox="0 0 24 24">
+                            <circle cx="12" cy="12" fill="#00758F" r="9"></circle>
+                            <path d="M8 14c1.5-3 4.5-4 8-3" stroke="#F29111" stroke-linecap="round" stroke-width="2">
+                            </path>
+                          </svg>
+                        </div>
+                        <span class="font-medium text-on-surface">MySQL</span>
+                      </div>
+                    </td>
+                    <td class="px-3 py-2">
+                      <span
+                        class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium bg-secondary-container/40 text-secondary">
+                        <span class="w-1.5 h-1.5 rounded-full bg-secondary"></span>
+                        Running
+                      </span>
+                    </td>
+                    <td class="px-3 py-2">
+                      <span
+                        class="font-mono-tabular text-[11px] font-medium px-1.5 py-0.5 rounded bg-surface-container-low border border-outline-variant text-on-surface">:3306</span>
+                    </td>
+                    <td class="pl-3 pr-5 py-2 text-right">
+                      <div class="inline-flex items-center gap-1">
+                        <button
+                          class="p-1.5 rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors duration-150"
+                          title="Stop MySQL" type="button">
+                          <span class="material-symbols-outlined !text-[16px]">stop_circle</span>
+                        </button>
+                        <button
+                          class="p-1.5 rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors duration-150"
+                          title="More actions" type="button">
+                          <span class="material-symbols-outlined !text-[16px]">more_horiz</span>
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                  <!-- Row 4: PostgreSQL -->
+                  <tr
+                    class="service-row h-12 hover:bg-surface-container-low/70 cursor-pointer transition-colors duration-150"
+                    data-service="postgresql">
+                    <td class="pl-4 pr-3 py-2">
+                      <div class="flex items-center gap-2.5">
+                        <div
+                          class="w-8 h-8 rounded-lg bg-surface-container-low border border-outline-variant flex items-center justify-center shrink-0">
+                          <svg class="w-4 h-4" fill="none" viewbox="0 0 24 24">
+                            <circle cx="12" cy="12" fill="#336791" r="9"></circle>
+                            <path d="M9 10a3 3 0 016 0v4a2 2 0 01-2 2h-1" stroke="#ffffff" stroke-linecap="round"
+                              stroke-width="1.75"></path>
+                          </svg>
+                        </div>
+                        <span class="font-medium text-on-surface">PostgreSQL</span>
+                      </div>
+                    </td>
+                    <td class="px-3 py-2">
+                      <span
+                        class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium bg-secondary-container/40 text-secondary">
+                        <span class="w-1.5 h-1.5 rounded-full bg-secondary"></span>
+                        Running
+                      </span>
+                    </td>
+                    <td class="px-3 py-2">
+                      <span
+                        class="font-mono-tabular text-[11px] font-medium px-1.5 py-0.5 rounded bg-surface-container-low border border-outline-variant text-on-surface">:5432</span>
+                    </td>
+                    <td class="pl-3 pr-5 py-2 text-right">
+                      <div class="inline-flex items-center gap-1">
+                        <button
+                          class="p-1.5 rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors duration-150"
+                          title="Stop PostgreSQL" type="button">
+                          <span class="material-symbols-outlined !text-[16px]">stop_circle</span>
+                        </button>
+                        <button
+                          class="p-1.5 rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors duration-150"
+                          title="More actions" type="button">
+                          <span class="material-symbols-outlined !text-[16px]">more_horiz</span>
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                  <!-- Row 5: Redis -->
+                  <tr
+                    class="service-row h-12 hover:bg-surface-container-low/70 cursor-pointer transition-colors duration-150"
+                    data-service="redis">
+                    <td class="pl-4 pr-3 py-2">
+                      <div class="flex items-center gap-2.5">
+                        <div
+                          class="w-8 h-8 rounded-lg bg-surface-container-low border border-outline-variant flex items-center justify-center shrink-0">
+                          <svg class="w-4 h-4" fill="none" viewbox="0 0 24 24">
+                            <path d="M4 9l8-4 8 4-8 4-8-4z" fill="#DC382D"></path>
+                            <path d="M4 13l8 4 8-4" stroke="#DC382D" stroke-linecap="round" stroke-width="2"></path>
+                            <path d="M4 17l8 4 8-4" stroke="#DC382D" stroke-linecap="round" stroke-width="2"></path>
+                          </svg>
+                        </div>
+                        <span class="font-medium text-on-surface">Redis</span>
+                      </div>
+                    </td>
+                    <td class="px-3 py-2">
+                      <span
+                        class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium bg-secondary-container/40 text-secondary">
+                        <span class="w-1.5 h-1.5 rounded-full bg-secondary"></span>
+                        Running
+                      </span>
+                    </td>
+                    <td class="px-3 py-2">
+                      <span
+                        class="font-mono-tabular text-[11px] font-medium px-1.5 py-0.5 rounded bg-surface-container-low border border-outline-variant text-on-surface">:6379</span>
+                    </td>
+                    <td class="pl-3 pr-5 py-2 text-right">
+                      <div class="inline-flex items-center gap-1">
+                        <button
+                          class="p-1.5 rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors duration-150"
+                          title="Stop Redis" type="button">
+                          <span class="material-symbols-outlined !text-[16px]">stop_circle</span>
+                        </button>
+                        <button
+                          class="p-1.5 rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors duration-150"
+                          title="More actions" type="button">
+                          <span class="material-symbols-outlined !text-[16px]">more_horiz</span>
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                  <!-- Row 6: Mailpit -->
+                  <tr
+                    class="service-row h-12 hover:bg-surface-container-low/70 cursor-pointer transition-colors duration-150"
+                    data-service="mailpit">
+                    <td class="pl-4 pr-3 py-2">
+                      <div class="flex items-center gap-2.5">
+                        <div
+                          class="w-8 h-8 rounded-lg bg-surface-container-low border border-outline-variant flex items-center justify-center shrink-0">
+                          <svg class="w-4 h-4" fill="none" viewbox="0 0 24 24">
+                            <rect fill="#006195" height="14" rx="2" width="18" x="3" y="5"></rect>
+                            <path d="M4 7l8 6 8-6" stroke="#ffffff" stroke-linecap="round" stroke-linejoin="round"
+                              stroke-width="1.75"></path>
+                          </svg>
+                        </div>
+                        <span class="font-medium text-on-surface">Mailpit</span>
+                      </div>
+                    </td>
+                    <td class="px-3 py-2">
+                      <span
+                        class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium bg-secondary-container/40 text-secondary">
+                        <span class="w-1.5 h-1.5 rounded-full bg-secondary"></span>
+                        Running
+                      </span>
+                    </td>
+                    <td class="px-3 py-2">
+                      <div class="flex items-center gap-1.5">
+                        <span
+                          class="font-mono-tabular text-[11px] font-medium px-1.5 py-0.5 rounded bg-surface-container-low border border-outline-variant text-on-surface">:8025</span>
+                        <span
+                          class="font-mono-tabular text-[11px] font-medium px-1.5 py-0.5 rounded bg-surface-container-low border border-outline-variant text-on-surface">SMTP
+                          :1025</span>
+                      </div>
+                    </td>
+                    <td class="pl-3 pr-5 py-2 text-right">
+                      <div class="inline-flex items-center gap-1">
+                        <button
+                          class="p-1.5 rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors duration-150"
+                          title="Stop Mailpit" type="button">
+                          <span class="material-symbols-outlined !text-[16px]">stop_circle</span>
+                        </button>
+                        <button
+                          class="p-1.5 rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors duration-150"
+                          title="More actions" type="button">
+                          <span class="material-symbols-outlined !text-[16px]">more_horiz</span>
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+            <!-- Subtle Bottom Hint Row -->
+            <div
+              class="px-5 py-2.5 border-t border-outline-variant bg-surface-container-low/40 text-xs text-on-surface-variant">
+              Node.js and MongoDB ready below
+            </div>
+          </div>
+          <!-- Right Pane (35% / 4 cols): Configuration Inspector -->
+          <div class="lg:col-span-4 p-5 flex flex-col justify-between bg-surface-container-lowest">
+            <div>
+              <div class="text-[11px] font-semibold tracking-[0.03em] text-on-surface-variant mb-3">Configuration</div>
+              <!-- Inspector Header -->
+              <div class="flex items-center gap-3 pb-4 border-b border-outline-variant">
+                <div
+                  class="w-10 h-10 rounded-lg bg-surface-container-low border border-outline-variant flex items-center justify-center shrink-0">
+                  <svg class="w-5 h-5" fill="none" viewbox="0 0 24 24">
+                    <path d="M12 2L3 7v10l9 5 9-5V7l-9-5z" fill="#009639"></path>
+                    <path d="M9 16V8l6 8V8" stroke="#ffffff" stroke-linecap="round" stroke-linejoin="round"
+                      stroke-width="2"></path>
+                  </svg>
+                </div>
+                <div>
+                  <div class="flex items-center gap-2">
+                    <h3 class="text-base font-semibold text-on-surface" id="inspector-title">Nginx</h3>
+                    <span
+                      class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-medium bg-secondary-container/40 text-secondary">
+                      <span class="w-1.5 h-1.5 rounded-full bg-secondary"></span>
+                      Running
+                    </span>
+                  </div>
+                </div>
+              </div>
+              <!-- Key-Value Rows -->
+              <dl class="divide-y divide-outline-variant text-[13px] mt-1">
+                <div class="py-2.5 flex items-center justify-between">
+                  <dt class="text-on-surface-variant">Version</dt>
+                  <dd class="font-mono-tabular font-medium text-on-surface" id="inspector-version">1.27.4</dd>
+                </div>
+                <div class="py-2.5 flex items-center justify-between">
+                  <dt class="text-on-surface-variant">Ports</dt>
+                  <dd class="font-mono-tabular font-medium text-on-surface" id="inspector-ports">80 / 443</dd>
+                </div>
+                <div class="py-2.5 flex items-center justify-between">
+                  <dt class="text-on-surface-variant">Active sites</dt>
+                  <dd class="font-mono-tabular font-medium text-on-surface" id="inspector-sites">6</dd>
+                </div>
+                <div class="py-2.5 flex items-center justify-between">
+                  <dt class="text-on-surface-variant">Config path</dt>
+                  <dd class="font-mono-tabular font-medium text-primary" id="inspector-config">nginx.conf</dd>
+                </div>
+              </dl>
+            </div>
+            <!-- Vertical Action Buttons -->
+            <div class="flex flex-col gap-2 pt-5">
+              <button
+                class="w-full py-2 px-3 rounded-lg bg-surface-container-lowest border border-outline-variant text-[13px] font-medium text-on-surface hover:bg-surface-container transition-colors duration-150"
+                type="button">
+                Open log
+              </button>
+              <button
+                class="w-full py-2 px-3 rounded-lg bg-surface-container-lowest border border-outline-variant text-[13px] font-medium text-on-surface hover:bg-surface-container transition-colors duration-150"
+                type="button">
+                Service settings
+              </button>
+              <button
+                class="w-full py-2 px-3 rounded-lg bg-surface-container-lowest border border-error/35 text-[13px] font-medium text-error hover:bg-error-container/30 transition-colors duration-150"
+                id="inspector-stop-btn" type="button">
+                Stop Nginx
+              </button>
+            </div>
+          </div>
+        </section>
+      </div>
+    </main>
+  </div>
+  <script>
+      (function () {
+        const serviceData = {
+          nginx: { name: 'Nginx', version: '1.27.4', ports: '80 / 443', sites: '6', config: 'nginx.conf' },
+          php: { name: 'PHP', version: '8.4.5', ports: '9000', sites: '4', config: 'php.ini' },
+          mysql: { name: 'MySQL', version: '8.4.4', ports: '3306', sites: '5', config: 'my.ini' },
+          postgresql: { name: 'PostgreSQL', version: '17.2', ports: '5432', sites: '1', config: 'postgresql.conf' },
+          redis: { name: 'Redis', version: '7.4.2', ports: '6379', sites: '3', config: 'redis.conf' },
+          mailpit: { name: 'Mailpit', version: '1.22.3', ports: '8025 / 1025', sites: 'All', config: 'mailpit.json' }
+        };
+
+        const rows = document.querySelectorAll('.service-row');
+        const titleEl = document.getElementById('inspector-title');
+        const versionEl = document.getElementById('inspector-version');
+        const portsEl = document.getElementById('inspector-ports');
+        const sitesEl = document.getElementById('inspector-sites');
+        const configEl = document.getElementById('inspector-config');
+        const stopBtn = document.getElementById('inspector-stop-btn');
+
+        rows.forEach((row) => {
+          row.addEventListener('click', () => {
+            const key = row.getAttribute('data-service');
+            const data = serviceData[key];
+            if (!data) return;
+
+            rows.forEach((r) => {
+              r.classList.remove('bg-primary/5', 'border-l-2', 'border-l-primary');
+              r.classList.add('hover:bg-surface-container-low/70');
+            });
+            row.classList.add('bg-primary/5', 'border-l-2', 'border-l-primary');
+            row.classList.remove('hover:bg-surface-container-low/70');
+
+            titleEl.textContent = data.name;
+            versionEl.textContent = data.version;
+            portsEl.textContent = data.ports;
+            sitesEl.textContent = data.sites;
+            configEl.textContent = data.config;
+            stopBtn.textContent = 'Stop ' + data.name;
+          });
+        });
+      })();
+  </script>
+</body>
+
+</html>
