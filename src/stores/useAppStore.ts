@@ -1,5 +1,11 @@
 import { create } from 'zustand';
 import { getLocaleDirection, translate, type LocaleCode } from '@/lib/i18n';
+import {
+  dashboardStopAll,
+  startupGroupsStart,
+  type DashboardTopologySnapshot,
+  type StartupGroupRecord,
+} from '@/lib/phase3Ipc';
 
 export type ThemeMode = 'light' | 'dark';
 
@@ -69,6 +75,9 @@ export interface AppState {
   activeDrawer: ActiveDrawer;
   reduceMotion: boolean;
   siteCount: number;
+  stackRevision: number;
+  selectedSiteId: string | null;
+  selectedSiteDomain: string | null;
   toolboxState: ToolboxState;
   terminalLines: string[];
   toasts: ToastItem[];
@@ -80,6 +89,12 @@ export interface AppState {
   setSidebarCollapsed: (collapsed: boolean) => void;
   toggleSidebar: () => void;
   setActiveRoute: (route: AppRoute) => void;
+  setSiteCount: (count: number) => void;
+  bumpStackRevision: () => void;
+  openSiteDetail: (siteId: string, domain?: string | null) => void;
+  closeSiteDetail: () => void;
+  syncFromTopology: (topology: DashboardTopologySnapshot) => void;
+  syncActiveGroupFromRecord: (group: StartupGroupRecord) => void;
   setMasterPowerOn: (enabled: boolean) => void;
   toggleMasterPower: () => void;
   stopAllServices: () => void;
@@ -141,9 +156,19 @@ const DEFAULT_TERMINAL_LINES = [
 ];
 
 let toastCounter = 0;
+let stackOpSeq = 0;
+
+export function nextStackOperationSeq(): number {
+  stackOpSeq += 1;
+  return stackOpSeq;
+}
+
+export function isLatestStackOperationSeq(seq: number): boolean {
+  return seq === stackOpSeq;
+}
 
 export const INITIAL_GROUP: StackGroupSummary = {
-  id: 'laravel-core',
+  id: 'grp-laravel-core',
   name: 'Laravel Core',
   runningCount: 6,
   totalCount: 6,
@@ -161,6 +186,9 @@ export const useAppStore = create<AppState>((set, get) => ({
   activeDrawer: 'none',
   reduceMotion: false,
   siteCount: 6,
+  stackRevision: 0,
+  selectedSiteId: null,
+  selectedSiteDomain: null,
   toolboxState: {
     activeTool: 'json',
     searchQuery: '',
@@ -195,7 +223,56 @@ export const useAppStore = create<AppState>((set, get) => ({
 
   toggleSidebar: () => set((state) => ({ sidebarCollapsed: !state.sidebarCollapsed })),
 
-  setActiveRoute: (route) => set({ activeRoute: route }),
+  setActiveRoute: (route) =>
+    set((state) => ({
+      activeRoute: route,
+      selectedSiteId: route === 'sites' ? state.selectedSiteId : null,
+      selectedSiteDomain: route === 'sites' ? state.selectedSiteDomain : null,
+    })),
+
+  setSiteCount: (count) => set({ siteCount: count }),
+
+  bumpStackRevision: () =>
+    set((state) => ({ stackRevision: state.stackRevision + 1 })),
+
+  openSiteDetail: (siteId, domain) =>
+    set({
+      activeRoute: 'sites',
+      selectedSiteId: siteId,
+      selectedSiteDomain: domain ?? null,
+    }),
+
+  closeSiteDetail: () =>
+    set({
+      selectedSiteId: null,
+      selectedSiteDomain: null,
+    }),
+
+  syncFromTopology: (topology) =>
+    set((state) => ({
+      masterPowerOn: topology.masterPowerOn,
+      siteCount: topology.sites.length,
+      activeGroup: {
+        ...state.activeGroup,
+        id: topology.activeGroupId,
+        name: topology.activeGroupName,
+        runningCount: topology.runningServicesCount,
+        totalCount: topology.totalServicesCount,
+        helperStatus: topology.helperStatus,
+      },
+    })),
+
+  syncActiveGroupFromRecord: (group) =>
+    set((state) => ({
+      masterPowerOn: group.runningCount > 0,
+      activeGroup: {
+        ...state.activeGroup,
+        id: group.id,
+        name: group.name,
+        runningCount: group.runningCount,
+        totalCount: group.totalCount,
+      },
+    })),
 
   setMasterPowerOn: (enabled) =>
     set((state) => ({
@@ -212,8 +289,11 @@ export const useAppStore = create<AppState>((set, get) => ({
   },
 
   stopAllServices: () => {
+    const seq = nextStackOperationSeq();
     const prevRunning = get().activeGroup.runningCount;
     const prevPower = get().masterPowerOn;
+    const groupId = get().activeGroup.id;
+
     set((state) => ({
       masterPowerOn: false,
       activeGroup: {
@@ -221,6 +301,14 @@ export const useAppStore = create<AppState>((set, get) => ({
         runningCount: 0,
       },
     }));
+
+    void dashboardStopAll().then((res) => {
+      if (!isLatestStackOperationSeq(seq)) return;
+      if (res.ok) {
+        get().syncFromTopology(res.data.topology);
+        get().bumpStackRevision();
+      }
+    });
 
     if (prevPower || prevRunning > 0) {
       const state = get();
@@ -231,6 +319,7 @@ export const useAppStore = create<AppState>((set, get) => ({
         description: translate(state.language, 'toast.stackStoppedDesc', { group: groupName }),
         durationMs: 8000,
         onUndo: () => {
+          const undoSeq = nextStackOperationSeq();
           set((curr) => ({
             masterPowerOn: prevPower,
             activeGroup: {
@@ -238,6 +327,12 @@ export const useAppStore = create<AppState>((set, get) => ({
               runningCount: prevRunning,
             },
           }));
+          void startupGroupsStart(groupId).then((res) => {
+            if (!isLatestStackOperationSeq(undoSeq)) return;
+            if (res.ok) {
+              get().bumpStackRevision();
+            }
+          });
         },
       });
     }

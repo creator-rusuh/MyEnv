@@ -18,6 +18,7 @@ repository = "https://github.com/myenv-dev/myenv"
 [workspace.dependencies]
 async-trait = "0.1"
 chrono = { version = "0.4", default-features = false, features = ["serde", "std"] }
+flate2 = "1"
 futures-util = "0.3"
 hex = "0.4"
 hmac = "0.12"

@@ -39,7 +39,10 @@
       "icons/icon.icns",
       "icons/icon.ico"
     ],
-    "resources": ["../resources/manifests/service-manifest.json"],
+    "resources": [
+      "../resources/manifests/service-manifest.json",
+      "../resources/templates"
+    ],
     "windows": {
       "webviewInstallMode": {
         "type": "embedBootstrapper"

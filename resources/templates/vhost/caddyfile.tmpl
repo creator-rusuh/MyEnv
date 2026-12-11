@@ -1,0 +1,54 @@
+# MyEnv Managed Caddy Site Block
+# site_id={{site_id}} | domain={{domain}} | root={{root_path}} | ssl={{ssl_enabled}}
+# php_fastcgi={{php_fastcgi_upstream}} | php_xdebug={{php_xdebug_upstream}} | proxy={{proxy_target}}
+
+http://{{domain}}:{{http_port}} {
+{{#if ipv6_enabled}}
+    bind 127.0.0.1 ::1
+{{else}}
+    bind 127.0.0.1
+{{/if}}
+{{#if ssl_enabled}}
+    redir https://{{domain}}:{{https_port}}{uri} permanent
+{{else}}
+    root * {{doc_root}}
+    log {
+        output file {{access_log}}
+    }
+    # error_log {{error_log}}
+    {{rewrite_rules}}
+{{#if php_enabled}}
+    @xdebug {
+        header_regexp Cookie (XDEBUG_SESSION|XDEBUG_TRIGGER)
+    }
+    php_fastcgi @xdebug {{php_xdebug_upstream}}
+    php_fastcgi {{php_fastcgi_upstream}}
+{{/if}}
+    file_server
+{{/if}}
+}
+
+{{#if ssl_enabled}}
+https://{{domain}}:{{https_port}} {
+{{#if ipv6_enabled}}
+    bind 127.0.0.1 ::1
+{{else}}
+    bind 127.0.0.1
+{{/if}}
+    tls {{cert_path}} {{key_path}}
+    root * {{doc_root}}
+    log {
+        output file {{access_log}}
+    }
+    # error_log {{error_log}}
+    {{rewrite_rules}}
+{{#if php_enabled}}
+    @xdebug {
+        header_regexp Cookie (XDEBUG_SESSION|XDEBUG_TRIGGER)
+    }
+    php_fastcgi @xdebug {{php_xdebug_upstream}}
+    php_fastcgi {{php_fastcgi_upstream}}
+{{/if}}
+    file_server
+}
+{{/if}}

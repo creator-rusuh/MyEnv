@@ -9,7 +9,7 @@ import { useI18n } from '@/lib/useI18n';
 export interface TypedConfirmModalProps {
   open?: boolean;
   onClose?: () => void;
-  onConfirm?: () => void;
+  onConfirm?: (typedValue: string) => void;
   title?: string;
   description?: string;
   expectedToken?: string;
@@ -45,7 +45,7 @@ export function TypedConfirmModal({
 
   const handleSubmit = () => {
     if (!isExactMatch) return;
-    onConfirm?.();
+    onConfirm?.(typedValue);
     onClose?.();
   };
 

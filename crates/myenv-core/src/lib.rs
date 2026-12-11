@@ -2,12 +2,16 @@ pub mod config;
 pub mod config_patcher;
 pub mod db;
 pub mod dispatch;
+pub mod env_file;
+pub mod environment;
 pub mod error;
 pub mod hosts;
+pub mod myenv_project;
 pub mod nic_dns;
 pub mod paths;
 pub mod platform;
 pub mod ssl;
+pub mod vhost;
 
 pub use config::Settings;
 pub use config_patcher::{
@@ -20,11 +24,33 @@ pub use config_patcher::{
 };
 pub use db::AllocatedPortRecord;
 pub use dispatch::{dispatch_cli_mode, parse_cli_mode, CliMode};
+pub use env_file::{
+    is_app_debug_enabled_in_content, is_secret_env_key, read_env_masked, save_env_entries,
+    validate_env_key, MaskedEnvEntry, SaveEnvEntryInput, SiteEnvDocument, ENV_SECRET_MASK_SENTINEL,
+};
+pub use environment::{
+    default_shell_profile_path, execution_policy_requires_consent, expand_windows_env_vars,
+    get_toolchains, has_shell_hook_installed, inspect_powershell_execution_policy,
+    inspect_shell_hooks, install_shell_hook, install_shell_hook_at, is_project_dir_allowed,
+    list_allowlist, list_path_entries, parse_myenv_file, parse_windows_path_entries,
+    remove_allowlist_dir, remove_hook_from_profile, render_profile_with_hook,
+    render_shell_hook_snippet, save_user_path, trust_project_dir, uninstall_shell_hook,
+    uninstall_shell_hook_at, validate_and_join_user_path, DevToolchainId, DevToolchainSummary,
+    MyEnvAllowlistEntry, MyEnvProjectFile, PathEntryScope, ShellHookStatus, ShellKind,
+    WindowsPathEntry, WindowsPathSnapshot, ALLOWLIST_FILENAME, DEFAULT_GIT_BASH_HOOK_TEMPLATE,
+    DEFAULT_POWERSHELL_HOOK_TEMPLATE, PROJECT_MYENV_FILENAME, PS_POLICY_PREVIEW_CMD,
+    SHELL_HOOK_BEGIN_MARKER, SHELL_HOOK_END_MARKER,
+};
 pub use error::{ErrorCode, MyEnvError, MyEnvResult};
 pub use hosts::{
     apply_managed_hosts_atomic, parse_hosts_content, read_hosts_file,
     render_hosts_with_managed_block, validate_host_entry, HostsDocument, ManagedHostEntry,
     HOSTS_BEGIN_MARKER, HOSTS_END_MARKER,
+};
+pub use myenv_project::{
+    merge_project_configs, sync_project_config, validate_project_config, MyEnvProjectConfig,
+    MyEnvProjectNodeConfig, MyEnvProjectPhpConfig, SiteProjectConfigSyncResult,
+    MYENV_LOCAL_OVERRIDE_FILENAME, MYENV_PROJECT_FILENAME, MYENV_PROJECT_SCHEMA_VERSION,
 };
 pub use nic_dns::{
     clear_dns_snapshot, list_windows_nic_dns, load_dns_snapshot, save_dns_snapshot, NicDnsAdapter,
@@ -40,6 +66,13 @@ pub use platform::{NonShellCommand, OsPlatform, WindowsPlatform};
 pub use ssl::{
     inspect_ca_trust_matrix, CaRuntimeId, CaRuntimeStatus, CaTrustMatrix, CaTrustState, RootCaInfo,
     SiteCertInfo, SslManager, ROOT_CA_CERT_FILENAME, ROOT_CA_COMMON_NAME, ROOT_CA_KEY_FILENAME,
+};
+pub use vhost::{
+    build_rewrite_rules, detect_variables_used, load_vhost_template, remove_vhost_files,
+    render_vhost_for_site, render_vhost_template, validate_site_id, validate_vhost_domain,
+    validate_vhost_syntax, vhost_file_path, write_vhost_atomic, SiteVhostDocument, VhostEngine,
+    VhostRenderContext, VhostRewritePreset, DEFAULT_APACHE_VHOST_TEMPLATE,
+    DEFAULT_CADDY_VHOST_TEMPLATE, DEFAULT_NGINX_VHOST_TEMPLATE, VHOST_TEMPLATE_VARIABLES,
 };
 
 use chrono::{DateTime, Utc};

@@ -2170,6 +2170,7 @@ dependencies = [
  "myenv-mcp-stdio",
  "myenv-services",
  "portable-pty",
+ "rusqlite",
  "serde",
  "serde_json",
  "sha2 0.10.9",
@@ -2231,6 +2232,7 @@ version = "1.0.0"
 dependencies = [
  "async-trait",
  "chrono",
+ "flate2",
  "futures-util",
  "hex",
  "myenv-core",

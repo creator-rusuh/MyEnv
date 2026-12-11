@@ -1,17 +1,42 @@
-import { Suspense, lazy, useState } from 'react';
+import { Suspense, lazy, useEffect, useState } from 'react';
 import { Badge } from '@/components/ui/Badge';
 import { CodeWellDark } from '@/components/ui/CodeWellDark';
 import { MonoChip } from '@/components/ui/MonoChip';
 import { Switch } from '@/components/ui/Switch';
 import { Tabs } from '@/components/ui/Tabs';
 import { VendorTile, type VendorKey } from '@/components/ui/VendorTile';
-import { DashboardPreview } from '@/features/dashboard/DashboardPreview';
+import { DashboardPage } from '@/features/dashboard/DashboardPage';
+import { trayGetState, traySetStyle, type TrayStyleMode } from '@/lib/phase3Ipc';
 import { useI18n } from '@/lib/useI18n';
 import { useAppStore, type AppRoute } from '@/stores/useAppStore';
 
 const LazyServicesPage = lazy(() =>
   import('@/features/services/ServicesPage').then((mod) => ({
     default: mod.ServicesPage,
+  })),
+);
+
+const LazySitesPage = lazy(() =>
+  import('@/features/sites/SitesPage').then((mod) => ({
+    default: mod.SitesPage,
+  })),
+);
+
+const LazyStartupGroupsPage = lazy(() =>
+  import('@/features/startup-groups/StartupGroupsPage').then((mod) => ({
+    default: mod.StartupGroupsPage,
+  })),
+);
+
+const LazyEnvironmentPage = lazy(() =>
+  import('@/features/environment/EnvironmentPage').then((mod) => ({
+    default: mod.EnvironmentPage,
+  })),
+);
+
+const LazyDatabasesPage = lazy(() =>
+  import('@/features/databases/DatabasesPage').then((mod) => ({
+    default: mod.DatabasesPage,
   })),
 );
 
@@ -50,11 +75,81 @@ export function RouteWorkspace() {
   const toggleLanguage = useAppStore((s) => s.toggleLanguage);
   const reduceMotion = useAppStore((s) => s.reduceMotion);
   const setReduceMotion = useAppStore((s) => s.setReduceMotion);
+  const addToast = useAppStore((s) => s.addToast);
 
   const [debugTab, setDebugTab] = useState('logs');
+  const [trayStyle, setTrayStyle] = useState<TrayStyleMode>('classic');
+  const [trayBusy, setTrayBusy] = useState(false);
+
+  useEffect(() => {
+    if (activeRoute !== 'settings') return;
+    let active = true;
+    void trayGetState().then((res) => {
+      if (active && res.ok) {
+        setTrayStyle(res.data.style);
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, [activeRoute]);
+
+  const handleTrayStyleChange = async (nextStyle: TrayStyleMode) => {
+    if (nextStyle === trayStyle) return;
+    setTrayBusy(true);
+    const res = await traySetStyle(nextStyle);
+    setTrayBusy(false);
+    if (res.ok) {
+      setTrayStyle(res.data.style);
+      addToast({
+        tone: 'success',
+        title: t('tray.styleUpdatedTitle'),
+        description:
+          nextStyle === 'classic' ? t('tray.modeClassic') : t('tray.modeModern'),
+      });
+    } else {
+      addToast({
+        tone: 'error',
+        title: res.error.code,
+        description: res.error.message,
+      });
+    }
+  };
 
   if (activeRoute === 'dashboard') {
-    return <DashboardPreview />;
+    return <DashboardPage />;
+  }
+
+  if (activeRoute === 'sites') {
+    return (
+      <Suspense
+        fallback={
+          <div className="mx-auto max-w-[1360px] p-4">
+            <div className="rounded-[var(--radius-card)] border border-border-subtle bg-surface p-6 text-xs text-muted">
+              {t('sites.loading')}
+            </div>
+          </div>
+        }
+      >
+        <LazySitesPage />
+      </Suspense>
+    );
+  }
+
+  if (activeRoute === 'startup-groups') {
+    return (
+      <Suspense
+        fallback={
+          <div className="mx-auto max-w-[1360px] p-4">
+            <div className="rounded-[var(--radius-card)] border border-border-subtle bg-surface p-6 text-xs text-muted">
+              {t('startupGroups.title')}
+            </div>
+          </div>
+        }
+      >
+        <LazyStartupGroupsPage />
+      </Suspense>
+    );
   }
 
   if (activeRoute === 'services') {
@@ -69,6 +164,38 @@ export function RouteWorkspace() {
         }
       >
         <LazyServicesPage />
+      </Suspense>
+    );
+  }
+
+  if (activeRoute === 'environment') {
+    return (
+      <Suspense
+        fallback={
+          <div className="mx-auto max-w-[1360px] p-4">
+            <div className="rounded-[var(--radius-card)] border border-border-subtle bg-surface p-6 text-xs text-muted">
+              {t('environment.loading')}
+            </div>
+          </div>
+        }
+      >
+        <LazyEnvironmentPage />
+      </Suspense>
+    );
+  }
+
+  if (activeRoute === 'databases') {
+    return (
+      <Suspense
+        fallback={
+          <div className="mx-auto max-w-[1360px] p-4">
+            <div className="rounded-[var(--radius-card)] border border-border-subtle bg-surface p-6 text-xs text-muted">
+              {t('databases.loading')}
+            </div>
+          </div>
+        }
+      >
+        <LazyDatabasesPage />
       </Suspense>
     );
   }
@@ -178,6 +305,51 @@ export function RouteWorkspace() {
                 onCheckedChange={setReduceMotion}
                 label="Toggle reduced motion"
               />
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-4 py-3">
+              <div className="min-w-0 flex-1">
+                <p className="text-[13px] font-semibold text-primary">
+                  {t('tray.settingsTitle')}
+                </p>
+                <p className="text-xs text-muted">{t('tray.settingsDesc')}</p>
+              </div>
+              <div
+                role="radiogroup"
+                aria-label={t('tray.settingsTitle')}
+                className="flex flex-wrap items-center gap-2"
+              >
+                {(
+                  [
+                    { id: 'classic', label: t('tray.modeClassic') },
+                    { id: 'modern_popover', label: t('tray.modeModern') },
+                  ] as const
+                ).map((opt) => {
+                  const selected = trayStyle === opt.id;
+                  return (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      role="radio"
+                      aria-checked={selected}
+                      disabled={trayBusy}
+                      data-testid={`settings-tray-style-${opt.id}`}
+                      onClick={() => {
+                        void handleTrayStyleChange(opt.id);
+                      }}
+                      className={[
+                        'rounded-[var(--radius-control)] border px-3 py-1.5 text-xs font-medium cursor-pointer',
+                        'transition-colors duration-150 ease-[var(--ease-standard)]',
+                        selected
+                          ? 'border-brand-accent bg-brand-wash font-semibold text-primary'
+                          : 'border-border-strong bg-elevated text-muted hover:bg-hover hover:text-primary',
+                      ].join(' ')}
+                    >
+                      {opt.label}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
           </div>
         </section>

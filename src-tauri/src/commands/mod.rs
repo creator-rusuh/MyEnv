@@ -1,4 +1,5 @@
 pub mod phase2;
+pub mod phase3;
 
 pub use phase2::{
     pty_kill, pty_resize, pty_spawn, pty_write, services_diagnose_conflicts,
@@ -10,6 +11,24 @@ pub use phase2::{
     IpcPhpExtensionCatalogResponse, IpcPhpExtensionEntry, IpcPhpExtensionToggleResult,
     IpcPhpThreadSafety, IpcServiceCatalogItem, IpcServiceConfigDocument,
     IpcServiceLifecycleResult, IpcVisualConfigField, IpcVisualConfigPatch,
+};
+pub use phase3::{
+    dashboard_get_topology, dashboard_reapply_all, dashboard_reload_all, dashboard_stop_all,
+    dashboard_switch_global_php, databases_create, databases_create_snapshot,
+    databases_drop_typed_confirm, databases_list, databases_list_engines, databases_list_snapshots,
+    databases_open_admin_ui, databases_restore_snapshot_safe, databases_toggle_mongo_rs0,
+    environment_get_toolchains, environment_inspect_shell_hooks, environment_install_shell_hook,
+    environment_list_allowlist, environment_list_path_entries, environment_remove_allowlist_dir,
+    environment_save_user_path, environment_trust_project_dir, environment_uninstall_shell_hook,
+    git_commit, git_pull_push, git_stage_toggle, git_status, git_switch_branch, sites_control_process,
+    sites_create, sites_delete, sites_get_vhost, sites_list, sites_list_processes, sites_park_dir,
+    sites_read_env_masked, sites_save_env_entries, sites_save_vhost_template,
+    sites_sync_myenv_json, sites_unpark_dir, sites_update, sites_upsert_process,
+    startup_groups_delete, startup_groups_list, startup_groups_save, startup_groups_set_default,
+    startup_groups_start, startup_groups_stop, startup_groups_validate_conflicts, tray_get_state,
+    tray_quit_app, tray_set_style, tray_show_main_window, DashboardActionKind,
+    DashboardActionResult, DashboardServiceNode, DashboardTopologySnapshot,
+    SecondaryRuntimeSummary,
 };
 
 use crate::AppState;

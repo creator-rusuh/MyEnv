@@ -1,0 +1,71 @@
+# MyEnv Managed Nginx Virtual Host
+# site_id={{site_id}} | domain={{domain}} | root={{root_path}} | ssl={{ssl_enabled}}
+# php_fastcgi={{php_fastcgi_upstream}} | php_xdebug={{php_xdebug_upstream}} | proxy={{proxy_target}}
+
+server {
+    listen 127.0.0.1:{{http_port}};
+{{#if ipv6_enabled}}
+    listen [::1]:{{http_port}};
+{{/if}}
+    server_name {{domain}} www.{{domain}};
+    root {{doc_root}};
+    index index.php index.html index.htm;
+
+    access_log {{access_log}};
+    error_log {{error_log}} warn;
+
+{{#if ssl_enabled}}
+    return 301 https://$host:{{https_port}}$request_uri;
+{{else}}
+    {{rewrite_rules}}
+
+{{#if php_enabled}}
+    location ~ \.php$ {
+        try_files $uri =404;
+        set $myenv_fcgi_upstream {{php_fastcgi_upstream}};
+        if ($http_cookie ~* "XDEBUG_SESSION|XDEBUG_TRIGGER") {
+            set $myenv_fcgi_upstream {{php_xdebug_upstream}};
+        }
+        include fastcgi_params;
+        fastcgi_param SCRIPT_FILENAME $document_root$fastcgi_script_name;
+        fastcgi_param MYENV_SITE_ID "{{site_id}}";
+        fastcgi_pass $myenv_fcgi_upstream;
+    }
+{{/if}}
+{{/if}}
+}
+
+{{#if ssl_enabled}}
+server {
+    listen 127.0.0.1:{{https_port}} ssl;
+{{#if ipv6_enabled}}
+    listen [::1]:{{https_port}} ssl;
+{{/if}}
+    server_name {{domain}} www.{{domain}};
+    root {{doc_root}};
+    index index.php index.html index.htm;
+
+    ssl_certificate {{cert_path}};
+    ssl_certificate_key {{key_path}};
+    ssl_protocols TLSv1.2 TLSv1.3;
+
+    access_log {{access_log}};
+    error_log {{error_log}} warn;
+
+    {{rewrite_rules}}
+
+{{#if php_enabled}}
+    location ~ \.php$ {
+        try_files $uri =404;
+        set $myenv_fcgi_upstream {{php_fastcgi_upstream}};
+        if ($http_cookie ~* "XDEBUG_SESSION|XDEBUG_TRIGGER") {
+            set $myenv_fcgi_upstream {{php_xdebug_upstream}};
+        }
+        include fastcgi_params;
+        fastcgi_param SCRIPT_FILENAME $document_root$fastcgi_script_name;
+        fastcgi_param MYENV_SITE_ID "{{site_id}}";
+        fastcgi_pass $myenv_fcgi_upstream;
+    }
+{{/if}}
+}
+{{/if}}

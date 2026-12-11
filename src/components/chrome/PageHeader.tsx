@@ -12,8 +12,20 @@ import {
 import { Button } from '@/components/ui/Button';
 import { MonoChip } from '@/components/ui/MonoChip';
 import { Switch } from '@/components/ui/Switch';
+import {
+  dashboardGetTopology,
+  dashboardReapplyAll,
+  dashboardReloadAll,
+  startupGroupsStart,
+  startupGroupsStop,
+} from '@/lib/phase3Ipc';
 import { useI18n } from '@/lib/useI18n';
-import { useAppStore, type AppRoute } from '@/stores/useAppStore';
+import {
+  isLatestStackOperationSeq,
+  nextStackOperationSeq,
+  useAppStore,
+  type AppRoute,
+} from '@/stores/useAppStore';
 
 export type PageHeaderSidebarMode = 'expanded' | 'collapsed' | 'narrow';
 
@@ -60,48 +72,133 @@ export function PageHeader({
   const activeDrawer = useAppStore((s) => s.activeDrawer);
   const toggleDrawer = useAppStore((s) => s.toggleDrawer);
   const addToast = useAppStore((s) => s.addToast);
+  const syncFromTopology = useAppStore((s) => s.syncFromTopology);
+  const bumpStackRevision = useAppStore((s) => s.bumpStackRevision);
+  const selectedSiteDomain = useAppStore((s) => s.selectedSiteDomain);
+  const closeSiteDetail = useAppStore((s) => s.closeSiteDetail);
 
   const [overflowOpen, setOverflowOpen] = useState(false);
+  const [busyAction, setBusyAction] = useState<'power' | 'reapply' | 'reload' | null>(null);
 
   const effectiveMode: PageHeaderSidebarMode =
     sidebar ?? (sidebarCollapsed ? 'collapsed' : 'expanded');
   const isNarrow = effectiveMode === 'narrow';
   const resolvedTitle = title ?? t(ROUTE_TITLE_KEYS[activeRoute]);
+  const resolvedBreadcrumbs: BreadcrumbEntry[] | undefined =
+    breadcrumbs ??
+    (activeRoute === 'sites' && selectedSiteDomain
+      ? [
+          {
+            label: t('nav.sites'),
+            onClick: () => closeSiteDetail(),
+          },
+          { label: selectedSiteDomain },
+        ]
+      : undefined);
 
   const handleMasterPowerToggle = (next: boolean) => {
+    const seq = nextStackOperationSeq();
+    const targetGroupId = activeGroup.id;
+    const targetGroupName = activeGroup.name;
+
+    // Immediate optimistic update for crisp desktop feedback
     setMasterPowerOn(next);
+    setBusyAction('power');
+
     if (next) {
       addToast({
         tone: 'success',
         title: t('toast.stackStartedTitle'),
-        description: t('toast.stackStartedDesc', { group: activeGroup.name }),
+        description: t('toast.stackStartedDesc', { group: targetGroupName }),
       });
     } else {
       addToast({
         tone: 'undo',
         title: t('toast.stackStoppedTitle'),
-        description: t('toast.stackStoppedDesc', { group: activeGroup.name }),
+        description: t('toast.stackStoppedDesc', { group: targetGroupName }),
         durationMs: 8000,
         onUndo: () => {
+          const undoSeq = nextStackOperationSeq();
           setMasterPowerOn(true);
+          void startupGroupsStart(targetGroupId).then(async (undoRes) => {
+            if (!isLatestStackOperationSeq(undoSeq)) return;
+            if (undoRes.ok) {
+              const topoRes = await dashboardGetTopology();
+              if (isLatestStackOperationSeq(undoSeq) && topoRes.ok) {
+                syncFromTopology(topoRes.data);
+                bumpStackRevision();
+              }
+            }
+          });
         },
       });
     }
+
+    const opPromise = next
+      ? startupGroupsStart(targetGroupId)
+      : startupGroupsStop(targetGroupId);
+
+    void opPromise.then(async (res) => {
+      if (!isLatestStackOperationSeq(seq)) return;
+      setBusyAction(null);
+      if (!res.ok) {
+        setMasterPowerOn(!next);
+        addToast({
+          tone: 'error',
+          title: res.error.code,
+          description: res.error.message,
+        });
+        return;
+      }
+      const topoRes = await dashboardGetTopology();
+      if (isLatestStackOperationSeq(seq) && topoRes.ok) {
+        syncFromTopology(topoRes.data);
+        bumpStackRevision();
+      }
+    });
   };
 
   const handleReapply = () => {
-    addToast({
-      tone: 'success',
-      title: t('header.reapply'),
-      description: t('toast.reapplySuccess'),
+    setBusyAction('reapply');
+    void dashboardReapplyAll().then((res) => {
+      setBusyAction(null);
+      if (res.ok) {
+        syncFromTopology(res.data.topology);
+        bumpStackRevision();
+        addToast({
+          tone: 'success',
+          title: t('header.reapply'),
+          description: res.data.message || t('toast.reapplySuccess'),
+        });
+      } else {
+        addToast({
+          tone: 'error',
+          title: res.error.code,
+          description: res.error.message,
+        });
+      }
     });
   };
 
   const handleReload = () => {
-    addToast({
-      tone: 'success',
-      title: t('header.reload'),
-      description: t('toast.reloadSuccess'),
+    setBusyAction('reload');
+    void dashboardReloadAll().then((res) => {
+      setBusyAction(null);
+      if (res.ok) {
+        syncFromTopology(res.data.topology);
+        bumpStackRevision();
+        addToast({
+          tone: 'success',
+          title: t('header.reload'),
+          description: res.data.message || t('toast.reloadSuccess'),
+        });
+      } else {
+        addToast({
+          tone: 'error',
+          title: res.error.code,
+          description: res.error.message,
+        });
+      }
     });
   };
 
@@ -118,10 +215,10 @@ export function PageHeader({
     >
       {/* Left: 16px SemiBold Page Title or SVG Breadcrumbs (never ASCII <- or >) */}
       <div className="flex min-w-0 items-center gap-2">
-        {breadcrumbs && breadcrumbs.length > 0 ? (
+        {resolvedBreadcrumbs && resolvedBreadcrumbs.length > 0 ? (
           <nav aria-label="Breadcrumb" className="flex min-w-0 items-center gap-1.5">
-            {breadcrumbs.map((crumb, index) => {
-              const isLast = index === breadcrumbs.length - 1;
+            {resolvedBreadcrumbs.map((crumb, index) => {
+              const isLast = index === resolvedBreadcrumbs.length - 1;
               return (
                 <span key={crumb.label} className="inline-flex items-center gap-1.5">
                   {index === 0 && crumb.onClick ? (
@@ -212,7 +309,12 @@ export function PageHeader({
               <span>{t('header.stopAll')}</span>
             </Button>
 
-            <Button variant="outline" size="sm" onClick={handleReapply}>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={handleReapply}
+              disabled={busyAction !== null}
+            >
               <RotateCcw className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />
               <span className="hidden lg:inline">{t('header.reapply')}</span>
             </Button>
@@ -221,6 +323,7 @@ export function PageHeader({
               variant="outline"
               size="sm"
               onClick={handleReload}
+              disabled={busyAction !== null}
               aria-label={t('header.reload')}
             >
               <RefreshCw className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />

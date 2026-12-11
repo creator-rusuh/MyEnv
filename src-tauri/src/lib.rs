@@ -1,29 +1,39 @@
 pub mod commands;
 pub mod pty_manager;
+pub mod tray;
 
 use crate::pty_manager::PtyManager;
+use myenv_core::db::sqlite_runner::run_migrations;
 use myenv_core::dispatch::has_portable_flag;
 use myenv_core::error::MyEnvResult;
-use myenv_core::paths::{resolve_current_data_dir, ResolvedDataDir};
+use myenv_core::paths::{resolve_current_data_dir, MyEnvPaths, ResolvedDataDir};
 use myenv_core::ssl::SslManager;
 use myenv_services::port_registry::GlobalPortRegistry;
 use myenv_services::service_manager::ServiceManager;
+use myenv_services::startup_groups::StartupGroupManager;
 use myenv_services::supervisor::ProcessSupervisor;
-use std::sync::Mutex;
-use tauri::Manager;
+use rusqlite::Connection;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
+use tauri::{Manager, WindowEvent};
 
-/// Shared Phase 1 & Phase 2 application state registered in Tauri v2 managed state.
+/// Shared Phase 1–3 application state registered in Tauri v2 managed state.
 pub struct AppState {
     pub resolved_paths: ResolvedDataDir,
-    pub port_registry: Mutex<GlobalPortRegistry>,
-    pub process_supervisor: Mutex<ProcessSupervisor>,
+    pub db: Arc<Mutex<Connection>>,
+    pub port_registry: Arc<Mutex<GlobalPortRegistry>>,
+    pub process_supervisor: Arc<Mutex<ProcessSupervisor>>,
     pub service_manager: ServiceManager,
     pub pty_manager: PtyManager,
     pub ssl_manager: SslManager,
+    pub quitting: AtomicBool,
 }
 
 impl AppState {
     pub fn new(resolved_paths: ResolvedDataDir) -> MyEnvResult<Self> {
+        let paths = MyEnvPaths::from_resolved(&resolved_paths);
+        let db = run_migrations(&paths.db_file())?;
+        StartupGroupManager::ensure_default_group(&db)?;
         let supervisor = ProcessSupervisor::new()?;
         let service_manager = ServiceManager::for_data_dir(&resolved_paths.data_dir)?;
         let pty_manager = PtyManager::new(
@@ -32,20 +42,26 @@ impl AppState {
         );
         Ok(Self {
             resolved_paths,
-            port_registry: Mutex::new(GlobalPortRegistry::with_v1_defaults()),
-            process_supervisor: Mutex::new(supervisor),
+            db: Arc::new(Mutex::new(db)),
+            port_registry: Arc::new(Mutex::new(GlobalPortRegistry::with_v1_defaults())),
+            process_supervisor: Arc::new(Mutex::new(supervisor)),
             service_manager,
             pty_manager,
             ssl_manager: SslManager::new(),
+            quitting: AtomicBool::new(false),
         })
     }
 
-    /// Cleanly terminates all active ConPTY sessions and supervised service child processes
-    /// so zero orphan processes survive desktop app exit.
+    /// Cleanly terminates all active ConPTY sessions and supervised service/site child processes
+    /// and flushes SQLite WAL so zero orphan processes or uncommitted WAL frames survive exit.
     pub fn shutdown_all(&self) {
+        self.quitting.store(true, Ordering::SeqCst);
         self.pty_manager.kill_all();
         if let Ok(mut supervisor) = self.process_supervisor.lock() {
             supervisor.stop_all();
+        }
+        if let Ok(conn) = self.db.lock() {
+            let _ = conn.execute_batch("PRAGMA wal_checkpoint(TRUNCATE);");
         }
     }
 }
@@ -67,6 +83,17 @@ pub fn run() {
 
     let app = tauri::Builder::default()
         .manage(app_state)
+        .setup(|app| {
+            tray::init_system_tray(app.handle())?;
+            Ok(())
+        })
+        .on_window_event(|window, event| {
+            if window.label() == tray::MAIN_WINDOW_LABEL {
+                if let WindowEvent::CloseRequested { api, .. } = event {
+                    tray::handle_main_window_close_requested(window.app_handle(), api);
+                }
+            }
+        })
         .invoke_handler(tauri::generate_handler![
             // Phase 0 & Phase 1 commands (14)
             commands::settings_get,
@@ -83,7 +110,7 @@ pub fn run() {
             commands::network_list_nic_dns,
             commands::supervisor_list_processes,
             commands::downloads_verify_file_sha256,
-            // Phase 2 commands (16 — total 30 registered IPC commands)
+            // Phase 2 commands (16)
             commands::phase2::services_list_catalog,
             commands::phase2::services_list_installed,
             commands::phase2::services_start,
@@ -100,6 +127,64 @@ pub fn run() {
             commands::phase2::pty_write,
             commands::phase2::pty_resize,
             commands::phase2::pty_kill,
+            // Phase 3 commands — Domain A: Sites, VHost, Park, myenv.json, .env, Workers & Git (19)
+            commands::phase3::sites_list,
+            commands::phase3::sites_create,
+            commands::phase3::sites_update,
+            commands::phase3::sites_delete,
+            commands::phase3::sites_park_dir,
+            commands::phase3::sites_unpark_dir,
+            commands::phase3::sites_sync_myenv_json,
+            commands::phase3::sites_read_env_masked,
+            commands::phase3::sites_save_env_entries,
+            commands::phase3::sites_list_processes,
+            commands::phase3::sites_upsert_process,
+            commands::phase3::sites_control_process,
+            commands::phase3::sites_get_vhost,
+            commands::phase3::sites_save_vhost_template,
+            commands::phase3::git_status,
+            commands::phase3::git_stage_toggle,
+            commands::phase3::git_commit,
+            commands::phase3::git_switch_branch,
+            commands::phase3::git_pull_push,
+            // Phase 3 commands — Domain B: Startup Groups & Hybrid System Tray (11)
+            commands::phase3::startup_groups_list,
+            commands::phase3::startup_groups_save,
+            commands::phase3::startup_groups_delete,
+            commands::phase3::startup_groups_validate_conflicts,
+            commands::phase3::startup_groups_start,
+            commands::phase3::startup_groups_stop,
+            commands::phase3::startup_groups_set_default,
+            commands::phase3::tray_get_state,
+            commands::phase3::tray_set_style,
+            commands::phase3::tray_show_main_window,
+            commands::phase3::tray_quit_app,
+            // Phase 3 commands — Domain C: Environment (.myenv & Windows PATH) (9)
+            commands::phase3::environment_list_allowlist,
+            commands::phase3::environment_trust_project_dir,
+            commands::phase3::environment_remove_allowlist_dir,
+            commands::phase3::environment_inspect_shell_hooks,
+            commands::phase3::environment_install_shell_hook,
+            commands::phase3::environment_uninstall_shell_hook,
+            commands::phase3::environment_list_path_entries,
+            commands::phase3::environment_save_user_path,
+            commands::phase3::environment_get_toolchains,
+            // Phase 3 commands — Domain D: 6 Portable Native Databases (9)
+            commands::phase3::databases_list_engines,
+            commands::phase3::databases_list,
+            commands::phase3::databases_create,
+            commands::phase3::databases_drop_typed_confirm,
+            commands::phase3::databases_list_snapshots,
+            commands::phase3::databases_create_snapshot,
+            commands::phase3::databases_restore_snapshot_safe,
+            commands::phase3::databases_toggle_mongo_rs0,
+            commands::phase3::databases_open_admin_ui,
+            // Phase 3 commands — Domain E: Live Dashboard Topology & Global Controls (5)
+            commands::phase3::dashboard_get_topology,
+            commands::phase3::dashboard_switch_global_php,
+            commands::phase3::dashboard_reapply_all,
+            commands::phase3::dashboard_reload_all,
+            commands::phase3::dashboard_stop_all,
         ])
         .build(tauri::generate_context!())
         .expect("error while building MyEnv Tauri application");
@@ -1145,5 +1230,694 @@ mod tests {
         )
         .unwrap_err();
         assert_eq!(overflow_post_err.code, ErrorCode::ErrConfigSyntaxInvalid);
+    }
+
+    #[tokio::test]
+    async fn phase3_sites_vhost_myenv_json_env_masking_park_and_workers_ipc_contract() {
+        use myenv_core::env_file::{SaveEnvEntryInput, ENV_SECRET_MASK_SENTINEL};
+        use myenv_core::myenv_project::{
+            MyEnvProjectConfig, MyEnvProjectPhpConfig, MYENV_LOCAL_OVERRIDE_FILENAME,
+        };
+        use myenv_core::vhost::VhostEngine;
+        use myenv_services::database_manager::PortableDbEngineId;
+        use myenv_services::site_orchestrator::{
+            CreateSiteRequest, RestartPolicy, SiteDbChoice, SiteProcessKind, SiteType,
+            UpdateSiteRequest, UpsertSiteProcessRequest,
+        };
+        use std::collections::BTreeMap;
+
+        let (_root_guard, state) = temp_app_state("myenv-p3-sites");
+        let app_dir = state.resolved_paths.projects_dir.join("shop");
+        fs::create_dir_all(&app_dir).unwrap();
+
+        // 1. Create site with SQLite DB auto-provisioning + SSL + VHost generation
+        let prov = commands::phase3::exec_sites_create(
+            &state,
+            CreateSiteRequest {
+                domain: "shop.test".to_string(),
+                root_path: app_dir.to_string_lossy().into_owned(),
+                doc_root: None,
+                framework: "laravel".to_string(),
+                site_type: SiteType::Php,
+                php_version: None,
+                node_version: Some("22.14.0".to_string()),
+                dev_executable: None,
+                dev_args: vec![],
+                dev_port: None,
+                proxy_target: None,
+                ssl_enabled: true,
+                db_engine: Some(SiteDbChoice::Sqlite),
+                create_database_name: Some("shop_local".to_string()),
+                scaffold_files: Some(true),
+            },
+        )
+        .unwrap();
+
+        assert!(prov.cert_issued);
+        assert!(prov.hosts_pending_elevation);
+        assert!(std::path::Path::new(&prov.vhost_path).is_file());
+
+        // Verify exact camelCase serialization keys matching phase3_ipc_contract.md
+        let prov_json = serde_json::to_value(&prov).unwrap();
+        assert!(prov_json.get("vhostPath").is_some());
+        assert!(prov_json.get("vhostEngine").is_some());
+        assert!(prov_json.get("certIssued").is_some());
+        assert!(prov_json.get("hostsPendingElevation").is_some());
+        assert_eq!(prov_json["site"]["siteType"], "php");
+        assert!(prov_json["site"].get("rootPath").is_some());
+        assert!(prov_json["site"].get("docRoot").is_some());
+        assert!(prov_json["site"].get("activeProcessCount").is_some());
+
+        // Verify SQLite DB `shop_local` was auto-provisioned cleanly
+        let sqlite_dbs =
+            commands::phase3::exec_databases_list(&state, PortableDbEngineId::Sqlite).unwrap();
+        assert!(sqlite_dbs.iter().any(|d| d.name == "shop_local"));
+
+        // 2. myenv.json + myenv.local.json merge preserving local override verbatim
+        let local_raw = "{\n  \"php\": { \"version\": \"8.3\" }\n}\n";
+        let local_file = app_dir.join(MYENV_LOCAL_OVERRIDE_FILENAME);
+        fs::write(&local_file, local_raw).unwrap();
+
+        let sync = commands::phase3::exec_sites_sync_myenv_json(
+            &state,
+            prov.site.id.clone(),
+            Some(MyEnvProjectConfig {
+                schema_version: 1,
+                php: Some(MyEnvProjectPhpConfig {
+                    version: Some("8.4".to_string()),
+                    extensions: vec!["pdo_sqlite".to_string()],
+                    ini: BTreeMap::new(),
+                }),
+                node: None,
+                services: vec!["nginx".to_string()],
+                scripts: BTreeMap::new(),
+            }),
+        )
+        .unwrap();
+        assert!(sync.has_local_override);
+        assert_eq!(sync.team_config.php.as_ref().unwrap().version.as_deref(), Some("8.4"));
+        assert_eq!(sync.effective_config.php.as_ref().unwrap().version.as_deref(), Some("8.3"));
+        assert!(sync.local_overridden_keys.contains(&"php.version".to_string()));
+        assert_eq!(fs::read_to_string(&local_file).unwrap(), local_raw);
+
+        // 3. `.env` masking + non-overwrite of `••••••••` sentinel
+        let env_path = app_dir.join(".env");
+        fs::write(
+            &env_path,
+            "# App config\nAPP_DEBUG=true\nDB_PASSWORD=top_secret_pw\n",
+        )
+        .unwrap();
+        let env_masked =
+            commands::phase3::exec_sites_read_env_masked(&state, prov.site.id.clone(), None)
+                .unwrap();
+        assert!(env_masked.app_debug_enabled);
+        let pw_entry = env_masked
+            .entries
+            .iter()
+            .find(|e| e.key == "DB_PASSWORD")
+            .unwrap();
+        assert!(pw_entry.is_masked);
+        assert_eq!(pw_entry.display_value, ENV_SECRET_MASK_SENTINEL);
+
+        let env_saved = commands::phase3::exec_sites_save_env_entries(
+            &state,
+            prov.site.id.clone(),
+            vec![
+                SaveEnvEntryInput {
+                    key: "APP_DEBUG".to_string(),
+                    value: "false".to_string(),
+                    keep_existing_if_masked: false,
+                    deleted: None,
+                },
+                SaveEnvEntryInput {
+                    key: "DB_PASSWORD".to_string(),
+                    value: ENV_SECRET_MASK_SENTINEL.to_string(),
+                    keep_existing_if_masked: true,
+                    deleted: None,
+                },
+            ],
+        )
+        .unwrap();
+        assert!(!env_saved.app_debug_enabled);
+        let raw_env = fs::read_to_string(&env_path).unwrap();
+        assert!(raw_env.contains("DB_PASSWORD=top_secret_pw"));
+        assert!(!raw_env.contains(ENV_SECRET_MASK_SENTINEL));
+
+        // 4. Non-shell worker guard & Git option/traversal injection rejection
+        let shell_err = commands::phase3::exec_sites_upsert_process(
+            &state,
+            UpsertSiteProcessRequest {
+                id: None,
+                site_id: prov.site.id.clone(),
+                kind: SiteProcessKind::QueueWorker,
+                name: "Forbidden Shell".to_string(),
+                executable: "cmd.exe".to_string(),
+                args: vec!["/c".to_string(), "dir".to_string()],
+                auto_start: false,
+                restart_policy: RestartPolicy::Never,
+            },
+        )
+        .unwrap_err();
+        assert_eq!(shell_err.code, ErrorCode::ErrShellInvocationForbidden);
+
+        let git_path_err = commands::phase3::exec_git_stage_toggle(
+            &state,
+            prov.site.id.clone(),
+            "--upload-pack=calc.exe".to_string(),
+            true,
+        )
+        .await
+        .unwrap_err();
+        assert_eq!(git_path_err.code, ErrorCode::ErrPathOutsideAllowlist);
+
+        let git_branch_err = commands::phase3::exec_git_switch_branch(
+            &state,
+            prov.site.id.clone(),
+            "--orphan".to_string(),
+            true,
+        )
+        .await
+        .unwrap_err();
+        assert_eq!(git_branch_err.code, ErrorCode::ErrConfigSyntaxInvalid);
+
+        // 5. VHost fetch & Site update + Folder Park/Unpark
+        let vhost_doc = commands::phase3::exec_sites_get_vhost(
+            &state,
+            prov.site.id.clone(),
+            Some(VhostEngine::Nginx),
+            None,
+            None,
+        )
+        .unwrap();
+        assert!(vhost_doc.syntax_valid);
+        assert_eq!(vhost_doc.variables_used.len(), 14);
+
+        let updated = commands::phase3::exec_sites_update(
+            &state,
+            UpdateSiteRequest {
+                id: prov.site.id.clone(),
+                is_favorite: Some(true),
+                ..UpdateSiteRequest::default()
+            },
+        )
+        .unwrap();
+        assert!(updated.site.is_favorite);
+
+        let park_root = state.resolved_paths.projects_dir.join("parked-workspace");
+        fs::create_dir_all(park_root.join("alpha").join("public")).unwrap();
+        fs::create_dir_all(park_root.join("beta")).unwrap();
+        let parked = commands::phase3::exec_sites_park_dir(
+            &state,
+            park_root.to_string_lossy().into_owned(),
+        )
+        .unwrap();
+        assert_eq!(parked.added_sites.len(), 2);
+
+        let unparked = commands::phase3::exec_sites_unpark_dir(
+            &state,
+            park_root.to_string_lossy().into_owned(),
+        )
+        .unwrap();
+        assert_eq!(unparked, 2);
+
+        assert!(commands::phase3::exec_sites_delete(&state, prov.site.id).unwrap());
+    }
+
+    #[tokio::test]
+    async fn phase3_startup_groups_conflicts_guards_and_tray_state_ipc_contract() {
+        use myenv_core::config::TrayStyle;
+        use myenv_core::platform::NonShellCommand;
+        use myenv_services::startup_groups::{
+            SaveStartupGroupRequest, StartupFailurePolicy, StartupGroupItemInput, StartupItemType,
+            DEFAULT_STARTUP_GROUP_ID,
+        };
+        use myenv_services::supervisor::is_pid_running;
+
+        let (_root_guard, state) = temp_app_state("myenv-p3-groups-tray");
+
+        let groups = commands::phase3::exec_startup_groups_list(&state).unwrap();
+        assert_eq!(groups.len(), 1);
+        assert!(groups[0].is_default);
+
+        // Exclusive web servers (`nginx` + `apache`) detected before start
+        let conflicts = commands::phase3::exec_startup_groups_validate_conflicts(
+            &state,
+            vec![
+                StartupGroupItemInput {
+                    item_type: StartupItemType::ServiceVersion,
+                    target_id: "nginx".to_string(),
+                    version_tag: None,
+                },
+                StartupGroupItemInput {
+                    item_type: StartupItemType::ServiceVersion,
+                    target_id: "apache".to_string(),
+                    version_tag: None,
+                },
+            ],
+        )
+        .unwrap();
+        assert!(conflicts.has_conflicts);
+        let conflict_json = serde_json::to_value(&conflicts).unwrap();
+        assert_eq!(conflict_json["hasConflicts"], true);
+
+        // Save custom group with Continue policy & verify non-halting execution
+        let custom = commands::phase3::exec_startup_groups_save(
+            &state,
+            SaveStartupGroupRequest {
+                id: None,
+                name: "API Stack".to_string(),
+                description: "Uninstalled services continue policy test".to_string(),
+                color: "#0EA5E9".to_string(),
+                is_default: false,
+                failure_policy: StartupFailurePolicy::Continue,
+                items: vec![
+                    StartupGroupItemInput {
+                        item_type: StartupItemType::ServiceVersion,
+                        target_id: "mysql".to_string(),
+                        version_tag: Some("8.4.5".to_string()),
+                    },
+                    StartupGroupItemInput {
+                        item_type: StartupItemType::ServiceVersion,
+                        target_id: "redis".to_string(),
+                        version_tag: Some("7.4.2".to_string()),
+                    },
+                ],
+            },
+        )
+        .unwrap();
+        let exec_res =
+            commands::phase3::exec_startup_groups_start(&state, custom.id.clone())
+                .await
+                .unwrap();
+        assert!(!exec_res.halted_early);
+        assert_eq!(exec_res.steps.len(), 2);
+
+        // Running Default group delete guard
+        let ping = NonShellCommand::new(r"C:\Windows\System32\ping.exe")
+            .unwrap()
+            .args(["-n", "30", "127.0.0.1"])
+            .unwrap();
+        let spawned_pid = {
+            let mut sup = state.process_supervisor.lock().unwrap();
+            sup.spawn_managed("nginx:1.27.4", &ping).unwrap().pid
+        };
+        assert!(is_pid_running(spawned_pid));
+
+        let blocked = commands::phase3::exec_startup_groups_delete(
+            &state,
+            DEFAULT_STARTUP_GROUP_ID.to_string(),
+            Some(false),
+        )
+        .unwrap_err();
+        assert_eq!(blocked.code, ErrorCode::ErrConfigSyntaxInvalid);
+
+        // Tray state snapshot reflects active running service & persists tray style cleanly
+        let tray_snap = commands::phase3::exec_tray_get_state(&state).unwrap();
+        assert_eq!(tray_snap.style, TrayStyle::Classic);
+        assert!(tray_snap.master_power_on);
+        assert_eq!(tray_snap.running_count, 1);
+
+        let tray_json = serde_json::to_value(&tray_snap).unwrap();
+        assert_eq!(tray_json["style"], "classic");
+        assert!(tray_json.get("defaultGroupId").is_some());
+        assert!(tray_json.get("defaultGroupName").is_some());
+        assert!(tray_json.get("masterPowerOn").is_some());
+        assert!(tray_json.get("activeSitesCount").is_some());
+        assert!(tray_json.get("helperStatus").is_some());
+
+        let switched =
+            commands::phase3::exec_tray_set_style(&state, TrayStyle::ModernPopover).unwrap();
+        assert_eq!(switched.style, TrayStyle::ModernPopover);
+        let persisted = commands::exec_settings_get(&state).unwrap();
+        assert_eq!(persisted.tray.style, TrayStyle::ModernPopover);
+
+        // Force-stop delete stops the running process and deletes default group cleanly
+        assert!(commands::phase3::exec_startup_groups_delete(
+            &state,
+            DEFAULT_STARTUP_GROUP_ID.to_string(),
+            Some(true),
+        )
+        .unwrap());
+        assert!(!is_pid_running(spawned_pid));
+    }
+
+    #[tokio::test]
+    async fn phase3_databases_6_engines_42a_42b_mongo_rs0_and_dashboard_global_php_ipc_contract() {
+        use myenv_services::database_manager::{AdminUiKind, PortableDbEngineId};
+        use myenv_services::site_orchestrator::{CreateSiteRequest, SiteType};
+
+        let (_root_guard, state) = temp_app_state("myenv-p3-db-dash");
+
+        // 1. All 6 portable DB engines returned with exact camelCase contract
+        let engines = commands::phase3::exec_databases_list_engines(&state).unwrap();
+        assert_eq!(engines.len(), 6);
+        let eng_json = serde_json::to_value(&engines[0]).unwrap();
+        assert!(eng_json.get("dataDirLocked").is_some());
+        assert!(eng_json.get("mongoReplicaSetRs0").is_some());
+        assert!(eng_json.get("dsnExample").is_some());
+
+        // 2. 42A Auto Pre-Restore Safety Snapshot + 42B Typed-Confirm Drop preserving backups
+        let created = commands::phase3::exec_databases_create(
+            &state,
+            PortableDbEngineId::Sqlite,
+            "inventory_db".to_string(),
+            None,
+        )
+        .unwrap();
+        let db_file = PathBuf::from(created.file_path.unwrap());
+        {
+            let c = Connection::open(&db_file).unwrap();
+            c.execute_batch("CREATE TABLE items (name TEXT); INSERT INTO items VALUES ('v1');")
+                .unwrap();
+        }
+        let snap1 = commands::phase3::exec_databases_create_snapshot(
+            &state,
+            PortableDbEngineId::Sqlite,
+            "inventory_db".to_string(),
+            "Initial v1".to_string(),
+            None,
+        )
+        .await
+        .unwrap();
+        {
+            let c = Connection::open(&db_file).unwrap();
+            c.execute("UPDATE items SET name = 'v2-bad'", []).unwrap();
+        }
+        let restore_res = commands::phase3::exec_databases_restore_snapshot_safe(
+            &state,
+            snap1.id.clone(),
+            true,
+        )
+        .await
+        .unwrap();
+        let safety = restore_res.safety_snapshot.expect("42A safety snapshot required");
+        assert!(safety.is_pre_restore_safety);
+        assert!(std::path::Path::new(&safety.file_path).is_file());
+        {
+            let c = Connection::open(&db_file).unwrap();
+            let val: String = c
+                .query_row("SELECT name FROM items LIMIT 1", [], |r| r.get(0))
+                .unwrap();
+            assert_eq!(val, "v1");
+        }
+
+        // 42B mismatch rejected; exact match drops DB while keeping both snapshots intact
+        let bad_drop = commands::phase3::exec_databases_drop_typed_confirm(
+            &state,
+            PortableDbEngineId::Sqlite,
+            "inventory_db".to_string(),
+            "INVENTORY_DB".to_string(),
+        )
+        .await
+        .unwrap_err();
+        assert_eq!(bad_drop.code, ErrorCode::ErrConfigSyntaxInvalid);
+
+        let drop_res = commands::phase3::exec_databases_drop_typed_confirm(
+            &state,
+            PortableDbEngineId::Sqlite,
+            "inventory_db".to_string(),
+            "inventory_db".to_string(),
+        )
+        .await
+        .unwrap();
+        assert!(drop_res.dropped);
+        assert_eq!(drop_res.preserved_snapshots_count, 2);
+        assert!(std::path::Path::new(&snap1.file_path).is_file());
+        assert!(std::path::Path::new(&safety.file_path).is_file());
+
+        // 3. MongoDB 1-node rs0 toggle & Hybrid Admin Launcher
+        let mongo_on = commands::phase3::exec_databases_toggle_mongo_rs0(&state, true).unwrap();
+        assert!(mongo_on.mongo_replica_set_rs0);
+        assert!(mongo_on.dsn_example.contains("?replicaSet=rs0"));
+
+        let qdrant_ui = commands::phase3::exec_databases_open_admin_ui(
+            &state,
+            PortableDbEngineId::Qdrant,
+            AdminUiKind::QdrantDashboard,
+            None,
+        )
+        .unwrap();
+        assert_eq!(qdrant_ui.target_url_or_dsn, "http://127.0.0.1:6333/dashboard");
+
+        // 4. Environment allowlist + toolchains (strictly in temp DataDir)
+        let proj_dir = state.resolved_paths.projects_dir.join("cli-app");
+        fs::create_dir_all(&proj_dir).unwrap();
+        fs::write(
+            proj_dir.join(".myenv"),
+            r#"{"allow":true,"env":{"php":"8.3.17"}}"#,
+        )
+        .unwrap();
+        let trusted = commands::phase3::exec_environment_trust_project_dir(
+            &state,
+            proj_dir.to_string_lossy().into_owned(),
+        )
+        .unwrap();
+        assert!(trusted.has_myenv_file);
+        assert_eq!(
+            commands::phase3::exec_environment_list_allowlist(&state)
+                .unwrap()
+                .len(),
+            1
+        );
+        assert!(commands::phase3::exec_environment_remove_allowlist_dir(
+            &state,
+            proj_dir.to_string_lossy().into_owned(),
+        )
+        .unwrap());
+        assert_eq!(
+            commands::phase3::exec_environment_get_toolchains(&state)
+                .unwrap()
+                .len(),
+            4
+        );
+
+        // 5. Dashboard topology + Global PHP switcher regenerating VHosts for Global-PHP sites
+        let prov = commands::phase3::exec_sites_create(
+            &state,
+            CreateSiteRequest {
+                domain: "globalphp.test".to_string(),
+                root_path: proj_dir.to_string_lossy().into_owned(),
+                doc_root: None,
+                framework: "laravel".to_string(),
+                site_type: SiteType::Php,
+                php_version: None, // pinned to Global PHP
+                node_version: None,
+                dev_executable: None,
+                dev_args: vec![],
+                dev_port: None,
+                proxy_target: None,
+                ssl_enabled: false,
+                db_engine: None,
+                create_database_name: None,
+                scaffold_files: Some(true),
+            },
+        )
+        .unwrap();
+
+        let switch_res =
+            commands::phase3::exec_dashboard_switch_global_php(&state, "8.3.17".to_string())
+                .unwrap();
+        assert_eq!(switch_res.affected_sites, 1);
+        assert_eq!(switch_res.topology.global_php_version, "8.3.17");
+        assert!(std::path::Path::new(&prov.vhost_path).is_file());
+
+        let topo_json = serde_json::to_value(&switch_res.topology).unwrap();
+        assert!(topo_json.get("activeWebServer").is_some());
+        assert!(topo_json.get("globalPhpVersion").is_some());
+        assert!(topo_json.get("availablePhpVersions").is_some());
+        assert!(topo_json.get("phpFastcgiPort").is_some());
+        assert!(topo_json.get("phpXdebugPort").is_some());
+        assert!(topo_json.get("frameworkBreakdown").is_some());
+        assert!(topo_json.get("secondaryRuntimes").is_some());
+        assert!(topo_json.get("allocatedPortsCount").is_some());
+
+        let reapply = commands::phase3::exec_dashboard_reapply_all(&state).await.unwrap();
+        assert_eq!(reapply.affected_sites, 1);
+
+        let stopped = commands::phase3::exec_dashboard_stop_all(&state).await.unwrap();
+        assert!(!stopped.topology.master_power_on);
+        state.shutdown_all();
+    }
+
+    #[tokio::test]
+    async fn phase3_remediation_obs_p3_03_p2_6_p1_3_and_p0_2_ipc_regression_guards() {
+        use myenv_core::platform::NonShellCommand;
+        use myenv_core::vhost::{VhostEngine, VhostRewritePreset};
+        use myenv_services::database_manager::PortableDbEngineId;
+        use myenv_services::port_registry::PortOwnerKind;
+        use myenv_services::site_orchestrator::{CreateSiteRequest, SiteType};
+
+        let (_root_guard, state) = temp_app_state("myenv-p3-remediation");
+
+        let php_global_dir = state.resolved_paths.projects_dir.join("php-global");
+        let php_pinned_dir = state.resolved_paths.projects_dir.join("php-pinned");
+        let node_dir = state.resolved_paths.projects_dir.join("node-app");
+        let static_dir = state.resolved_paths.projects_dir.join("static-app");
+        for d in [&php_global_dir, &php_pinned_dir, &node_dir, &static_dir] {
+            fs::create_dir_all(d).unwrap();
+        }
+
+        let php_global = commands::phase3::exec_sites_create(
+            &state,
+            CreateSiteRequest {
+                domain: "php-global.test".to_string(),
+                root_path: php_global_dir.to_string_lossy().into_owned(),
+                doc_root: None,
+                framework: "laravel".to_string(),
+                site_type: SiteType::Php,
+                php_version: None,
+                node_version: None,
+                dev_executable: None,
+                dev_args: vec![],
+                dev_port: None,
+                proxy_target: None,
+                ssl_enabled: false,
+                db_engine: None,
+                create_database_name: None,
+                scaffold_files: None,
+            },
+        )
+        .unwrap();
+
+        let _php_pinned = commands::phase3::exec_sites_create(
+            &state,
+            CreateSiteRequest {
+                domain: "php-pinned.test".to_string(),
+                root_path: php_pinned_dir.to_string_lossy().into_owned(),
+                doc_root: None,
+                framework: "laravel".to_string(),
+                site_type: SiteType::Php,
+                php_version: Some("8.4.5".to_string()),
+                node_version: None,
+                dev_executable: None,
+                dev_args: vec![],
+                dev_port: None,
+                proxy_target: None,
+                ssl_enabled: false,
+                db_engine: None,
+                create_database_name: None,
+                scaffold_files: None,
+            },
+        )
+        .unwrap();
+
+        let _node_site = commands::phase3::exec_sites_create(
+            &state,
+            CreateSiteRequest {
+                domain: "node-app.test".to_string(),
+                root_path: node_dir.to_string_lossy().into_owned(),
+                doc_root: None,
+                framework: "nextjs".to_string(),
+                site_type: SiteType::Node,
+                php_version: None,
+                node_version: Some("22.14.0".to_string()),
+                dev_executable: None,
+                dev_args: vec![],
+                dev_port: Some(3000),
+                proxy_target: Some("http://127.0.0.1:3000".to_string()),
+                ssl_enabled: false,
+                db_engine: None,
+                create_database_name: None,
+                scaffold_files: None,
+            },
+        )
+        .unwrap();
+
+        let _static_site = commands::phase3::exec_sites_create(
+            &state,
+            CreateSiteRequest {
+                domain: "static-app.test".to_string(),
+                root_path: static_dir.to_string_lossy().into_owned(),
+                doc_root: None,
+                framework: "static".to_string(),
+                site_type: SiteType::Static,
+                php_version: None,
+                node_version: None,
+                dev_executable: None,
+                dev_args: vec![],
+                dev_port: None,
+                proxy_target: None,
+                ssl_enabled: false,
+                db_engine: None,
+                create_database_name: None,
+                scaffold_files: None,
+            },
+        )
+        .unwrap();
+
+        // 1. OBS-P3-03: switch_global_php ONLY counts & regenerates PHP/Parked sites with php_version == None
+        let switched =
+            commands::phase3::exec_dashboard_switch_global_php(&state, "8.3.17".to_string())
+                .unwrap();
+        assert_eq!(
+            switched.affected_sites, 1,
+            "Only PHP/Parked sites using Global PHP should be counted/regenerated"
+        );
+
+        // 2. P1-3: sites_get_vhost preview renders fresh loopback-only VHost for preset + IPv6
+        let preview = commands::phase3::exec_sites_get_vhost(
+            &state,
+            php_global.site.id.clone(),
+            Some(VhostEngine::Nginx),
+            Some(VhostRewritePreset::Wordpress),
+            Some(true),
+        )
+        .unwrap();
+        assert!(preview.ipv6_enabled);
+        assert_eq!(preview.preset, VhostRewritePreset::Wordpress);
+        assert!(preview.content.contains("listen [::1]:80;"));
+        assert!(preview.content.contains("try_files $uri $uri/ /index.php?$args;"));
+
+        // 3. P0-2: databases_create rejects <DataDir>\myenv.db
+        let db_err = commands::phase3::exec_databases_create(
+            &state,
+            PortableDbEngineId::Sqlite,
+            "pwn".to_string(),
+            Some(
+                state
+                    .resolved_paths
+                    .data_dir
+                    .join("myenv.db")
+                    .to_string_lossy()
+                    .into_owned(),
+            ),
+        )
+        .unwrap_err();
+        assert_eq!(db_err.code, ErrorCode::ErrPathOutsideAllowlist);
+
+        // 4. P2-6: dashboard_stop_all gracefully stops running PHP service & releases dynamic ports
+        {
+            let mut reg = state.port_registry.lock().unwrap();
+            let _ = reg.allocate_php_fastcgi_port("8.4.5").unwrap();
+            let _ = reg.allocate_php_xdebug_port("8.4.5").unwrap();
+        }
+        {
+            let mut sup = state.process_supervisor.lock().unwrap();
+            let benign = NonShellCommand::new(r"C:\Windows\System32\ping.exe")
+                .unwrap()
+                .args(["-n", "30", "127.0.0.1"])
+                .unwrap();
+            sup.spawn_managed("php:8.4.5:w0", &benign).unwrap();
+        }
+        let stopped = commands::phase3::exec_dashboard_stop_all(&state).await.unwrap();
+        assert_eq!(stopped.affected_services, 1);
+        let remaining_php_845_ports = state
+            .port_registry
+            .lock()
+            .unwrap()
+            .list_allocations()
+            .into_iter()
+            .filter(|a| {
+                matches!(
+                    a.owner_kind,
+                    PortOwnerKind::PhpFpmPool | PortOwnerKind::PhpXdebugPool
+                ) && a.owner_id.starts_with("php:8.4.5")
+            })
+            .count();
+        assert_eq!(
+            remaining_php_845_ports, 0,
+            "dashboard_stop_all must release dynamic PHP FastCGI/Xdebug ports via ServiceManager::stop_service"
+        );
+        state.shutdown_all();
     }
 }

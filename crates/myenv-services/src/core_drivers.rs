@@ -6,7 +6,7 @@ use crate::driver::{
 use crate::manifest::{ServiceManifest, ServiceManifestEntry};
 use crate::port_registry::{
     GlobalPortRegistry, PORT_HTTP, PORT_HTTPS, PORT_MAILPIT_SMTP, PORT_MAILPIT_UI, PORT_MARIADB,
-    PORT_MYSQL, PORT_POSTGRESQL, PORT_REDIS,
+    PORT_MONGODB, PORT_MYSQL, PORT_POSTGRESQL, PORT_QDRANT_GRPC, PORT_QDRANT_HTTP, PORT_REDIS,
 };
 use crate::supervisor::is_pid_running;
 use async_trait::async_trait;
@@ -18,10 +18,12 @@ use myenv_core::paths::{
     validate_local_path_no_reparse, MyEnvPaths,
 };
 use myenv_core::ssl::ROOT_CA_CERT_FILENAME;
+use myenv_core::{new_uuid_v4, utc_now_rfc3339};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::collections::BTreeMap;
-use std::fs;
+use std::fs::{self, File};
+use std::io::Write;
 use std::net::{SocketAddr, TcpStream};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -138,11 +140,89 @@ pub fn db_major_series(service_id: &str, version: &str) -> String {
     }
 }
 
+/// Filename persisting MongoDB 1-node `rs0` replica set toggle under `<DataDir>\data\mongodb\`.
+pub const MONGO_RS0_CONFIG_FILENAME: &str = "rs0-enabled.json";
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct MongoRs0StateFile {
+    enabled: bool,
+    repl_set_name: String,
+    updated_at: String,
+}
+
+/// Returns `<DataDir>\data\mongodb\rs0-enabled.json`.
+pub fn mongo_rs0_config_path(data_dir: &Path) -> PathBuf {
+    data_dir
+        .join("data")
+        .join("mongodb")
+        .join(MONGO_RS0_CONFIG_FILENAME)
+}
+
+/// Returns `true` when the MongoDB 1-node `rs0` replica set toggle is enabled for `data_dir`.
+pub fn is_mongo_rs0_enabled(data_dir: &Path) -> bool {
+    let path = mongo_rs0_config_path(data_dir);
+    let Ok(raw) = fs::read_to_string(&path) else {
+        return false;
+    };
+    serde_json::from_str::<MongoRs0StateFile>(&raw)
+        .map(|s| s.enabled)
+        .unwrap_or(false)
+}
+
+/// Atomically persists the MongoDB 1-node `rs0` replica set toggle under `<DataDir>\data\mongodb\`.
+pub fn write_mongo_rs0_enabled(data_dir: &Path, enabled: bool) -> MyEnvResult<()> {
+    let mongo_root = data_dir.join("data").join("mongodb");
+    validate_local_path_no_reparse(&mongo_root)?;
+    guard_non_cloud_sync_dir(&mongo_root)?;
+    fs::create_dir_all(&mongo_root)?;
+
+    let path = mongo_rs0_config_path(data_dir);
+    let state = MongoRs0StateFile {
+        enabled,
+        repl_set_name: "rs0".to_string(),
+        updated_at: utc_now_rfc3339(),
+    };
+    let serialized = serde_json::to_string_pretty(&state)?;
+    let tmp_path = mongo_root.join(format!(".{MONGO_RS0_CONFIG_FILENAME}.{}.tmp", new_uuid_v4()));
+
+    let write_res = (|| -> std::io::Result<()> {
+        let mut f = File::create(&tmp_path)?;
+        f.write_all(serialized.as_bytes())?;
+        f.write_all(b"\n")?;
+        f.sync_all()?;
+        Ok(())
+    })();
+    if let Err(err) = write_res {
+        let _ = fs::remove_file(&tmp_path);
+        return Err(MyEnvError::from_io(
+            format!("Failed writing temp MongoDB rs0 state {}", tmp_path.display()),
+            err,
+        ));
+    }
+    if let Err(err) = fs::rename(&tmp_path, &path) {
+        let _ = fs::remove_file(&tmp_path);
+        return Err(MyEnvError::from_io(
+            format!("Failed replacing MongoDB rs0 state {}", path.display()),
+            err,
+        ));
+    }
+    Ok(())
+}
+
 /// Returns the isolated persistent DataDir for stateful services (`<DataDir>\data\<engine>\<major>`),
-/// ensuring MySQL (`data\mysql\<major>`) and MariaDB (`data\mariadb\<major>`) never collide.
+/// ensuring MySQL (`data\mysql\<major>`) and MariaDB (`data\mariadb\<major>`) never collide, while
+/// SQLite (`data\sqlite`) and Qdrant (`data\qdrant`) use their canonical flat directories.
 pub fn db_data_dir(data_dir: &Path, service_id: &str, version: &str) -> MyEnvResult<PathBuf> {
     validate_config_path_safe(data_dir)?;
     validate_service_segment("service_id", service_id)?;
+    let normalized = service_id.trim().to_ascii_lowercase();
+    if normalized == "sqlite" {
+        return Ok(data_dir.join("data").join("sqlite"));
+    }
+    if normalized == "qdrant" {
+        return Ok(data_dir.join("data").join("qdrant"));
+    }
     validate_service_segment("version", version)?;
     let series = db_major_series(service_id, version);
     validate_service_segment("major", &series)?;
@@ -187,6 +267,7 @@ pub fn check_data_dir_init_guard(service_id: &str, engine_data_dir: &Path) -> My
         "mysql" | "mariadb" => &[("ibdata1", "ibdata1"), ("mysql", "mysql/")],
         "postgresql" => &[("PG_VERSION", "PG_VERSION")],
         "mongodb" => &[("WiredTiger", "WiredTiger"), ("WiredTiger.wt", "WiredTiger.wt")],
+        "qdrant" => &[("collections", "collections/"), ("raft_state.json", "raft_state.json")],
         _ => &[],
     };
 
@@ -230,6 +311,68 @@ pub fn check_data_dir_init_guard(service_id: &str, engine_data_dir: &Path) -> My
                     format!(
                         "Non-destructive DataDir guard failed probing '{}' (failing closed)",
                         marker_path.display()
+                    ),
+                    err,
+                ));
+            }
+        }
+    }
+
+    if detected_marker.is_none() && normalized_id == "sqlite" {
+        match fs::read_dir(engine_data_dir) {
+            Ok(entries) => {
+                for entry_res in entries {
+                    let entry = entry_res.map_err(|err| {
+                        MyEnvError::from_io(
+                            format!(
+                                "Non-destructive DataDir guard failed iterating SQLite DataDir '{}' (failing closed)",
+                                engine_data_dir.display()
+                            ),
+                            err,
+                        )
+                    })?;
+                    let path = entry.path();
+                    let meta = match fs::symlink_metadata(&path) {
+                        Ok(m) => m,
+                        Err(err) if err.kind() == std::io::ErrorKind::NotFound => continue,
+                        Err(err) => {
+                            return Err(MyEnvError::from_io(
+                                format!(
+                                    "Non-destructive DataDir guard failed inspecting SQLite entry '{}' (failing closed)",
+                                    path.display()
+                                ),
+                                err,
+                            ));
+                        }
+                    };
+                    if is_metadata_reparse_or_symlink(&meta) {
+                        return Err(MyEnvError::new(
+                            ErrorCode::ErrPathOutsideAllowlist,
+                            format!(
+                                "Symlink or NTFS reparse point is forbidden inside SQLite DataDir '{}'",
+                                path.display()
+                            ),
+                        ));
+                    }
+                    if meta.is_file() {
+                        if let Some(ext) = path.extension().and_then(|e| e.to_str()) {
+                            if matches!(
+                                ext.to_ascii_lowercase().as_str(),
+                                "sqlite" | "sqlite3" | "db"
+                            ) {
+                                detected_marker = Some("*.sqlite/*.db");
+                                break;
+                            }
+                        }
+                    }
+                }
+            }
+            Err(err) if err.kind() == std::io::ErrorKind::NotFound => {}
+            Err(err) => {
+                return Err(MyEnvError::from_io(
+                    format!(
+                        "Non-destructive DataDir guard failed reading SQLite DataDir '{}' (failing closed)",
+                        engine_data_dir.display()
                     ),
                     err,
                 ));
@@ -317,6 +460,30 @@ pub fn build_db_init_command(
             working_dir: Some(install_dir.to_path_buf()),
             env: BTreeMap::new(),
         },
+        "mongodb" => {
+            let mut args = vec![
+                "--dbpath".to_string(),
+                engine_data_dir.to_string_lossy().into_owned(),
+                "--bind_ip".to_string(),
+                "127.0.0.1".to_string(),
+                "--port".to_string(),
+                PORT_MONGODB.to_string(),
+            ];
+            if is_mongo_rs0_enabled(data_dir) {
+                args.push("--replSet".to_string());
+                args.push("rs0".to_string());
+            }
+            NonShellExecSpec {
+                executable: install_dir
+                    .join("bin")
+                    .join("mongod.exe")
+                    .to_string_lossy()
+                    .into_owned(),
+                args,
+                working_dir: Some(install_dir.to_path_buf()),
+                env: BTreeMap::new(),
+            }
+        }
         other => {
             return Err(MyEnvError::new(
                 ErrorCode::ErrConfigSyntaxInvalid,
@@ -517,6 +684,9 @@ pub fn config_path_for_service(
         "php" => install_dir.join("php.ini"),
         "mysql" | "mariadb" => install_dir.join("my.ini"),
         "postgresql" => db_data_dir(data_dir, "postgresql", version)?.join("postgresql.conf"),
+        "mongodb" => install_dir.join("mongod.conf"),
+        "qdrant" => install_dir.join("config").join("config.yaml"),
+        "sqlite" => db_data_dir(data_dir, "sqlite", version)?.join("sqlite.conf"),
         "redis" => install_dir.join("redis.conf"),
         "mailpit" => install_dir.join("mailpit.conf"),
         other => install_dir.join(format!("{other}.conf")),
@@ -722,6 +892,58 @@ max_connections = 100\n\
 shared_buffers = '128MB'\n\
 logging_collector = on\n\
 log_directory = {log_dir_q}\n"
+            )
+        }
+        "mongodb" => {
+            let port = ports.get("tcp").copied().unwrap_or(PORT_MONGODB);
+            let engine_data = db_data_dir(data_dir, "mongodb", version)?;
+            let dbpath_q = to_forward_slash_quoted(&engine_data);
+            let log_q = to_forward_slash_quoted(&logs_dir.join("mongod.log"));
+            let rs0_section = if is_mongo_rs0_enabled(data_dir) {
+                "replication:\n  replSetName: rs0\n"
+            } else {
+                "# replication:\n#   replSetName: rs0\n"
+            };
+            format!(
+                "# MyEnv Managed MongoDB Configuration ({version})\n\
+storage:\n\
+  dbPath: {dbpath_q}\n\
+systemLog:\n\
+  destination: file\n\
+  path: {log_q}\n\
+  logAppend: true\n\
+net:\n\
+  bindIp: 127.0.0.1\n\
+  port: {port}\n\
+{rs0_section}"
+            )
+        }
+        "qdrant" => {
+            let http_port = ports.get("http").copied().unwrap_or(PORT_QDRANT_HTTP);
+            let grpc_port = ports.get("grpc").copied().unwrap_or(PORT_QDRANT_GRPC);
+            let engine_data = db_data_dir(data_dir, "qdrant", version)?;
+            let storage_q = to_forward_slash_quoted(&engine_data);
+            let snapshots_q = to_forward_slash_quoted(&paths.backups_dir().join("qdrant"));
+            format!(
+                "# MyEnv Managed Qdrant Vector DB Configuration ({version})\n\
+storage:\n\
+  storage_path: {storage_q}\n\
+  snapshots_path: {snapshots_q}\n\
+service:\n\
+  host: 127.0.0.1\n\
+  http_port: {http_port}\n\
+  grpc_port: {grpc_port}\n\
+telemetry_disabled: true\n"
+            )
+        }
+        "sqlite" => {
+            let sqlite_dir = db_data_dir(data_dir, "sqlite", version)?;
+            let dir_q = to_forward_slash_quoted(&sqlite_dir);
+            format!(
+                "# MyEnv Managed SQLite / LibSQL Tracker Configuration ({version})\n\
+data_dir = {dir_q}\n\
+journal_mode = WAL\n\
+foreign_keys = ON\n"
             )
         }
         "redis" => {
@@ -955,6 +1177,70 @@ pub fn build_service_start_spec(
                 env: BTreeMap::new(),
             }
         }
+        "mongodb" => {
+            let port = ports.get("tcp").copied().unwrap_or(PORT_MONGODB);
+            let mongo_data = db_data_dir(data_dir, "mongodb", version)?;
+            let mut args = vec![
+                "--config".to_string(),
+                config_path.to_string_lossy().into_owned(),
+                "--dbpath".to_string(),
+                mongo_data.to_string_lossy().into_owned(),
+                "--bind_ip".to_string(),
+                "127.0.0.1".to_string(),
+                "--port".to_string(),
+                port.to_string(),
+            ];
+            let rs0_override = env_overrides
+                .get("MYENV_MONGO_RS0")
+                .map(|v| v == "1" || v.eq_ignore_ascii_case("true"))
+                .unwrap_or(false);
+            if is_mongo_rs0_enabled(data_dir) || rs0_override {
+                args.push("--replSet".to_string());
+                args.push("rs0".to_string());
+            }
+            NonShellExecSpec {
+                executable: install_dir
+                    .join("bin")
+                    .join("mongod.exe")
+                    .to_string_lossy()
+                    .into_owned(),
+                args,
+                working_dir: Some(install_dir.to_path_buf()),
+                env: BTreeMap::new(),
+            }
+        }
+        "qdrant" => {
+            let http_port = ports.get("http").copied().unwrap_or(PORT_QDRANT_HTTP);
+            let grpc_port = ports.get("grpc").copied().unwrap_or(PORT_QDRANT_GRPC);
+            let qdrant_data = db_data_dir(data_dir, "qdrant", version)?;
+            let mut env = BTreeMap::new();
+            env.insert("QDRANT__SERVICE__HOST".to_string(), "127.0.0.1".to_string());
+            env.insert("QDRANT__SERVICE__HTTP_PORT".to_string(), http_port.to_string());
+            env.insert("QDRANT__SERVICE__GRPC_PORT".to_string(), grpc_port.to_string());
+            env.insert(
+                "QDRANT__STORAGE__STORAGE_PATH".to_string(),
+                qdrant_data.to_string_lossy().into_owned(),
+            );
+            NonShellExecSpec {
+                executable: install_dir
+                    .join("qdrant.exe")
+                    .to_string_lossy()
+                    .into_owned(),
+                args: vec![
+                    "--config-path".to_string(),
+                    config_path.to_string_lossy().into_owned(),
+                ],
+                working_dir: Some(install_dir.to_path_buf()),
+                env,
+            }
+        }
+        "sqlite" => {
+            return Err(MyEnvError::new(
+                ErrorCode::ErrProcessStartFailed,
+                "SQLite is a zero-daemon file-based database engine and does not run a background daemon",
+            )
+            .with_hint("Manage SQLite databases and snapshots directly from the Databases page."));
+        }
         "redis" => {
             let port = ports.get("tcp").copied().unwrap_or(PORT_REDIS);
             NonShellExecSpec {
@@ -1118,6 +1404,29 @@ pub fn build_service_stop_spec(
                 env: BTreeMap::new(),
             })
         }
+        "mongodb" => {
+            let mongosh = install_dir.join("bin").join("mongosh.exe");
+            if mongosh.is_file() {
+                let port = ports.get("tcp").copied().unwrap_or(PORT_MONGODB);
+                Some(NonShellExecSpec {
+                    executable: mongosh.to_string_lossy().into_owned(),
+                    args: vec![
+                        "--quiet".to_string(),
+                        "--host".to_string(),
+                        "127.0.0.1".to_string(),
+                        "--port".to_string(),
+                        port.to_string(),
+                        "--eval".to_string(),
+                        "db.adminCommand({shutdown: 1})".to_string(),
+                    ],
+                    working_dir: Some(install_dir.to_path_buf()),
+                    env: BTreeMap::new(),
+                })
+            } else {
+                None
+            }
+        }
+        "qdrant" | "sqlite" => None,
         _ => None,
     };
 
@@ -1227,6 +1536,38 @@ pub fn visual_config_schema_for_service(service_id: &str) -> Vec<VisualConfigFie
                 field_type: "size".into(),
                 default_value: "128MB".into(),
                 description: "Amount of shared memory dedicated to PostgreSQL buffer cache.".into(),
+            },
+        ],
+        "mongodb" => vec![
+            VisualConfigField {
+                key: "port".into(),
+                label: "TCP Port".into(),
+                field_type: "number".into(),
+                default_value: PORT_MONGODB.to_string(),
+                description: "Loopback TCP port for MongoDB (default 27017).".into(),
+            },
+            VisualConfigField {
+                key: "replSetName".into(),
+                label: "Replica Set Name".into(),
+                field_type: "text".into(),
+                default_value: "rs0".into(),
+                description: "Optional 1-node replica set name ('rs0') enabling multi-document transactions.".into(),
+            },
+        ],
+        "qdrant" => vec![
+            VisualConfigField {
+                key: "http_port".into(),
+                label: "HTTP API & Dashboard Port".into(),
+                field_type: "number".into(),
+                default_value: PORT_QDRANT_HTTP.to_string(),
+                description: "Loopback HTTP port for Qdrant REST API and /dashboard UI (default 6333).".into(),
+            },
+            VisualConfigField {
+                key: "grpc_port".into(),
+                label: "gRPC Port".into(),
+                field_type: "number".into(),
+                default_value: PORT_QDRANT_GRPC.to_string(),
+                description: "Loopback gRPC port for Qdrant high-throughput vector clients (default 6334).".into(),
             },
         ],
         "nginx" => vec![
@@ -1631,7 +1972,17 @@ impl ServiceDriver for CoreServiceDriver {
             }
             if matches!(
                 self.entry.id.as_str(),
-                "nginx" | "apache" | "caddy" | "php" | "mysql" | "mariadb" | "redis" | "mailpit"
+                "nginx"
+                    | "apache"
+                    | "caddy"
+                    | "php"
+                    | "mysql"
+                    | "mariadb"
+                    | "mongodb"
+                    | "qdrant"
+                    | "sqlite"
+                    | "redis"
+                    | "mailpit"
             ) {
                 if let Ok(cfg_path) =
                     config_path_for_service(&ctx.data_dir, &self.entry.id, &ver.version)
@@ -1883,5 +2234,22 @@ mod tests {
                 "Expected ErrPathOutsideAllowlist for segment '{seg}'"
             );
         }
+    }
+
+    #[test]
+    fn p3_5_sqlite_data_dir_guard_propagates_non_not_found_read_dir_errors() {
+        let dir = TempDirGuard(env::temp_dir().join(format!("myenv-p35-guard-{}", new_uuid_v4())));
+        fs::create_dir_all(&dir.0).unwrap();
+
+        // Missing SQLite DataDir returns Ok(())
+        let missing_dir = dir.0.join("sqlite-missing");
+        assert!(check_data_dir_init_guard("sqlite", &missing_dir).is_ok());
+
+        // Non-directory file at SQLite DataDir triggers a non-NotFound `read_dir` error -> MUST fail closed!
+        let file_instead_of_dir = dir.0.join("sqlite-file");
+        fs::write(&file_instead_of_dir, b"not a directory").unwrap();
+        let err = check_data_dir_init_guard("sqlite", &file_instead_of_dir).unwrap_err();
+        assert_eq!(err.code, ErrorCode::ErrInternal);
+        assert!(err.message.contains("failing closed"));
     }
 }

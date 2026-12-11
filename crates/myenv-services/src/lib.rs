@@ -1,4 +1,5 @@
 pub mod core_drivers;
+pub mod database_manager;
 pub mod downloader;
 pub mod driver;
 pub mod manifest;
@@ -6,6 +7,8 @@ pub mod php_extensions;
 pub mod port_inspector;
 pub mod port_registry;
 pub mod service_manager;
+pub mod site_orchestrator;
+pub mod startup_groups;
 pub mod supervisor;
 
 pub use core_drivers::{
@@ -13,10 +16,16 @@ pub use core_drivers::{
     build_runtime_env, build_service_start_spec, build_service_stop_spec,
     check_data_dir_init_guard, config_format_for_service, config_path_for_service, db_data_dir,
     db_major_series, db_named_pipe_path, db_named_pipe_socket_name, detect_php_companion_tools,
-    generate_default_config_content, is_phase2_core_service, parse_node_version_file,
-    service_install_dir, validate_service_segment, visual_config_schema_for_service,
-    CoreServiceDriver, PhpCompanionTools, PhpPoolCommandSpec, DEFAULT_PHP_FCGI_WORKERS,
-    MAX_PHP_FCGI_WORKERS, MIN_PHP_FCGI_WORKERS, PHASE2_CORE_SERVICE_IDS,
+    generate_default_config_content, is_mongo_rs0_enabled, is_phase2_core_service,
+    mongo_rs0_config_path, parse_node_version_file, service_install_dir, validate_service_segment,
+    visual_config_schema_for_service, write_mongo_rs0_enabled, CoreServiceDriver,
+    PhpCompanionTools, PhpPoolCommandSpec, DEFAULT_PHP_FCGI_WORKERS, MAX_PHP_FCGI_WORKERS,
+    MIN_PHP_FCGI_WORKERS, MONGO_RS0_CONFIG_FILENAME, PHASE2_CORE_SERVICE_IDS,
+};
+pub use database_manager::{
+    build_engine_dsn, is_system_database, validate_database_name, AdminUiKind,
+    AdminUiLaunchResult, DatabaseItem, DatabaseManager, DbEngineStatus, DbSnapshotRecord,
+    DropDatabaseResult, PortableDbEngineId, RestoreSnapshotResult,
 };
 pub use downloader::{
     extract_zip_atomic_swap, extract_zip_atomic_swap_with_limits, sanitize_url_for_display,
@@ -52,5 +61,18 @@ pub use service_manager::{
     check_live_ports_for_service_start, validate_port_override, ConfigPatchResult,
     ConfigRevertResult, ConfigSaveResult, ServiceActionResult, ServiceCatalogItem,
     ServiceConfigDocument, ServiceManager, ServiceRuntimeState, VisualConfigFieldValue,
+};
+pub use site_orchestrator::{
+    validate_git_branch_name, validate_git_rel_path, CreateSiteRequest, GitFileStatus,
+    GitStatusReport, ParkDirResult, RestartPolicy, SiteDbChoice, SiteOrchestrator,
+    SiteProcessKind, SiteProcessRecord, SiteProcessStatus, SiteProvisionResult, SiteRecord,
+    SiteType, UpdateSiteRequest, UpsertSiteProcessRequest,
+};
+pub use startup_groups::{
+    SaveStartupGroupRequest, StartupFailurePolicy, StartupGroupAction, StartupGroupConflict,
+    StartupGroupConflictReport, StartupGroupExecutionResult, StartupGroupItemInput,
+    StartupGroupItemRecord, StartupGroupManager, StartupGroupRecord, StartupGroupStepResult,
+    StartupItemRuntimeState, StartupItemType, DEFAULT_STARTUP_GROUP_ID,
+    DEFAULT_STARTUP_GROUP_NAME,
 };
 pub use supervisor::{is_pid_running, ProcessSupervisor, SupervisedProcessInfo};

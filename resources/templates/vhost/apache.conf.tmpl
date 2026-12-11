@@ -1,0 +1,69 @@
+# MyEnv Managed Apache Virtual Host
+# site_id={{site_id}} | domain={{domain}} | root={{root_path}} | ssl={{ssl_enabled}}
+# php_fastcgi={{php_fastcgi_upstream}} | php_xdebug={{php_xdebug_upstream}} | proxy={{proxy_target}}
+
+<VirtualHost 127.0.0.1:{{http_port}}>
+    ServerName {{domain}}
+    ServerAlias www.{{domain}}
+    DocumentRoot {{doc_root}}
+    ErrorLog {{error_log}}
+    CustomLog {{access_log}} common
+
+    <Directory {{doc_root}}>
+        Options Indexes FollowSymLinks
+        AllowOverride All
+        Require local
+    </Directory>
+
+{{#if ssl_enabled}}
+    RewriteEngine On
+    RewriteRule ^ https://%{HTTP_HOST}:{{https_port}}%{REQUEST_URI} [L,NE,R=301]
+{{else}}
+    {{rewrite_rules}}
+
+{{#if php_enabled}}
+    <FilesMatch "\.php$">
+        SetHandler "proxy:fcgi://{{php_fastcgi_upstream}}"
+        # Xdebug on-demand pool: proxy:fcgi://{{php_xdebug_upstream}}
+    </FilesMatch>
+{{/if}}
+{{/if}}
+</VirtualHost>
+
+{{#if ipv6_enabled}}
+<VirtualHost [::1]:{{http_port}}>
+    ServerName {{domain}}
+    DocumentRoot {{doc_root}}
+    ErrorLog {{error_log}}
+    CustomLog {{access_log}} common
+</VirtualHost>
+{{/if}}
+
+{{#if ssl_enabled}}
+<VirtualHost 127.0.0.1:{{https_port}}>
+    ServerName {{domain}}
+    ServerAlias www.{{domain}}
+    DocumentRoot {{doc_root}}
+    ErrorLog {{error_log}}
+    CustomLog {{access_log}} common
+
+    SSLEngine on
+    SSLCertificateFile {{cert_path}}
+    SSLCertificateKeyFile {{key_path}}
+
+    <Directory {{doc_root}}>
+        Options Indexes FollowSymLinks
+        AllowOverride All
+        Require local
+    </Directory>
+
+    {{rewrite_rules}}
+
+{{#if php_enabled}}
+    <FilesMatch "\.php$">
+        SetHandler "proxy:fcgi://{{php_fastcgi_upstream}}"
+        # Xdebug on-demand pool: proxy:fcgi://{{php_xdebug_upstream}}
+    </FilesMatch>
+{{/if}}
+</VirtualHost>
+{{/if}}

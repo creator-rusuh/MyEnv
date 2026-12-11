@@ -9,6 +9,7 @@ description = "ServiceDriver trait, GlobalPortRegistry, and typed manifest loade
 [dependencies]
 async-trait.workspace = true
 chrono.workspace = true
+flate2.workspace = true
 futures-util.workspace = true
 hex.workspace = true
 myenv-core.workspace = true
