@@ -159,7 +159,16 @@ impl BridgeConfig {
 }
 
 fn is_loopback_http_url(url: &str) -> bool {
-    let lower = url.trim().to_ascii_lowercase();
+    let trimmed = url.trim();
+    if trimmed.is_empty()
+        || trimmed
+            .chars()
+            .any(|c| c.is_whitespace() || c.is_control() || c == '\\')
+    {
+        return false;
+    }
+
+    let lower = trimmed.to_ascii_lowercase();
     let rest = match lower
         .strip_prefix("http://")
         .or_else(|| lower.strip_prefix("https://"))
@@ -167,13 +176,46 @@ fn is_loopback_http_url(url: &str) -> bool {
         Some(r) => r,
         None => return false,
     };
+
     let authority = rest.split('/').next().unwrap_or("");
-    authority == "127.0.0.1"
-        || authority.starts_with("127.0.0.1:")
-        || authority == "localhost"
-        || authority.starts_with("localhost:")
-        || authority == "[::1]"
-        || authority.starts_with("[::1]:")
+    if authority.is_empty()
+        || authority.contains('@')
+        || authority.contains('?')
+        || authority.contains('#')
+        || authority.chars().any(|c| c.is_whitespace() || c.is_control())
+    {
+        return false;
+    }
+
+    let (host, port_opt) = if authority.starts_with('[') {
+        let Some(after_ipv6) = authority.strip_prefix("[::1]") else {
+            return false;
+        };
+        if after_ipv6.is_empty() {
+            ("[::1]", None)
+        } else if let Some(port_str) = after_ipv6.strip_prefix(':') {
+            ("[::1]", Some(port_str))
+        } else {
+            return false;
+        }
+    } else if let Some((h, port_str)) = authority.split_once(':') {
+        (h, Some(port_str))
+    } else {
+        (authority, None)
+    };
+
+    if !matches!(host, "127.0.0.1" | "localhost" | "[::1]") {
+        return false;
+    }
+
+    if let Some(port_str) = port_opt {
+        if port_str.is_empty() || !port_str.bytes().all(|b| b.is_ascii_digit()) {
+            return false;
+        }
+        matches!(port_str.parse::<u16>(), Ok(port) if port > 0)
+    } else {
+        true
+    }
 }
 
 /// Encodes a JSON-RPC message as newline-delimited JSON (MCP stdio transport spec).
@@ -314,5 +356,57 @@ mod tests {
             crlf.build_auth_headers().unwrap_err().code,
             ErrorCode::ErrMcpDenied
         );
+    }
+
+    #[test]
+    fn loopback_url_check_blocks_userinfo_ssrf_and_malformed_authority() {
+        let allowed = [
+            "http://127.0.0.1:7685/mcp",
+            "http://127.0.0.1/mcp",
+            "http://localhost:7685/mcp",
+            "http://localhost/mcp",
+            "https://[::1]:7685/mcp",
+            "http://[::1]/mcp",
+            "http://localhost:7685/mcp?session=1",
+        ];
+        for url in allowed {
+            assert!(
+                is_loopback_http_url(url),
+                "Expected valid loopback URL '{url}'"
+            );
+        }
+
+        let ssrf_bypasses = [
+            "http://localhost:7685@evil.com/mcp",
+            "http://127.0.0.1:7685@evil.com/mcp",
+            "http://[::1]:7685@evil.com/mcp",
+            "http://user:pass@127.0.0.1:7685/mcp",
+            "http://localhost.evil.com:7685/mcp",
+            "http://127.0.0.1.evil.com/mcp",
+            "http://localhost?@evil.com/mcp",
+            "http://localhost#@evil.com/mcp",
+            "http://localhost\\@evil.com/mcp",
+            "http://localhost:7685 evil.com/mcp",
+            "http://localhost:99999/mcp",
+            "http://localhost:0/mcp",
+            "http://localhost:/mcp",
+            "http://localhost:7685:80/mcp",
+            "http://127.0.0.1:abc/mcp",
+            "http://[::1]extra/mcp",
+            "ftp://127.0.0.1:7685/mcp",
+        ];
+        for url in ssrf_bypasses {
+            assert!(
+                !is_loopback_http_url(url),
+                "Expected SSRF / malformed URL to be rejected: '{url}'"
+            );
+            let mut cfg = BridgeConfig::loopback("tok_123", "cli");
+            cfg.endpoint_url = url.to_string();
+            assert_eq!(
+                cfg.build_auth_headers().unwrap_err().code,
+                ErrorCode::ErrMcpDenied,
+                "Expected BridgeConfig to reject '{url}'"
+            );
+        }
     }
 }

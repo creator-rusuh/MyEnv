@@ -14,23 +14,54 @@ pub const MAX_TIMESTAMP_SKEW_SECS: i64 = 300;
 pub const NONCE_HEX_LEN: usize = 32;
 
 /// 32-byte shared secret decrypted from Windows DPAPI (`helper-secret.dpapi`).
-/// Debug output is redacted to prevent secret leakage into logs.
-#[derive(Clone, PartialEq, Eq)]
+/// Debug output is redacted to prevent secret leakage into logs, equality uses
+/// constant-time XOR folding, and memory is volatile-zeroized on drop.
+#[derive(Clone, Eq)]
 pub struct SharedSecret([u8; 32]);
 
 impl SharedSecret {
-    pub fn from_bytes(bytes: [u8; 32]) -> Self {
-        Self(bytes)
+    pub fn from_bytes(mut bytes: [u8; 32]) -> Self {
+        let out = Self(bytes);
+        for byte in &mut bytes {
+            // SAFETY: `byte` is a valid mutable reference inside local stack array `bytes`.
+            unsafe {
+                std::ptr::write_volatile(byte, 0);
+            }
+        }
+        std::sync::atomic::compiler_fence(std::sync::atomic::Ordering::SeqCst);
+        out
     }
 
     pub fn generate() -> Self {
-        let mut bytes = [0u8; 32];
-        rand::thread_rng().fill_bytes(&mut bytes);
-        Self(bytes)
+        let mut secret = Self([0u8; 32]);
+        rand::thread_rng().fill_bytes(&mut secret.0);
+        secret
     }
 
     pub fn as_bytes(&self) -> &[u8; 32] {
         &self.0
+    }
+}
+
+impl PartialEq for SharedSecret {
+    fn eq(&self, other: &Self) -> bool {
+        let mut diff: u8 = 0;
+        for (a, b) in self.0.iter().zip(other.0.iter()) {
+            diff |= a ^ b;
+        }
+        std::hint::black_box(diff) == 0
+    }
+}
+
+impl Drop for SharedSecret {
+    fn drop(&mut self) {
+        for byte in &mut self.0 {
+            // SAFETY: `byte` is a valid mutable reference inside owned `self.0`.
+            unsafe {
+                std::ptr::write_volatile(byte, 0);
+            }
+        }
+        std::sync::atomic::compiler_fence(std::sync::atomic::Ordering::SeqCst);
     }
 }
 
@@ -227,14 +258,15 @@ impl RequestAuthenticator {
             ));
         }
 
-        // 2. Timestamp window (<= 5 minutes skew)
-        let skew = (now_utc - req.timestamp_utc).abs();
-        if skew > self.max_skew_secs {
+        // 2. Timestamp window (<= 5 minutes skew) using overflow-free unsigned `abs_diff`.
+        let skew = now_utc.abs_diff(req.timestamp_utc);
+        let max_skew = u64::try_from(self.max_skew_secs).unwrap_or(0);
+        if skew > max_skew {
             return Err(MyEnvError::new(
                 ErrorCode::ErrHelperRequired,
                 format!(
                     "Helper RPC request timestamp outside allowed ±{}s window (skew={}s)",
-                    self.max_skew_secs, skew
+                    max_skew, skew
                 ),
             ));
         }
@@ -328,8 +360,46 @@ mod tests {
     #[test]
     fn shared_secret_debug_is_redacted() {
         let secret = SharedSecret::from_bytes([0xAB; 32]);
+        let same = SharedSecret::from_bytes([0xAB; 32]);
+        let diff = SharedSecret::from_bytes([0xAC; 32]);
+        assert_eq!(secret, same);
+        assert_ne!(secret, diff);
         let dbg = format!("{secret:?}");
         assert!(dbg.contains("REDACTED"));
         assert!(!dbg.contains("171"));
+    }
+
+    #[test]
+    fn extreme_i64_timestamps_do_not_overflow_or_panic() {
+        let secret = SharedSecret::generate();
+        let sid = "S-1-5-21-1001-2002-3003-1001";
+        let now = 1_765_000_000i64;
+        let mut auth = RequestAuthenticator::new(secret.clone(), sid);
+
+        for extreme_ts in [i64::MIN, i64::MAX, i64::MIN + 1, i64::MAX - 1] {
+            let req = sign_request(
+                &secret,
+                extreme_ts,
+                generate_nonce_128(),
+                sid,
+                HelperRpcCommand::Ping,
+            )
+            .unwrap();
+            let err = auth.authenticate(&req, sid, now).unwrap_err();
+            assert_eq!(err.code, ErrorCode::ErrHelperRequired);
+            assert!(err.message.contains("timestamp"));
+        }
+
+        // Also test when `now_utc` is extreme and `timestamp_utc` is opposite sign
+        let req_max = sign_request(
+            &secret,
+            i64::MAX,
+            generate_nonce_128(),
+            sid,
+            HelperRpcCommand::Ping,
+        )
+        .unwrap();
+        let err = auth.authenticate(&req_max, sid, i64::MIN).unwrap_err();
+        assert_eq!(err.code, ErrorCode::ErrHelperRequired);
     }
 }

@@ -1,5 +1,9 @@
+use myenv_core::db::{
+    list_allocated_ports, remove_allocated_port, upsert_allocated_port, AllocatedPortRecord,
+};
 use myenv_core::error::{ErrorCode, MyEnvError, MyEnvResult};
 use myenv_core::utc_now_rfc3339;
+use rusqlite::Connection;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::collections::BTreeMap;
@@ -317,6 +321,224 @@ impl GlobalPortRegistry {
     /// Returns a snapshot of all active allocations sorted by `(port, protocol)`.
     pub fn list_allocations(&self) -> Vec<PortAllocation> {
         self.allocations.values().cloned().collect()
+    }
+
+    /// Atomically persists the active registry snapshot into SQLite table `allocated_ports`
+    /// using [`myenv_core::db::AllocatedPortRecord`] helpers inside a SQLite `SAVEPOINT`.
+    ///
+    /// Removes stale rows that are no longer reserved (or whose owner changed) and upserts
+    /// all current allocations along with `band_tag` and `is_locked`.
+    pub fn persist_to_sqlite(&self, conn: &Connection) -> MyEnvResult<usize> {
+        conn.execute_batch("SAVEPOINT myenv_port_registry_sync;")
+            .map_err(|e| {
+                MyEnvError::internal(format!("Failed starting SQLite port sync savepoint: {e}"))
+            })?;
+
+        let sync_result = (|| -> MyEnvResult<usize> {
+            let existing = list_allocated_ports(conn)?;
+
+            // Remove rows no longer present or whose owner changed before upserting.
+            for row in existing {
+                let proto = parse_protocol_str(&row.protocol)?;
+                let matches_current = self
+                    .allocations
+                    .get(&(row.port, proto))
+                    .map(|alloc| {
+                        owner_kind_to_str(alloc.owner_kind) == row.owner_kind
+                            && alloc.owner_id == row.owner_id
+                    })
+                    .unwrap_or(false);
+                if !matches_current {
+                    remove_allocated_port(conn, row.port)?;
+                }
+            }
+
+            let mut count = 0usize;
+            for alloc in self.allocations.values() {
+                let record = AllocatedPortRecord {
+                    port: alloc.port,
+                    protocol: protocol_to_str(alloc.protocol).to_string(),
+                    owner_kind: owner_kind_to_str(alloc.owner_kind).to_string(),
+                    owner_id: alloc.owner_id.clone(),
+                    reserved_at_utc: alloc.updated_at.clone(),
+                };
+                upsert_allocated_port(conn, &record)?;
+                conn.execute(
+                    "UPDATE allocated_ports SET band_tag = ?1, is_locked = ?2 WHERE port = ?3",
+                    rusqlite::params![
+                        band_tag_to_str(alloc.band_tag),
+                        i64::from(alloc.is_locked),
+                        i64::from(alloc.port)
+                    ],
+                )
+                .map_err(|e| {
+                    MyEnvError::internal(format!(
+                        "Failed persisting band_tag/is_locked for port {}: {e}",
+                        alloc.port
+                    ))
+                })?;
+                count += 1;
+            }
+            Ok(count)
+        })();
+
+        match sync_result {
+            Ok(count) => {
+                conn.execute_batch("RELEASE SAVEPOINT myenv_port_registry_sync;")
+                    .map_err(|e| {
+                        MyEnvError::internal(format!(
+                            "Failed committing SQLite port sync savepoint: {e}"
+                        ))
+                    })?;
+                Ok(count)
+            }
+            Err(err) => {
+                let _ = conn.execute_batch(
+                    "ROLLBACK TO SAVEPOINT myenv_port_registry_sync; \
+                     RELEASE SAVEPOINT myenv_port_registry_sync;",
+                );
+                Err(err)
+            }
+        }
+    }
+
+    /// Loads a [`GlobalPortRegistry`] snapshot from SQLite table `allocated_ports`
+    /// via [`myenv_core::db::list_allocated_ports`].
+    pub fn load_from_sqlite(conn: &Connection) -> MyEnvResult<Self> {
+        let records = list_allocated_ports(conn)?;
+
+        // Also read band_tag & is_locked metadata so locked/band properties round-trip faithfully.
+        let mut meta_by_port: BTreeMap<u16, (String, bool)> = BTreeMap::new();
+        {
+            let mut stmt = conn
+                .prepare("SELECT port, band_tag, is_locked FROM allocated_ports")
+                .map_err(|e| {
+                    MyEnvError::internal(format!(
+                        "Failed preparing allocated_ports metadata query: {e}"
+                    ))
+                })?;
+            let rows = stmt
+                .query_map([], |row| {
+                    let port_i64: i64 = row.get(0)?;
+                    let band: String = row.get(1)?;
+                    let locked_i64: i64 = row.get(2)?;
+                    Ok((port_i64, band, locked_i64 != 0))
+                })
+                .map_err(|e| {
+                    MyEnvError::internal(format!(
+                        "Failed querying allocated_ports metadata: {e}"
+                    ))
+                })?;
+            for row in rows {
+                let (port_i64, band, locked) = row.map_err(|e| {
+                    MyEnvError::internal(format!("Failed decoding allocated_ports metadata: {e}"))
+                })?;
+                if let Ok(port) = u16::try_from(port_i64) {
+                    meta_by_port.insert(port, (band, locked));
+                }
+            }
+        }
+
+        let mut registry = Self::new();
+        for record in records {
+            let protocol = parse_protocol_str(&record.protocol)?;
+            let owner_kind = parse_owner_kind_str(&record.owner_kind)?;
+            let (band_tag, is_locked) = match meta_by_port.get(&record.port) {
+                Some((band_str, locked)) => (parse_band_tag_str(band_str)?, *locked),
+                None => (
+                    infer_band_tag(owner_kind, record.port),
+                    owner_kind == PortOwnerKind::InternalDaemon,
+                ),
+            };
+
+            let mut alloc = registry.reserve(
+                record.port,
+                protocol,
+                owner_kind,
+                record.owner_id,
+                band_tag,
+                is_locked,
+            )?;
+            alloc.updated_at = record.reserved_at_utc;
+            registry.allocations.insert((alloc.port, alloc.protocol), alloc);
+        }
+
+        Ok(registry)
+    }
+}
+
+fn protocol_to_str(protocol: PortProtocol) -> &'static str {
+    match protocol {
+        PortProtocol::Tcp => "tcp",
+        PortProtocol::Udp => "udp",
+    }
+}
+
+fn parse_protocol_str(raw: &str) -> MyEnvResult<PortProtocol> {
+    match raw.trim().to_ascii_lowercase().as_str() {
+        "tcp" => Ok(PortProtocol::Tcp),
+        "udp" => Ok(PortProtocol::Udp),
+        other => Err(MyEnvError::new(
+            ErrorCode::ErrConfigSyntaxInvalid,
+            format!("Unknown port protocol '{other}' in SQLite allocated_ports"),
+        )),
+    }
+}
+
+fn owner_kind_to_str(kind: PortOwnerKind) -> &'static str {
+    match kind {
+        PortOwnerKind::BuiltinService => "builtin_service",
+        PortOwnerKind::PhpFpmPool => "php_fpm_pool",
+        PortOwnerKind::PhpXdebugPool => "php_xdebug_pool",
+        PortOwnerKind::SiteDev => "site_dev",
+        PortOwnerKind::CustomModule => "custom_module",
+        PortOwnerKind::InternalDaemon => "internal_daemon",
+    }
+}
+
+fn parse_owner_kind_str(raw: &str) -> MyEnvResult<PortOwnerKind> {
+    match raw.trim().to_ascii_lowercase().as_str() {
+        "builtin_service" => Ok(PortOwnerKind::BuiltinService),
+        "php_fpm_pool" => Ok(PortOwnerKind::PhpFpmPool),
+        "php_xdebug_pool" => Ok(PortOwnerKind::PhpXdebugPool),
+        "site_dev" => Ok(PortOwnerKind::SiteDev),
+        "custom_module" => Ok(PortOwnerKind::CustomModule),
+        "internal_daemon" => Ok(PortOwnerKind::InternalDaemon),
+        other => Err(MyEnvError::new(
+            ErrorCode::ErrConfigSyntaxInvalid,
+            format!("Unknown owner_kind '{other}' in SQLite allocated_ports"),
+        )),
+    }
+}
+
+fn band_tag_to_str(tag: PortBandTag) -> &'static str {
+    match tag {
+        PortBandTag::Core => "core",
+        PortBandTag::PhpFpm => "php_fpm",
+        PortBandTag::PhpXdebug => "php_xdebug",
+        PortBandTag::ReservedV2 => "reserved_v2",
+    }
+}
+
+fn parse_band_tag_str(raw: &str) -> MyEnvResult<PortBandTag> {
+    match raw.trim().to_ascii_lowercase().as_str() {
+        "core" => Ok(PortBandTag::Core),
+        "php_fpm" => Ok(PortBandTag::PhpFpm),
+        "php_xdebug" => Ok(PortBandTag::PhpXdebug),
+        "reserved_v2" => Ok(PortBandTag::ReservedV2),
+        other => Err(MyEnvError::new(
+            ErrorCode::ErrConfigSyntaxInvalid,
+            format!("Unknown band_tag '{other}' in SQLite allocated_ports"),
+        )),
+    }
+}
+
+fn infer_band_tag(owner_kind: PortOwnerKind, port: u16) -> PortBandTag {
+    match owner_kind {
+        PortOwnerKind::PhpFpmPool => PortBandTag::PhpFpm,
+        PortOwnerKind::PhpXdebugPool => PortBandTag::PhpXdebug,
+        _ if is_reserved_v2_port(port) => PortBandTag::ReservedV2,
+        _ => PortBandTag::Core,
     }
 }
 

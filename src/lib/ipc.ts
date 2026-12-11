@@ -130,3 +130,5 @@ export async function closeWindowToTray(): Promise<void> {
     // No-op in preview
   }
 }
+
+export * from './phase1Ipc';

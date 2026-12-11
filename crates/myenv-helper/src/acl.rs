@@ -1,7 +1,7 @@
 use crate::protocol::HostsEntry;
+use crate::win_security::reject_reparse_points_in_ancestry;
 use myenv_core::error::{ErrorCode, MyEnvError, MyEnvResult};
 use serde_json::Value;
-use std::fs;
 use std::path::{Component, Path, PathBuf};
 
 /// Strict allowlist of Windows HTTP.sys services permitted for `stop_windows_service_verified`
@@ -54,6 +54,15 @@ impl AllowedRootsAcl {
             &self.helper_install_root,
             "MyEnv Protected Helper Root",
         )
+    }
+
+    /// Validates that a path falls within any MyEnv allowlisted root (`managed_data_dir`,
+    /// `helper_install_root`, or exact `hosts_file`).
+    pub fn validate_path(&self, candidate: &Path) -> MyEnvResult<PathBuf> {
+        if let Ok(p) = self.validate_managed_path(candidate) {
+            return Ok(p);
+        }
+        self.validate_hosts_file_path(candidate)
     }
 
     /// Validates that a target matches the canonical Windows `hosts` file exactly.
@@ -170,24 +179,9 @@ fn reject_unsafe_path_syntax(path: &Path) -> MyEnvResult<()> {
     Ok(())
 }
 
-/// Verifies that no existing segment along `path` is a symlink or reparse point.
+/// Verifies that no existing segment along `path` is a symlink, NTFS junction, or reparse point.
 fn reject_reparse_points_along_existing_path(path: &Path) -> MyEnvResult<()> {
-    let mut current = PathBuf::new();
-    for comp in path.components() {
-        current.push(comp);
-        if let Ok(meta) = fs::symlink_metadata(&current) {
-            if meta.file_type().is_symlink() {
-                return Err(MyEnvError::new(
-                    ErrorCode::ErrPathOutsideAllowlist,
-                    format!(
-                        "Symlink/reparse point detected along helper path segment: '{}'",
-                        current.display()
-                    ),
-                ));
-            }
-        }
-    }
-    Ok(())
+    reject_reparse_points_in_ancestry(path)
 }
 
 fn normalize_path_ci(path: &Path) -> String {

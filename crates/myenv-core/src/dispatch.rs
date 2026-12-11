@@ -6,7 +6,7 @@ use std::path::PathBuf;
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum CliMode {
     Gui,
-    HelperDaemon,
+    HelperDaemon { target_sid: Option<String> },
     HelperOneshot { request_file: PathBuf },
     McpStdio,
 }
@@ -37,6 +37,7 @@ where
     let mut is_oneshot = false;
     let mut is_mcp_stdio = false;
     let mut request_file: Option<PathBuf> = None;
+    let mut target_sid: Option<String> = None;
 
     let mut i = 0;
     while i < items.len() {
@@ -72,6 +73,32 @@ where
                 }
                 request_file = Some(PathBuf::from(value));
             }
+            "--target-sid" => {
+                let next = items.get(i + 1).ok_or_else(|| {
+                    MyEnvError::new(
+                        ErrorCode::ErrConfigSyntaxInvalid,
+                        "Missing SID value after --target-sid",
+                    )
+                })?;
+                if next.trim().is_empty() || next.starts_with("--") {
+                    return Err(MyEnvError::new(
+                        ErrorCode::ErrConfigSyntaxInvalid,
+                        "Invalid or empty SID supplied for --target-sid",
+                    ));
+                }
+                target_sid = Some(next.clone());
+                i += 1;
+            }
+            other if other.starts_with("--target-sid=") => {
+                let value = &other["--target-sid=".len()..];
+                if value.trim().is_empty() {
+                    return Err(MyEnvError::new(
+                        ErrorCode::ErrConfigSyntaxInvalid,
+                        "Empty SID supplied for --target-sid=",
+                    ));
+                }
+                target_sid = Some(value.to_string());
+            }
             _ => {
                 // Other flags such as `--portable` or GUI startup flags are allowed in GUI mode.
             }
@@ -87,6 +114,12 @@ where
     }
 
     if is_mcp_stdio {
+        if target_sid.is_some() {
+            return Err(MyEnvError::new(
+                ErrorCode::ErrConfigSyntaxInvalid,
+                "--target-sid is only valid with --helper --daemon",
+            ));
+        }
         return Ok(CliMode::McpStdio);
     }
 
@@ -98,9 +131,15 @@ where
             ));
         }
         if is_daemon {
-            return Ok(CliMode::HelperDaemon);
+            return Ok(CliMode::HelperDaemon { target_sid });
         }
         if is_oneshot {
+            if target_sid.is_some() {
+                return Err(MyEnvError::new(
+                    ErrorCode::ErrConfigSyntaxInvalid,
+                    "--target-sid is only valid with --helper --daemon",
+                ));
+            }
             let file = request_file.ok_or_else(|| {
                 MyEnvError::new(
                     ErrorCode::ErrConfigSyntaxInvalid,
@@ -115,10 +154,10 @@ where
         ));
     }
 
-    if is_daemon || is_oneshot || request_file.is_some() {
+    if is_daemon || is_oneshot || request_file.is_some() || target_sid.is_some() {
         return Err(MyEnvError::new(
             ErrorCode::ErrConfigSyntaxInvalid,
-            "Helper sub-flags (--daemon / --oneshot / --request-file) require --helper",
+            "Helper sub-flags (--daemon / --oneshot / --request-file / --target-sid) require --helper",
         ));
     }
 
@@ -136,14 +175,14 @@ pub fn dispatch_cli_mode<I, S, FH, FO, FM, FG>(
 where
     I: IntoIterator<Item = S>,
     S: AsRef<str>,
-    FH: FnOnce() -> MyEnvResult<i32>,
+    FH: FnOnce(Option<String>) -> MyEnvResult<i32>,
     FO: FnOnce(PathBuf) -> MyEnvResult<i32>,
     FM: FnOnce() -> MyEnvResult<i32>,
     FG: FnOnce() -> MyEnvResult<i32>,
 {
     match parse_cli_mode(args)? {
         CliMode::Gui => on_gui(),
-        CliMode::HelperDaemon => on_helper_daemon(),
+        CliMode::HelperDaemon { target_sid } => on_helper_daemon(target_sid),
         CliMode::HelperOneshot { request_file } => on_helper_oneshot(request_file),
         CliMode::McpStdio => on_mcp_stdio(),
     }
@@ -168,7 +207,34 @@ mod tests {
     fn parses_helper_daemon_and_oneshot_modes() {
         assert_eq!(
             parse_cli_mode(["myenv.exe", "--helper", "--daemon"]).unwrap(),
-            CliMode::HelperDaemon
+            CliMode::HelperDaemon { target_sid: None }
+        );
+
+        assert_eq!(
+            parse_cli_mode([
+                "myenv.exe",
+                "--helper",
+                "--daemon",
+                "--target-sid",
+                "S-1-5-21-1001-2002-3003-1001"
+            ])
+            .unwrap(),
+            CliMode::HelperDaemon {
+                target_sid: Some("S-1-5-21-1001-2002-3003-1001".to_string())
+            }
+        );
+
+        assert_eq!(
+            parse_cli_mode([
+                "myenv.exe",
+                "--helper",
+                "--daemon",
+                "--target-sid=S-1-5-21-1001-2002-3003-1002"
+            ])
+            .unwrap(),
+            CliMode::HelperDaemon {
+                target_sid: Some("S-1-5-21-1001-2002-3003-1002".to_string())
+            }
         );
 
         assert_eq!(
@@ -231,13 +297,30 @@ mod tests {
                 .code,
             ErrorCode::ErrConfigSyntaxInvalid
         );
+        assert_eq!(
+            parse_cli_mode(["myenv.exe", "--target-sid", "S-1-5-21-1-2-3-1001"])
+                .unwrap_err()
+                .code,
+            ErrorCode::ErrConfigSyntaxInvalid
+        );
+        assert_eq!(
+            parse_cli_mode([
+                "myenv.exe",
+                "--helper",
+                "--daemon",
+                "--target-sid"
+            ])
+            .unwrap_err()
+            .code,
+            ErrorCode::ErrConfigSyntaxInvalid
+        );
     }
 
     #[test]
     fn dispatch_routes_only_selected_handler() {
         let exit = dispatch_cli_mode(
             ["myenv.exe", "--mcp-stdio"],
-            || panic!("helper daemon should not run"),
+            |_| panic!("helper daemon should not run"),
             |_| panic!("helper oneshot should not run"),
             || Ok(42),
             || panic!("gui should not run"),

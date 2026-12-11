@@ -5,6 +5,7 @@ import { ModalBase } from '@/components/ui/ModalBase';
 import { MIN_UNDO_TOAST_DURATION_MS, Toast } from '@/components/ui/Toast';
 import { TypedConfirmModal } from '@/components/ui/TypedConfirmModal';
 import { VENDOR_KEYS, VendorTile } from '@/components/ui/VendorTile';
+import { translate } from '@/lib/i18n';
 import {
   INITIAL_GROUP,
   applyLanguageToDocument,
@@ -287,5 +288,69 @@ describe('MyEnv Phase 0 App Chrome & Accessibility Contracts', () => {
       </div>,
     );
     expect(container.querySelectorAll('svg')).toHaveLength(38);
+  });
+
+  it('9. stopAllServices() emits localized Undo Toast title and interpolated {group} description in both en and id locales', () => {
+    const locales = ['en', 'id'] as const;
+
+    for (const locale of locales) {
+      resetStore();
+      useAppStore.getState().setLanguage(locale);
+
+      const { unmount } = render(<App />);
+
+      act(() => {
+        useAppStore.getState().stopAllServices();
+      });
+
+      const stateAfterStop = useAppStore.getState();
+      expect(stateAfterStop.masterPowerOn).toBe(false);
+      expect(stateAfterStop.activeGroup.runningCount).toBe(0);
+      expect(stateAfterStop.toasts).toHaveLength(1);
+
+      const expectedTitle = translate(locale, 'toast.stackStoppedTitle');
+      const expectedDesc = translate(locale, 'toast.stackStoppedDesc', {
+        group: INITIAL_GROUP.name,
+      });
+
+      const toastItem = stateAfterStop.toasts[0];
+      expect(toastItem).toBeDefined();
+      expect(toastItem?.tone).toBe('undo');
+      expect(toastItem?.durationMs).toBeGreaterThanOrEqual(MIN_UNDO_TOAST_DURATION_MS);
+      expect(toastItem?.title).toBe(expectedTitle);
+      expect(toastItem?.description).toBe(expectedDesc);
+      expect(toastItem?.description).toContain(INITIAL_GROUP.name);
+      expect(toastItem?.description).not.toContain('{group}');
+
+      if (locale === 'en') {
+        expect(toastItem?.title).toBe('Active stack stopped');
+        expect(toastItem?.description).toBe(
+          'All services in Laravel Core were stopped cleanly. Press Ctrl+Z to undo.',
+        );
+      } else {
+        expect(toastItem?.title).toBe('Stack aktif dihentikan');
+        expect(toastItem?.description).toBe(
+          'Semua layanan di Laravel Core dihentikan dengan aman. Tekan Ctrl+Z untuk membatalkan.',
+        );
+      }
+
+      const toastRegion = screen.getByLabelText('Notifications');
+      const statusToast = within(toastRegion).getByRole('status');
+      expect(statusToast).toHaveAttribute('data-tone', 'undo');
+      expect(within(statusToast).getByText(expectedTitle)).toBeInTheDocument();
+      expect(within(statusToast).getByText(expectedDesc)).toBeInTheDocument();
+
+      // Triggering Undo restores previous stack running count and master power state
+      act(() => {
+        expect(useAppStore.getState().triggerLatestUndo()).toBe(true);
+      });
+      expect(useAppStore.getState().masterPowerOn).toBe(true);
+      expect(useAppStore.getState().activeGroup.runningCount).toBe(
+        INITIAL_GROUP.runningCount,
+      );
+      expect(useAppStore.getState().toasts).toHaveLength(0);
+
+      unmount();
+    }
   });
 });

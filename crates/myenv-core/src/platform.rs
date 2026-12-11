@@ -30,9 +30,24 @@ const FORBIDDEN_SHELL_EXECUTABLES: &[&str] = &[
     "wscript.exe",
     "cscript",
     "cscript.exe",
+    "mshta",
+    "mshta.exe",
+    "conhost",
+    "conhost.exe",
+    "wsl",
+    "wsl.exe",
+];
+
+/// Windows implicit-shell and script file extensions that must never be invoked via `NonShellCommand`.
+const FORBIDDEN_SCRIPT_EXTENSIONS: &[&str] = &[
+    "bat", "cmd", "com", "ps1", "vbs", "vbe", "js", "jse", "wsf", "wsh", "hta", "scr", "pif",
 ];
 
 const FORBIDDEN_EXEC_METACHARS: &[char] = &['&', '|', ';', '`', '<', '>', '\n', '\r', '\0'];
+
+fn default_create_no_window() -> bool {
+    true
+}
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -156,6 +171,7 @@ pub struct NonShellCommand {
     args: Vec<String>,
     working_dir: Option<PathBuf>,
     env: BTreeMap<String, String>,
+    #[serde(default = "default_create_no_window")]
     create_no_window: bool,
 }
 
@@ -219,9 +235,25 @@ impl NonShellCommand {
     }
 
     /// Converts into a standard `std::process::Command` configured for direct `CreateProcessW`
-    /// with `CREATE_NO_WINDOW` on Windows.
+    /// with `CREATE_NO_WINDOW` unconditionally enforced on Windows.
     pub fn build_std_command(&self) -> MyEnvResult<Command> {
         validate_non_shell_executable(&self.executable)?;
+        for arg in &self.args {
+            validate_arg(arg)?;
+        }
+        for (k, v) in &self.env {
+            validate_arg(k)?;
+            validate_arg(v)?;
+        }
+        if let Some(dir) = &self.working_dir {
+            if dir.to_string_lossy().contains('\0') {
+                return Err(MyEnvError::new(
+                    ErrorCode::ErrShellInvocationForbidden,
+                    "NUL bytes are forbidden in working directory path",
+                ));
+            }
+        }
+
         let mut cmd = Command::new(&self.executable);
         cmd.args(&self.args);
         if let Some(dir) = &self.working_dir {
@@ -232,8 +264,9 @@ impl NonShellCommand {
         }
 
         #[cfg(windows)]
-        if self.create_no_window {
+        {
             use std::os::windows::process::CommandExt;
+            let _ = self.create_no_window;
             cmd.creation_flags(WIN32_CREATE_NO_WINDOW);
         }
 
@@ -241,30 +274,102 @@ impl NonShellCommand {
     }
 }
 
-/// Validates that an executable path is not a forbidden shell wrapper or metacharacter payload.
+/// Validates that an executable path is not a forbidden shell wrapper, script extension,
+/// trailing-dot/space Win32 normalization bypass, NTFS Alternate Data Stream, or metacharacter payload.
 pub fn validate_non_shell_executable(executable: &str) -> MyEnvResult<()> {
-    let trimmed = executable.trim();
-    if trimmed.is_empty() {
+    if executable.is_empty() || executable.trim().is_empty() {
         return Err(MyEnvError::new(
             ErrorCode::ErrShellInvocationForbidden,
             "Executable path cannot be empty",
         ));
     }
 
-    if trimmed.chars().any(|c| FORBIDDEN_EXEC_METACHARS.contains(&c)) {
+    if executable
+        .chars()
+        .any(|c| FORBIDDEN_EXEC_METACHARS.contains(&c))
+    {
         return Err(MyEnvError::new(
             ErrorCode::ErrShellInvocationForbidden,
-            format!("Shell metacharacters are forbidden in executable path: '{trimmed}'"),
+            format!("Shell metacharacters are forbidden in executable path: '{executable}'"),
         )
         .with_hint("Pass a direct binary path and separate arguments via args[] array."));
     }
 
-    let file_name = Path::new(trimmed)
+    // Reject NTFS Alternate Data Streams / default stream syntax (any colon outside index 1
+    // preceded by an ASCII alphabetic drive letter), blocking `cmd.exe::$DATA` / `evil.bat::$DATA`.
+    let mut colon_indices = executable.match_indices(':').map(|(i, _)| i);
+    if let Some(first) = colon_indices.next() {
+        let valid_drive_colon = first == 1
+            && executable
+                .as_bytes()
+                .first()
+                .map(|b| b.is_ascii_alphabetic())
+                .unwrap_or(false);
+        if !valid_drive_colon || colon_indices.next().is_some() {
+            return Err(MyEnvError::new(
+                ErrorCode::ErrShellInvocationForbidden,
+                format!(
+                    "NTFS Alternate Data Stream or malformed colon is forbidden in executable path: '{executable}'"
+                ),
+            )
+            .with_hint("Supply a canonical binary path without NTFS stream suffixes (':').")
+            .with_detail("executable", Value::String(executable.to_string())));
+        }
+    }
+
+    // Reject any path component ending with `.` or whitespace (Win32 strips trailing dots/spaces
+    // during CreateProcessW lookup, which would otherwise bypass `cmd.exe.` / `powershell.exe `).
+    for segment in executable.split(['\\', '/']) {
+        if segment.is_empty() || segment == "." || segment == ".." {
+            continue;
+        }
+        if segment.ends_with('.') || segment.ends_with(|c: char| c.is_whitespace()) {
+            return Err(MyEnvError::new(
+                ErrorCode::ErrShellInvocationForbidden,
+                format!(
+                    "Executable path component ending with '.' or whitespace is forbidden: '{executable}'"
+                ),
+            )
+            .with_hint("Supply a canonical binary path without trailing dots or spaces.")
+            .with_detail("executable", Value::String(executable.to_string())));
+        }
+    }
+
+    let trimmed = executable.trim();
+    let raw_file_name = Path::new(trimmed)
         .file_name()
         .map(|s| s.to_string_lossy().to_ascii_lowercase())
         .unwrap_or_else(|| trimmed.to_ascii_lowercase());
 
-    let stem = file_name.strip_suffix(".exe").unwrap_or(&file_name);
+    // Defense-in-depth normalization of trailing dots/spaces before filename and extension checks.
+    let file_name = raw_file_name.trim_end_matches(|c: char| c == '.' || c.is_whitespace());
+    if file_name.is_empty() {
+        return Err(MyEnvError::new(
+            ErrorCode::ErrShellInvocationForbidden,
+            format!("Executable path resolves to empty filename: '{executable}'"),
+        ));
+    }
+
+    // Block all Windows implicit-shell / script extensions (case-insensitive).
+    if let Some((_, ext)) = file_name.rsplit_once('.') {
+        if FORBIDDEN_SCRIPT_EXTENSIONS
+            .iter()
+            .any(|&blocked| ext.eq_ignore_ascii_case(blocked))
+        {
+            return Err(MyEnvError::new(
+                ErrorCode::ErrShellInvocationForbidden,
+                format!(
+                    "Script/implicit-shell executable extension '.{ext}' ('{trimmed}') is strictly forbidden by MyEnv security policy"
+                ),
+            )
+            .with_hint(
+                "Invoke the target runtime binary directly (e.g. php.exe, node.exe, nginx.exe) with an explicit args[] array.",
+            )
+            .with_detail("executable", Value::String(trimmed.to_string())));
+        }
+    }
+
+    let stem = file_name.strip_suffix(".exe").unwrap_or(file_name);
 
     if FORBIDDEN_SHELL_EXECUTABLES
         .iter()
@@ -355,5 +460,115 @@ mod tests {
             platform.is_cloud_sync_path(Path::new(r"C:\Users\Dev\Dropbox\MyEnv")),
             Some("Dropbox".to_string())
         );
+    }
+
+    #[test]
+    fn non_shell_command_blocks_trailing_dot_space_script_extensions_and_expanded_shells() {
+        let forbidden = [
+            r"C:\Windows\System32\cmd.exe.",
+            "cmd.exe.",
+            "powershell.exe ",
+            r"C:\Tools \php.exe",
+            r"C:\Tools.\php.exe",
+            "deploy.bat",
+            r"C:\Scripts\DEPLOY.BAT",
+            "run.cmd",
+            "evil.ps1",
+            "runner.com",
+            "hook.vbs",
+            "hook.vbe",
+            "payload.js",
+            "payload.jse",
+            "job.wsf",
+            "job.wsh",
+            "dropper.hta",
+            "saver.scr",
+            "legacy.pif",
+            "mshta",
+            "mshta.exe",
+            r"C:\Windows\System32\mshta.exe",
+            "conhost",
+            "conhost.exe",
+            "wsl",
+            "wsl.exe",
+            r"C:\Windows\System32\wsl.exe",
+        ];
+
+        for candidate in forbidden {
+            let err = NonShellCommand::new(candidate).unwrap_err();
+            assert_eq!(
+                err.code,
+                ErrorCode::ErrShellInvocationForbidden,
+                "Expected shell/script rejection for '{candidate}'"
+            );
+        }
+    }
+
+    #[test]
+    fn deserialized_non_shell_command_revalidates_args_env_and_executable() {
+        // JSON-deserialized struct bypassing NonShellCommand::new/arg with NUL byte in args
+        let bad_args_json = serde_json::json!({
+            "executable": r"C:\MyEnv\php.exe",
+            "args": ["artisan", "bad\u{0000}arg"],
+            "workingDir": null,
+            "env": {},
+            "createNoWindow": false
+        });
+        let deserialized: NonShellCommand = serde_json::from_value(bad_args_json).unwrap();
+        let err = deserialized.build_std_command().unwrap_err();
+        assert_eq!(err.code, ErrorCode::ErrShellInvocationForbidden);
+
+        // JSON-deserialized struct with NUL byte in env value
+        let bad_env_json = serde_json::json!({
+            "executable": r"C:\MyEnv\php.exe",
+            "args": ["-v"],
+            "workingDir": null,
+            "env": { "APP_KEY": "ok\u{0000}bad" },
+            "createNoWindow": false
+        });
+        let deserialized_env: NonShellCommand = serde_json::from_value(bad_env_json).unwrap();
+        let err_env = deserialized_env.build_std_command().unwrap_err();
+        assert_eq!(err_env.code, ErrorCode::ErrShellInvocationForbidden);
+
+        // JSON-deserialized struct with shell executable
+        let bad_exe_json = serde_json::json!({
+            "executable": "deploy.bat",
+            "args": [],
+            "workingDir": null,
+            "env": {},
+            "createNoWindow": false
+        });
+        let deserialized_exe: NonShellCommand = serde_json::from_value(bad_exe_json).unwrap();
+        let err_exe = deserialized_exe.build_std_command().unwrap_err();
+        assert_eq!(err_exe.code, ErrorCode::ErrShellInvocationForbidden);
+    }
+
+    #[test]
+    fn non_shell_command_blocks_ntfs_ads_and_malformed_colons_while_allowing_drive_paths() {
+        let forbidden = [
+            r"C:\Windows\System32\cmd.exe::$DATA",
+            r"C:\Scripts\evil.bat::$DATA",
+            "php.exe:evil",
+            ":evil.exe",
+            r"1:\Tools\php.exe",
+            r"C:\Users\Dev\php.exe:stream",
+        ];
+
+        for candidate in forbidden {
+            let err = NonShellCommand::new(candidate).unwrap_err();
+            assert_eq!(
+                err.code,
+                ErrorCode::ErrShellInvocationForbidden,
+                "Expected ErrShellInvocationForbidden for '{candidate}'"
+            );
+        }
+
+        // Valid drive-letter executable paths and bare binary names remain permitted
+        for allowed in [r"C:\Users\Dev\php.exe", r"d:\Tools\node.exe", "php.exe"] {
+            assert!(
+                NonShellCommand::new(allowed).is_ok(),
+                "Expected valid executable path '{allowed}' to pass"
+            );
+        }
     }
 }

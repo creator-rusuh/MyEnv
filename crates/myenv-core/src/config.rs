@@ -1,5 +1,6 @@
 use crate::error::{ErrorCode, MyEnvError, MyEnvResult};
 use crate::new_uuid_v4;
+use crate::paths::guard_non_cloud_sync_dir;
 use serde::{Deserialize, Serialize};
 use std::fs::{self, File};
 use std::io::Write;
@@ -263,12 +264,31 @@ impl Settings {
             ));
         }
 
+        if !self.data_dir.trim().is_empty() {
+            guard_non_cloud_sync_dir(Path::new(self.data_dir.trim()))?;
+        }
+
         if !self.mcp.destructive_always_allow_forbidden {
             return Err(MyEnvError::new(
                 ErrorCode::ErrMcpDenied,
                 "mcp.destructiveAlwaysAllowForbidden cannot be disabled in MyEnv v1.0",
             )
             .with_hint("Keep destructiveAlwaysAllowForbidden set to true (fail-closed contract)."));
+        }
+
+        for origin in &self.mcp.allowed_origins {
+            let trimmed = origin.trim();
+            if trimmed == "*" || trimmed.contains('*') {
+                return Err(MyEnvError::new(
+                    ErrorCode::ErrMcpDenied,
+                    format!(
+                        "Wildcard origin '{origin}' is strictly forbidden in mcp.allowedOrigins"
+                    ),
+                )
+                .with_hint(
+                    "Specify explicit loopback origins such as http://localhost or http://127.0.0.1.",
+                ));
+            }
         }
 
         if self.mcp.approval_timeout_sec == 0 {
@@ -411,6 +431,23 @@ mod tests {
             s2.validate().unwrap_err().code,
             ErrorCode::ErrConfigSyntaxInvalid
         );
+
+        let s3 = Settings {
+            data_dir: r"C:\Users\Dev\OneDrive\MyEnv".to_string(),
+            ..Settings::default()
+        };
+        assert_eq!(
+            s3.validate().unwrap_err().code,
+            ErrorCode::ErrCloudSyncDatadir
+        );
+
+        let mut s4 = Settings::default();
+        s4.mcp.allowed_origins.push("*".to_string());
+        assert_eq!(s4.validate().unwrap_err().code, ErrorCode::ErrMcpDenied);
+
+        let mut s5 = Settings::default();
+        s5.mcp.allowed_origins = vec!["http://*.localhost".to_string()];
+        assert_eq!(s5.validate().unwrap_err().code, ErrorCode::ErrMcpDenied);
     }
 
     #[test]

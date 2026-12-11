@@ -46,6 +46,17 @@ pub struct MigrationReport {
     pub verified_triggers: Vec<String>,
 }
 
+/// Persistent port reservation record stored in SQLite table `allocated_ports` (`0001_init.sql`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AllocatedPortRecord {
+    pub port: u16,
+    pub protocol: String,
+    pub owner_kind: String,
+    pub owner_id: String,
+    pub reserved_at_utc: String,
+}
+
 /// Pure-Rust static DDL validator verifying that `0001_init.sql` satisfies 100% of
 /// `ARCHITECTURE.md §5` invariants (WAL mode, all tables, FTS5 + triggers, 6 portable DB engines,
 /// `is_pre_restore_safety`, `is_destructive`, `timeout_denied`, non-shell `executable` + `args_json`,
@@ -331,7 +342,194 @@ pub mod sqlite_runner {
         .map_err(|e| MyEnvError::internal(format!("Failed recording migration 0001_init: {e}")))?;
         Ok(())
     }
+
+    fn map_allocated_port_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<AllocatedPortRecord> {
+        let port_i64: i64 = row.get(0)?;
+        let port = u16::try_from(port_i64).map_err(|_| {
+            rusqlite::Error::FromSqlConversionFailure(
+                0,
+                rusqlite::types::Type::Integer,
+                Box::new(std::io::Error::new(
+                    std::io::ErrorKind::InvalidData,
+                    format!("port out of u16 range: {port_i64}"),
+                )),
+            )
+        })?;
+        Ok(AllocatedPortRecord {
+            port,
+            protocol: row.get(1)?,
+            owner_kind: row.get(2)?,
+            owner_id: row.get(3)?,
+            reserved_at_utc: row.get(4)?,
+        })
+    }
+
+    /// Inserts or updates a port reservation in `allocated_ports`.
+    ///
+    /// - Re-upserting the same `port` for the same `(owner_kind, owner_id)` updates `protocol`
+    ///   and `updated_at` cleanly.
+    /// - Attempting to claim a `port` owned by a different `(owner_kind, owner_id)` fails with
+    ///   [`ErrorCode::ErrPortInUse`].
+    pub fn upsert_allocated_port(
+        conn: &Connection,
+        record: &AllocatedPortRecord,
+    ) -> MyEnvResult<()> {
+        if record.port == 0 {
+            return Err(MyEnvError::new(
+                ErrorCode::ErrPortInUse,
+                "Port 0 is not a valid allocated port reservation",
+            ));
+        }
+
+        let protocol = record.protocol.trim().to_ascii_lowercase();
+        if protocol != "tcp" && protocol != "udp" {
+            return Err(MyEnvError::new(
+                ErrorCode::ErrConfigSyntaxInvalid,
+                format!(
+                    "Invalid port protocol '{}'; expected 'tcp' or 'udp'",
+                    record.protocol
+                ),
+            ));
+        }
+
+        let owner_kind = record.owner_kind.trim();
+        let owner_id = record.owner_id.trim();
+        if owner_kind.is_empty() || owner_id.is_empty() {
+            return Err(MyEnvError::new(
+                ErrorCode::ErrConfigSyntaxInvalid,
+                "allocated_ports owner_kind and owner_id must not be empty",
+            ));
+        }
+
+        let reserved_at = if record.reserved_at_utc.trim().is_empty() {
+            crate::utc_now_rfc3339()
+        } else {
+            record.reserved_at_utc.trim().to_string()
+        };
+
+        if let Some(existing) = find_allocated_port(conn, record.port)? {
+            if existing.owner_kind != owner_kind || existing.owner_id != owner_id {
+                return Err(MyEnvError::new(
+                    ErrorCode::ErrPortInUse,
+                    format!(
+                        "Port {} is already allocated to '{}:{}'",
+                        record.port, existing.owner_kind, existing.owner_id
+                    ),
+                )
+                .with_hint("Release the existing allocation or pick another free port.")
+                .with_detail("port", serde_json::Value::from(record.port))
+                .with_detail(
+                    "existing_owner_kind",
+                    serde_json::Value::String(existing.owner_kind),
+                )
+                .with_detail(
+                    "existing_owner_id",
+                    serde_json::Value::String(existing.owner_id),
+                ));
+            }
+        }
+
+        let affected = conn
+            .execute(
+                "INSERT INTO allocated_ports (port, protocol, owner_kind, owner_id, updated_at)
+                 VALUES (?1, ?2, ?3, ?4, ?5)
+                 ON CONFLICT(port) DO UPDATE SET
+                     protocol = excluded.protocol,
+                     updated_at = excluded.updated_at
+                 WHERE allocated_ports.owner_kind = excluded.owner_kind
+                   AND allocated_ports.owner_id = excluded.owner_id",
+                rusqlite::params![
+                    i64::from(record.port),
+                    protocol,
+                    owner_kind,
+                    owner_id,
+                    reserved_at
+                ],
+            )
+            .map_err(|e| {
+                MyEnvError::internal(format!(
+                    "Failed upserting allocated_ports for port {}: {e}",
+                    record.port
+                ))
+            })?;
+
+        if affected == 0 {
+            return Err(MyEnvError::new(
+                ErrorCode::ErrPortInUse,
+                format!("Port {} is already allocated to another owner", record.port),
+            )
+            .with_detail("port", serde_json::Value::from(record.port)));
+        }
+
+        Ok(())
+    }
+
+    /// Removes a port reservation by port number, returning `true` if a row was deleted.
+    pub fn remove_allocated_port(conn: &Connection, port: u16) -> MyEnvResult<bool> {
+        let affected = conn
+            .execute(
+                "DELETE FROM allocated_ports WHERE port = ?1",
+                rusqlite::params![i64::from(port)],
+            )
+            .map_err(|e| {
+                MyEnvError::internal(format!(
+                    "Failed removing allocated_ports row for port {port}: {e}"
+                ))
+            })?;
+        Ok(affected > 0)
+    }
+
+    /// Lists all active port reservations ordered by `port ASC`.
+    pub fn list_allocated_ports(conn: &Connection) -> MyEnvResult<Vec<AllocatedPortRecord>> {
+        let mut stmt = conn
+            .prepare(
+                "SELECT port, protocol, owner_kind, owner_id, updated_at
+                 FROM allocated_ports
+                 ORDER BY port ASC",
+            )
+            .map_err(|e| {
+                MyEnvError::internal(format!("Failed preparing list_allocated_ports query: {e}"))
+            })?;
+
+        let rows = stmt
+            .query_map([], map_allocated_port_row)
+            .map_err(|e| MyEnvError::internal(format!("Failed querying allocated_ports: {e}")))?;
+
+        let mut records = Vec::new();
+        for row in rows {
+            records.push(row.map_err(|e| {
+                MyEnvError::internal(format!("Failed decoding allocated_ports row: {e}"))
+            })?);
+        }
+        Ok(records)
+    }
+
+    /// Looks up an allocated port reservation by port number.
+    pub fn find_allocated_port(
+        conn: &Connection,
+        port: u16,
+    ) -> MyEnvResult<Option<AllocatedPortRecord>> {
+        use rusqlite::OptionalExtension;
+        conn.query_row(
+            "SELECT port, protocol, owner_kind, owner_id, updated_at
+             FROM allocated_ports
+             WHERE port = ?1",
+            rusqlite::params![i64::from(port)],
+            map_allocated_port_row,
+        )
+        .optional()
+        .map_err(|e| {
+            MyEnvError::internal(format!(
+                "Failed querying allocated_ports for port {port}: {e}"
+            ))
+        })
+    }
 }
+
+#[cfg(feature = "sqlite-bundled")]
+pub use sqlite_runner::{
+    find_allocated_port, list_allocated_ports, remove_allocated_port, upsert_allocated_port,
+};
 
 #[cfg(test)]
 mod tests {
@@ -674,6 +872,107 @@ mod tests {
                     "Expected CHECK constraint error for outcome '{invalid_outcome}', got: {err}"
                 );
             }
+        }
+
+        #[test]
+        fn allocated_ports_upsert_list_lookup_conflict_and_remove() {
+            let conn = sqlite_runner::run_migrations_in_memory().unwrap();
+
+            assert!(list_allocated_ports(&conn).unwrap().is_empty());
+            assert!(find_allocated_port(&conn, 3306).unwrap().is_none());
+
+            let mysql = AllocatedPortRecord {
+                port: 3306,
+                protocol: "tcp".to_string(),
+                owner_kind: "builtin_service".to_string(),
+                owner_id: "mysql".to_string(),
+                reserved_at_utc: "2026-12-09T08:00:00Z".to_string(),
+            };
+            let mariadb = AllocatedPortRecord {
+                port: 3307,
+                protocol: "TCP".to_string(),
+                owner_kind: "builtin_service".to_string(),
+                owner_id: "mariadb".to_string(),
+                reserved_at_utc: "2026-12-09T08:00:01Z".to_string(),
+            };
+            let dns = AllocatedPortRecord {
+                port: 53,
+                protocol: "udp".to_string(),
+                owner_kind: "internal_daemon".to_string(),
+                owner_id: "local_dns".to_string(),
+                reserved_at_utc: "2026-12-09T08:00:02Z".to_string(),
+            };
+
+            upsert_allocated_port(&conn, &mysql).unwrap();
+            upsert_allocated_port(&conn, &mariadb).unwrap();
+            upsert_allocated_port(&conn, &dns).unwrap();
+
+            // List returns rows sorted ascending by port with normalized protocol
+            let all = list_allocated_ports(&conn).unwrap();
+            assert_eq!(all.len(), 3);
+            assert_eq!(all[0].port, 53);
+            assert_eq!(all[0].protocol, "udp");
+            assert_eq!(all[1].port, 3306);
+            assert_eq!(all[2].port, 3307);
+            assert_eq!(all[2].protocol, "tcp");
+
+            // Lookup finds existing entry
+            let found = find_allocated_port(&conn, 3306).unwrap().unwrap();
+            assert_eq!(found, mysql);
+
+            // Idempotent re-upsert by the same owner updates timestamp cleanly
+            let mysql_updated = AllocatedPortRecord {
+                reserved_at_utc: "2026-12-09T09:00:00Z".to_string(),
+                ..mysql.clone()
+            };
+            upsert_allocated_port(&conn, &mysql_updated).unwrap();
+            let found_updated = find_allocated_port(&conn, 3306).unwrap().unwrap();
+            assert_eq!(found_updated.reserved_at_utc, "2026-12-09T09:00:00Z");
+
+            // Conflict detection: different owner attempting to claim port 3306 fails with ErrPortInUse
+            let rogue = AllocatedPortRecord {
+                port: 3306,
+                protocol: "tcp".to_string(),
+                owner_kind: "custom_module".to_string(),
+                owner_id: "rogue-db".to_string(),
+                reserved_at_utc: "2026-12-09T09:05:00Z".to_string(),
+            };
+            let conflict_err = upsert_allocated_port(&conn, &rogue).unwrap_err();
+            assert_eq!(conflict_err.code, ErrorCode::ErrPortInUse);
+            assert_eq!(
+                find_allocated_port(&conn, 3306).unwrap().unwrap().owner_id,
+                "mysql"
+            );
+
+            // Validation rejects port 0 and invalid protocol
+            let bad_port = AllocatedPortRecord {
+                port: 0,
+                ..rogue.clone()
+            };
+            assert_eq!(
+                upsert_allocated_port(&conn, &bad_port).unwrap_err().code,
+                ErrorCode::ErrPortInUse
+            );
+            let bad_proto = AllocatedPortRecord {
+                port: 4000,
+                protocol: "icmp".to_string(),
+                ..rogue.clone()
+            };
+            assert_eq!(
+                upsert_allocated_port(&conn, &bad_proto).unwrap_err().code,
+                ErrorCode::ErrConfigSyntaxInvalid
+            );
+
+            // Removal returns true once, false when already gone, and frees the port for another owner
+            assert!(remove_allocated_port(&conn, 3306).unwrap());
+            assert!(!remove_allocated_port(&conn, 3306).unwrap());
+            assert!(find_allocated_port(&conn, 3306).unwrap().is_none());
+
+            upsert_allocated_port(&conn, &rogue).unwrap();
+            assert_eq!(
+                find_allocated_port(&conn, 3306).unwrap().unwrap().owner_id,
+                "rogue-db"
+            );
         }
     }
 }

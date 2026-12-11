@@ -9,6 +9,24 @@ description = "ServiceDriver trait, GlobalPortRegistry, and typed manifest loade
 [dependencies]
 async-trait.workspace = true
 chrono.workspace = true
+futures-util.workspace = true
+hex.workspace = true
 myenv-core.workspace = true
+reqwest.workspace = true
+rusqlite.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+sha2.workspace = true
+tokio.workspace = true
+zip.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { workspace = true, features = [
+    "Win32_Foundation",
+    "Win32_NetworkManagement_IpHelper",
+    "Win32_Networking_WinSock",
+    "Win32_System_JobObjects",
+    "Win32_System_ProcessStatus",
+    "Win32_System_Services",
+    "Win32_System_Threading",
+] }
