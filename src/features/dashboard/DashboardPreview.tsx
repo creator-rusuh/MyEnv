@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { AlertBanner } from '@/components/ui/AlertBanner';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
@@ -6,7 +6,15 @@ import { CodeWellDark } from '@/components/ui/CodeWellDark';
 import { MonoChip } from '@/components/ui/MonoChip';
 import { TypedConfirmModal } from '@/components/ui/TypedConfirmModal';
 import { VendorTile, type VendorKey } from '@/components/ui/VendorTile';
+import { PortConflictBanner } from '@/features/services/PortConflictBanner';
 import { isTauriRuntime } from '@/lib/ipc';
+import { getHelperStatus } from '@/lib/phase1Ipc';
+import {
+  diagnoseServiceConflicts,
+  getPreviewPortConflictsSync,
+  startService,
+  type PortConflictDiagnosis,
+} from '@/lib/phase2Ipc';
 import { useI18n } from '@/lib/useI18n';
 import { useAppStore } from '@/stores/useAppStore';
 
@@ -77,6 +85,67 @@ export function DashboardPreview() {
   const masterPowerOn = useAppStore((s) => s.masterPowerOn);
   const addToast = useAppStore((s) => s.addToast);
   const [confirmOpen, setConfirmOpen] = useState(false);
+  const [conflicts, setConflicts] = useState<PortConflictDiagnosis[]>(() =>
+    isTauriRuntime() ? [] : getPreviewPortConflictsSync(),
+  );
+  const [conflictsDismissed, setConflictsDismissed] = useState(false);
+  const [shiftingPorts, setShiftingPorts] = useState(false);
+
+  const loadConflicts = useCallback(async () => {
+    const res = await diagnoseServiceConflicts();
+    if (res.ok) {
+      setConflicts(res.data);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!isTauriRuntime()) {
+      return;
+    }
+    void loadConflicts();
+  }, [loadConflicts]);
+
+  const handleShiftPorts = async (
+    conflict: PortConflictDiagnosis,
+    targetPort: number,
+  ) => {
+    setShiftingPorts(true);
+    const serviceId = conflict.expectedOwnerId ?? 'nginx';
+    const res = await startService({
+      serviceId,
+      version: serviceId === 'nginx' ? '1.27.4' : 'default',
+      portOverride: targetPort,
+    });
+    setShiftingPorts(false);
+    if (res.ok) {
+      addToast({
+        tone: 'success',
+        title: t('portConflict.shiftedToastTitle'),
+        description: t('portConflict.shiftedToastDesc', {
+          service: serviceId,
+          ports: targetPort === 8080 ? ':8080 / :8443' : `:${targetPort}`,
+        }),
+      });
+      await loadConflicts();
+    } else {
+      addToast({
+        tone: 'error',
+        title: res.error.code,
+        description: res.error.message,
+      });
+    }
+  };
+
+  const handleInspectHelper = async () => {
+    const res = await getHelperStatus();
+    if (res.ok) {
+      addToast({
+        tone: 'success',
+        title: t('portConflict.helperInspectedTitle'),
+        description: `${res.data.modeSummary} (${res.data.pipeName})`,
+      });
+    }
+  };
 
   return (
     <div className="mx-auto flex w-full max-w-[1360px] flex-col gap-4 p-4">
@@ -85,6 +154,23 @@ export function DashboardPreview() {
           tone="info"
           title={t('routes.phaseBadge')}
           description={t('routes.previewNotice')}
+        />
+      ) : null}
+
+      {!conflictsDismissed && conflicts.length > 0 ? (
+        <PortConflictBanner
+          conflicts={conflicts}
+          onShiftPorts={(conflict, targetPort) => {
+            void handleShiftPorts(conflict, targetPort);
+          }}
+          onInspectHelper={() => {
+            void handleInspectHelper();
+          }}
+          onRefresh={() => {
+            void loadConflicts();
+          }}
+          onDismiss={() => setConflictsDismissed(true)}
+          isBusy={shiftingPorts}
         />
       ) : null}
 

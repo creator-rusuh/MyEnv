@@ -10,6 +10,11 @@ use std::path::Path;
 pub const EXPECTED_BUILTIN_MODULE_COUNT: usize = 33;
 pub const EXPECTED_BUNDLED_TOOL_COUNT: usize = 9;
 
+/// Built-in offline fallback copy of `resources/manifests/service-manifest.json`
+/// guaranteeing all 33 built-in modules and 9 bundled tools are always available offline.
+pub const EMBEDDED_SERVICE_MANIFEST_JSON: &str =
+    include_str!("../../../resources/manifests/service-manifest.json");
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ShutdownSignalSpec {
@@ -128,6 +133,22 @@ impl ServiceManifest {
             )
         })?;
         Self::from_json_str(&raw)
+    }
+
+    /// Loads and validates the compiled-in offline service manifest (33 modules + 9 tools).
+    pub fn load_embedded() -> MyEnvResult<Self> {
+        Self::from_json_str(EMBEDDED_SERVICE_MANIFEST_JSON)
+    }
+
+    /// Loads `<data_dir>\manifests\service-manifest.json` when present on disk, falling back
+    /// transparently to [`Self::load_embedded`] when offline or uninitialized.
+    pub fn load_for_data_dir(data_dir: &Path) -> MyEnvResult<Self> {
+        let override_path = data_dir.join("manifests").join("service-manifest.json");
+        if override_path.is_file() {
+            Self::load_from_file(&override_path)
+        } else {
+            Self::load_embedded()
+        }
     }
 
     pub fn find_service(&self, id: &str) -> Option<&ServiceManifestEntry> {

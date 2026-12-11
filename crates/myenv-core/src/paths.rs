@@ -2,7 +2,7 @@ use crate::error::{ErrorCode, MyEnvError, MyEnvResult};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::fs;
-use std::path::{Component, Path, PathBuf};
+use std::path::{Component, Path, PathBuf, Prefix};
 
 pub const PORTABLE_DATA_DIR_NAME: &str = "MyEnv-Data";
 pub const BOOTSTRAP_CONFIG_FILE: &str = "bootstrap.json";
@@ -181,6 +181,8 @@ pub fn resolve_data_dir(
         }
     };
 
+    validate_config_path_safe(&resolved.data_dir)?;
+    validate_config_path_safe(&resolved.projects_dir)?;
     guard_non_cloud_sync_dir(&resolved.data_dir)?;
     Ok(resolved)
 }
@@ -292,13 +294,264 @@ impl MyEnvPaths {
     }
 }
 
-/// Safe path quoting for Nginx / Apache / Caddy configs containing Windows spaces (`ARCHITECTURE.md §2.3`).
+/// Returns `true` if `segment` matches a Windows reserved DOS device name
+/// (`CON`, `PRN`, `AUX`, `NUL`, `COM1`–`COM9`, `LPT1`–`LPT9`), ignoring extensions and trailing spaces.
+pub fn is_windows_reserved_device_name(segment: &str) -> bool {
+    let stem = segment
+        .split('.')
+        .next()
+        .unwrap_or(segment)
+        .trim_end_matches(' ');
+    let upper = stem.to_ascii_uppercase();
+    matches!(
+        upper.as_str(),
+        "CON"
+            | "PRN"
+            | "AUX"
+            | "NUL"
+            | "COM1"
+            | "COM2"
+            | "COM3"
+            | "COM4"
+            | "COM5"
+            | "COM6"
+            | "COM7"
+            | "COM8"
+            | "COM9"
+            | "LPT1"
+            | "LPT2"
+            | "LPT3"
+            | "LPT4"
+            | "LPT5"
+            | "LPT6"
+            | "LPT7"
+            | "LPT8"
+            | "LPT9"
+    )
+}
+
+/// Returns `true` if `meta` represents a symlink or Windows NTFS reparse point (junction/mount point).
+#[cfg(windows)]
+pub fn is_metadata_reparse_or_symlink(meta: &fs::Metadata) -> bool {
+    use std::os::windows::fs::MetadataExt;
+    const FILE_ATTRIBUTE_REPARSE_POINT: u32 = 0x0400;
+    meta.file_type().is_symlink() || (meta.file_attributes() & FILE_ATTRIBUTE_REPARSE_POINT) != 0
+}
+
+/// Returns `true` if `meta` represents a symlink.
+#[cfg(not(windows))]
+pub fn is_metadata_reparse_or_symlink(meta: &fs::Metadata) -> bool {
+    meta.file_type().is_symlink()
+}
+
+/// Rejects `\r`, `\n`, and `\0` control characters in filesystem paths used for DataDir resolution
+/// or rendered into service configuration templates (`[FINDING-M4]`).
+pub fn validate_config_path_safe(path: &Path) -> MyEnvResult<()> {
+    #[cfg(windows)]
+    {
+        use std::os::windows::ffi::OsStrExt;
+        if path
+            .as_os_str()
+            .encode_wide()
+            .any(|unit| unit == 0 || unit == u16::from(b'\r') || unit == u16::from(b'\n'))
+        {
+            return Err(MyEnvError::new(
+                ErrorCode::ErrConfigSyntaxInvalid,
+                "Path contains forbidden newline (CR/LF) or NUL control characters",
+            ));
+        }
+    }
+
+    let raw = path.to_string_lossy();
+    if raw.contains('\r') || raw.contains('\n') || raw.contains('\0') {
+        return Err(MyEnvError::new(
+            ErrorCode::ErrConfigSyntaxInvalid,
+            "Path contains forbidden newline (CR/LF) or NUL control characters",
+        ));
+    }
+    Ok(())
+}
+
+/// Validates a local filesystem path upfront (rejecting UNC, Win32 device prefixes, NTFS ADS,
+/// `..`/`.`, NUL/CR/LF, trailing `.`/space, Windows reserved device names, and non-absolute paths)
+/// and walks all existing ancestors via `symlink_metadata`, failing closed on any symlink/reparse
+/// point or unexpected I/O error other than `NotFound`.
+pub fn validate_local_path_no_reparse(path: &Path) -> MyEnvResult<()> {
+    #[cfg(windows)]
+    {
+        use std::os::windows::ffi::OsStrExt;
+        if path
+            .as_os_str()
+            .encode_wide()
+            .any(|unit| unit == 0 || unit == u16::from(b'\r') || unit == u16::from(b'\n'))
+        {
+            return Err(MyEnvError::new(
+                ErrorCode::ErrPathOutsideAllowlist,
+                "Path contains forbidden interior NUL or newline code unit",
+            ));
+        }
+    }
+
+    let raw = path.to_string_lossy();
+    if raw.trim().is_empty() || raw.contains('\0') || raw.contains('\r') || raw.contains('\n') {
+        return Err(MyEnvError::new(
+            ErrorCode::ErrPathOutsideAllowlist,
+            "Path is empty or contains forbidden NUL/newline bytes",
+        ));
+    }
+
+    if raw.starts_with(r"\\") || raw.starts_with("//") {
+        return Err(MyEnvError::new(
+            ErrorCode::ErrPathOutsideAllowlist,
+            format!("UNC or device namespace path is forbidden: '{raw}'"),
+        ));
+    }
+
+    let mut colon_indices = raw.match_indices(':').map(|(i, _)| i);
+    if let Some(first) = colon_indices.next() {
+        let valid_drive_colon = first == 1
+            && raw
+                .as_bytes()
+                .first()
+                .map(|b| b.is_ascii_alphabetic())
+                .unwrap_or(false);
+        if !valid_drive_colon || colon_indices.next().is_some() {
+            return Err(MyEnvError::new(
+                ErrorCode::ErrPathOutsideAllowlist,
+                format!("NTFS Alternate Data Stream or malformed colon forbidden in path: '{raw}'"),
+            ));
+        }
+    }
+
+    for segment in raw.split(['\\', '/']) {
+        if segment == "." || segment == ".." {
+            return Err(MyEnvError::new(
+                ErrorCode::ErrPathOutsideAllowlist,
+                format!("Relative dot segment ('{segment}') is strictly forbidden in path: '{raw}'"),
+            ));
+        }
+        if !segment.is_empty() && (segment.ends_with('.') || segment.ends_with(' ')) {
+            return Err(MyEnvError::new(
+                ErrorCode::ErrPathOutsideAllowlist,
+                format!("Windows-unsafe trailing dot or space in path segment '{segment}'"),
+            ));
+        }
+    }
+
+    let mut has_prefix = false;
+    let mut has_root_dir = false;
+    for comp in path.components() {
+        match comp {
+            Component::ParentDir | Component::CurDir => {
+                return Err(MyEnvError::new(
+                    ErrorCode::ErrPathOutsideAllowlist,
+                    format!("Path traversal or curdir component is strictly forbidden: '{raw}'"),
+                ));
+            }
+            Component::Prefix(prefix_comp) => {
+                if !matches!(prefix_comp.kind(), Prefix::Disk(_)) {
+                    return Err(MyEnvError::new(
+                        ErrorCode::ErrPathOutsideAllowlist,
+                        format!("Non-disk path prefix is forbidden: '{raw}'"),
+                    ));
+                }
+                has_prefix = true;
+            }
+            Component::RootDir => {
+                has_root_dir = true;
+            }
+            Component::Normal(seg) => {
+                let seg_str = seg.to_string_lossy();
+                if is_windows_reserved_device_name(&seg_str) {
+                    return Err(MyEnvError::new(
+                        ErrorCode::ErrPathOutsideAllowlist,
+                        format!(
+                            "Windows reserved device name '{seg_str}' is forbidden in path: '{raw}'"
+                        ),
+                    ));
+                }
+            }
+        }
+    }
+
+    #[cfg(windows)]
+    {
+        if !has_prefix || !has_root_dir {
+            return Err(MyEnvError::new(
+                ErrorCode::ErrPathOutsideAllowlist,
+                format!("Local path security check requires an absolute drive-letter path, got '{raw}'"),
+            ));
+        }
+    }
+
+    #[cfg(not(windows))]
+    {
+        let _ = has_prefix;
+        if !has_root_dir {
+            return Err(MyEnvError::new(
+                ErrorCode::ErrPathOutsideAllowlist,
+                format!("Local path security check requires an absolute path, got '{raw}'"),
+            ));
+        }
+    }
+
+    let mut current = Some(path);
+    while let Some(p) = current {
+        if p.as_os_str().is_empty() {
+            break;
+        }
+        match fs::symlink_metadata(p) {
+            Ok(meta) => {
+                if is_metadata_reparse_or_symlink(&meta) {
+                    return Err(MyEnvError::new(
+                        ErrorCode::ErrPathOutsideAllowlist,
+                        format!(
+                            "Symlink or NTFS reparse point is forbidden along path '{}'",
+                            p.display()
+                        ),
+                    )
+                    .with_hint(
+                        "Store MyEnv files on a direct local path without symlinks or junctions.",
+                    ));
+                }
+            }
+            Err(err) if err.kind() == std::io::ErrorKind::NotFound => {}
+            Err(err) => {
+                return Err(MyEnvError::new(
+                    ErrorCode::ErrPathOutsideAllowlist,
+                    format!(
+                        "Failed inspecting metadata along path '{}' (failing closed): {err}",
+                        p.display()
+                    ),
+                ));
+            }
+        }
+        current = p.parent();
+    }
+
+    Ok(())
+}
+
+/// Safe path quoting for Nginx / Apache / Caddy / runtime configs containing Windows spaces
+/// (`ARCHITECTURE.md §2.3`), stripping any CR/LF/NUL control characters and escaping `"`.
 pub fn to_forward_slash_quoted(path: &Path) -> String {
     let normalized = path
         .to_string_lossy()
+        .replace(['\r', '\n', '\0'], "")
         .replace('\\', "/")
         .replace('"', "\\\"");
     format!("\"{normalized}\"")
+}
+
+/// Safe single-quoted path literal for PostgreSQL `postgresql.conf`, converting `\` to `/`,
+/// stripping CR/LF/NUL control characters, and escaping literal single quotes (`'` -> `''`).
+pub fn to_postgres_single_quoted(path: &Path) -> String {
+    let normalized = path
+        .to_string_lossy()
+        .replace(['\r', '\n', '\0'], "")
+        .replace('\\', "/")
+        .replace('\'', "''");
+    format!("'{normalized}'")
 }
 
 #[cfg(test)]
@@ -412,5 +665,54 @@ mod tests {
             to_forward_slash_quoted(p),
             "\"C:/Users/Budi Santoso/Sites/my shop/public\""
         );
+    }
+
+    #[test]
+    fn postgres_single_quoting_escapes_apostrophes_and_strips_control_chars() {
+        let p = Path::new("C:\\Users\\O'Connor\\MyEnv Data\r\n\\logs");
+        assert_eq!(
+            to_postgres_single_quoted(p),
+            "'C:/Users/O''Connor/MyEnv Data/logs'"
+        );
+
+        let bad_nl = Path::new("C:\\Users\\Dev\nInjected\\MyEnv");
+        assert_eq!(
+            validate_config_path_safe(bad_nl).unwrap_err().code,
+            ErrorCode::ErrConfigSyntaxInvalid
+        );
+        let bad_nul = Path::new("C:\\Users\\Dev\0Injected\\MyEnv");
+        assert_eq!(
+            validate_config_path_safe(bad_nul).unwrap_err().code,
+            ErrorCode::ErrConfigSyntaxInvalid
+        );
+    }
+
+    #[test]
+    fn local_path_validator_blocks_unc_ads_traversal_and_reserved_names() {
+        let bad_paths = [
+            r"\\attacker\share\evil.dll",
+            "//attacker/share/evil.dll",
+            r"C:\Temp\file.dll:ads",
+            r"C:\Temp\..\Windows\evil.dll",
+            r"C:\Temp\CON.dll",
+            r"C:\Temp\NUL",
+            r"C:\Temp\trailing.",
+            r"C:\Temp\trailing ",
+            "relative\\path.dll",
+        ];
+        for raw in bad_paths {
+            let err = validate_local_path_no_reparse(Path::new(raw)).unwrap_err();
+            assert_eq!(
+                err.code,
+                ErrorCode::ErrPathOutsideAllowlist,
+                "Expected ErrPathOutsideAllowlist for '{raw}', got {err:?}"
+            );
+        }
+
+        assert!(is_windows_reserved_device_name("CON"));
+        assert!(is_windows_reserved_device_name("con.dll"));
+        assert!(is_windows_reserved_device_name("COM9.txt"));
+        assert!(is_windows_reserved_device_name("LPT1 "));
+        assert!(!is_windows_reserved_device_name("config.ini"));
     }
 }

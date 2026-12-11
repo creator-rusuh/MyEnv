@@ -87,7 +87,7 @@ export function App() {
         mod &&
         !event.shiftKey &&
         !event.altKey &&
-        (key === 'j' || event.code === 'Backquote')
+        (key === 'j' || event.code === 'Backquote' || key === '`')
       ) {
         event.preventDefault();
         store.toggleDrawer('terminal');

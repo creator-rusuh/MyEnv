@@ -1,5 +1,6 @@
 @import "tailwindcss";
 @import "../../design/tokens.css";
+@import "@xterm/xterm/css/xterm.css";
 
 /* Ensure self-hosted @fontsource-variable packages resolve seamlessly offline */
 :root {

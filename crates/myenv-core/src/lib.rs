@@ -1,4 +1,5 @@
 pub mod config;
+pub mod config_patcher;
 pub mod db;
 pub mod dispatch;
 pub mod error;
@@ -9,6 +10,14 @@ pub mod platform;
 pub mod ssl;
 
 pub use config::Settings;
+pub use config_patcher::{
+    backup_path_for, count_lines_changed, is_php_extension_enabled_in_ini, normalize_php_ext_stem,
+    patch_ini_directives, patch_ini_directives_with_section, revert_last_valid_config,
+    save_config_with_backup, toggle_php_extension_in_ini, validate_config_syntax,
+    validate_ini_syntax, ConfigDiagnostic, ConfigFormat, DiagnosticSeverity, IniCstDocument,
+    IniPatchOutcome, IniSpan, IniToken, RevertedConfig, SavedConfigBackup, MAX_CONFIG_RAW_BYTES,
+    MAX_PATCH_KEY_BYTES, MAX_PATCH_VALUE_BYTES, MAX_SECTION_NAME_BYTES,
+};
 pub use db::AllocatedPortRecord;
 pub use dispatch::{dispatch_cli_mode, parse_cli_mode, CliMode};
 pub use error::{ErrorCode, MyEnvError, MyEnvResult};
@@ -22,8 +31,10 @@ pub use nic_dns::{
     NicDnsSnapshot,
 };
 pub use paths::{
-    detect_cloud_sync_provider, guard_non_cloud_sync_dir, resolve_data_dir, DataDirSource,
-    MyEnvPaths, ResolvedDataDir,
+    detect_cloud_sync_provider, guard_non_cloud_sync_dir, is_metadata_reparse_or_symlink,
+    is_windows_reserved_device_name, resolve_data_dir, to_forward_slash_quoted,
+    to_postgres_single_quoted, validate_config_path_safe, validate_local_path_no_reparse,
+    DataDirSource, MyEnvPaths, ResolvedDataDir,
 };
 pub use platform::{NonShellCommand, OsPlatform, WindowsPlatform};
 pub use ssl::{

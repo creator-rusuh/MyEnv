@@ -132,3 +132,4 @@ export async function closeWindowToTray(): Promise<void> {
 }
 
 export * from './phase1Ipc';
+export * from './phase2Ipc';

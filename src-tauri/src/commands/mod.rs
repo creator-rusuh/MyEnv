@@ -1,3 +1,17 @@
+pub mod phase2;
+
+pub use phase2::{
+    pty_kill, pty_resize, pty_spawn, pty_write, services_diagnose_conflicts,
+    services_list_catalog, services_list_installed, services_list_php_extensions,
+    services_patch_visual_config, services_read_config, services_restart,
+    services_revert_last_valid_config, services_start, services_stop,
+    services_toggle_php_extension, services_validate_and_save_config, IpcConfigPatchResult,
+    IpcConfigRevertResult, IpcConfigSaveResult, IpcPhpArch, IpcPhpCompiler,
+    IpcPhpExtensionCatalogResponse, IpcPhpExtensionEntry, IpcPhpExtensionToggleResult,
+    IpcPhpThreadSafety, IpcServiceCatalogItem, IpcServiceConfigDocument,
+    IpcServiceLifecycleResult, IpcVisualConfigField, IpcVisualConfigPatch,
+};
+
 use crate::AppState;
 use myenv_core::config::Settings;
 use myenv_core::db::{verify_migration_sql, MigrationReport, MIGRATION_0001_INIT};

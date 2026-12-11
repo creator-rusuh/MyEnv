@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { Suspense, lazy, useState } from 'react';
 import { Badge } from '@/components/ui/Badge';
 import { CodeWellDark } from '@/components/ui/CodeWellDark';
 import { MonoChip } from '@/components/ui/MonoChip';
@@ -8,6 +8,12 @@ import { VendorTile, type VendorKey } from '@/components/ui/VendorTile';
 import { DashboardPreview } from '@/features/dashboard/DashboardPreview';
 import { useI18n } from '@/lib/useI18n';
 import { useAppStore, type AppRoute } from '@/stores/useAppStore';
+
+const LazyServicesPage = lazy(() =>
+  import('@/features/services/ServicesPage').then((mod) => ({
+    default: mod.ServicesPage,
+  })),
+);
 
 const ROUTE_VENDORS: Record<Exclude<AppRoute, 'dashboard'>, VendorKey[]> = {
   'startup-groups': ['nginx', 'php', 'mysql', 'redis'],
@@ -49,6 +55,22 @@ export function RouteWorkspace() {
 
   if (activeRoute === 'dashboard') {
     return <DashboardPreview />;
+  }
+
+  if (activeRoute === 'services') {
+    return (
+      <Suspense
+        fallback={
+          <div className="mx-auto max-w-[1360px] p-4">
+            <div className="rounded-[var(--radius-card)] border border-border-subtle bg-surface p-6 text-xs text-muted">
+              {t('services.loading')}
+            </div>
+          </div>
+        }
+      >
+        <LazyServicesPage />
+      </Suspense>
+    );
   }
 
   const vendors = ROUTE_VENDORS[activeRoute];
