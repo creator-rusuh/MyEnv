@@ -8,16 +8,22 @@ use myenv_core::dispatch::has_portable_flag;
 use myenv_core::error::MyEnvResult;
 use myenv_core::paths::{resolve_current_data_dir, MyEnvPaths, ResolvedDataDir};
 use myenv_core::ssl::SslManager;
+use myenv_services::embedded_dns::{
+    nic_dns_snapshot_path, restore_nic_dns_snapshot, EmbeddedDnsServer,
+};
+use myenv_services::embedded_ftp::EmbeddedFtpServer;
+use myenv_services::embedded_http::EmbeddedHttpServer;
 use myenv_services::port_registry::GlobalPortRegistry;
 use myenv_services::service_manager::ServiceManager;
 use myenv_services::startup_groups::StartupGroupManager;
 use myenv_services::supervisor::ProcessSupervisor;
+use myenv_services::tunnel_manager::TunnelManager;
 use rusqlite::Connection;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use tauri::{Manager, WindowEvent};
 
-/// Shared Phase 1–3 application state registered in Tauri v2 managed state.
+/// Shared Phase 1–4 application state registered in Tauri v2 managed state.
 pub struct AppState {
     pub resolved_paths: ResolvedDataDir,
     pub db: Arc<Mutex<Connection>>,
@@ -26,6 +32,10 @@ pub struct AppState {
     pub service_manager: ServiceManager,
     pub pty_manager: PtyManager,
     pub ssl_manager: SslManager,
+    pub embedded_http: EmbeddedHttpServer,
+    pub embedded_ftp: EmbeddedFtpServer,
+    pub embedded_dns: EmbeddedDnsServer,
+    pub tunnel_manager: TunnelManager,
     pub quitting: AtomicBool,
 }
 
@@ -34,12 +44,23 @@ impl AppState {
         let paths = MyEnvPaths::from_resolved(&resolved_paths);
         let db = run_migrations(&paths.db_file())?;
         StartupGroupManager::ensure_default_group(&db)?;
+
+        // NIC DNS crash-recovery guard: if a previous unclean shutdown left a stale
+        // `nic-dns-snapshot.json` armed while embedded DNS is not running, restore/clear it cleanly.
+        if nic_dns_snapshot_path(&resolved_paths.data_dir).is_file() {
+            let _ = restore_nic_dns_snapshot(&resolved_paths.data_dir);
+        }
+
         let supervisor = ProcessSupervisor::new()?;
         let service_manager = ServiceManager::for_data_dir(&resolved_paths.data_dir)?;
         let pty_manager = PtyManager::new(
             resolved_paths.projects_dir.clone(),
             resolved_paths.data_dir.clone(),
         );
+        let embedded_http = EmbeddedHttpServer::new(resolved_paths.projects_dir.clone());
+        let embedded_ftp = EmbeddedFtpServer::new(resolved_paths.projects_dir.clone());
+        let embedded_dns = EmbeddedDnsServer::new(resolved_paths.data_dir.clone());
+        let tunnel_manager = TunnelManager::new();
         Ok(Self {
             resolved_paths,
             db: Arc::new(Mutex::new(db)),
@@ -48,14 +69,24 @@ impl AppState {
             service_manager,
             pty_manager,
             ssl_manager: SslManager::new(),
+            embedded_http,
+            embedded_ftp,
+            embedded_dns,
+            tunnel_manager,
             quitting: AtomicBool::new(false),
         })
     }
 
-    /// Cleanly terminates all active ConPTY sessions and supervised service/site child processes
-    /// and flushes SQLite WAL so zero orphan processes or uncommitted WAL frames survive exit.
+    /// Cleanly terminates all active tunnels, embedded HTTP/FTP/DNS servers (restoring NIC DNS
+    /// snapshot), ConPTY sessions, and supervised service/site child processes, then flushes SQLite
+    /// WAL so zero orphan processes or uncommitted WAL frames survive exit (`ARCHITECTURE.md §8.3`).
     pub fn shutdown_all(&self) {
         self.quitting.store(true, Ordering::SeqCst);
+        self.tunnel_manager.force_kill_all_sync();
+        self.embedded_http.signal_stop_sync();
+        self.embedded_ftp.signal_stop_sync();
+        self.embedded_dns.signal_stop_sync();
+        let _ = self.embedded_dns.restore_nic_dns();
         self.pty_manager.kill_all();
         if let Ok(mut supervisor) = self.process_supervisor.lock() {
             supervisor.stop_all();
@@ -185,6 +216,43 @@ pub fn run() {
             commands::phase3::dashboard_reapply_all,
             commands::phase3::dashboard_reload_all,
             commands::phase3::dashboard_stop_all,
+            // Phase 4 commands — Domain A: Bundled Tools, Custom Modules & Embedded HTTP/FTP (9)
+            commands::phase4::services_list_bundled_tools,
+            commands::phase4::services_list_custom_modules,
+            commands::phase4::services_upsert_custom_module,
+            commands::phase4::services_delete_custom_module,
+            commands::phase4::services_control_custom_module,
+            commands::phase4::services_embedded_http_status,
+            commands::phase4::services_embedded_http_control,
+            commands::phase4::services_embedded_ftp_status,
+            commands::phase4::services_embedded_ftp_control,
+            // Phase 4 commands — Domain B: Cloudflared Tunnels & Print-Safe QR (8)
+            commands::phase4::network_list_tunnels,
+            commands::phase4::network_check_site_exposure,
+            commands::phase4::network_start_cloudflare_tunnel,
+            commands::phase4::network_stop_tunnel,
+            commands::phase4::network_stop_all_tunnels,
+            commands::phase4::network_generate_qr_svg,
+            commands::phase4::network_tunnel_stream_subscribe,
+            commands::phase4::network_save_tunnel_token,
+            // Phase 4 commands — Domain C: Visual Hosts & Local Wildcard DNS :53 (9)
+            commands::phase4::network_save_hosts_entries,
+            commands::phase4::network_list_hosts_profiles,
+            commands::phase4::network_save_hosts_profile,
+            commands::phase4::network_apply_hosts_profile,
+            commands::phase4::network_delete_hosts_profile,
+            commands::phase4::network_flush_dns,
+            commands::phase4::network_dns_status,
+            commands::phase4::network_toggle_local_dns,
+            commands::phase4::network_restore_nic_dns,
+            // Phase 4 commands — Domain D: DPAPI Proxy & Multi-Runtime Local CA (7)
+            commands::phase4::network_get_proxy_config,
+            commands::phase4::network_save_proxy_config,
+            commands::phase4::network_test_proxy_latency,
+            commands::phase4::network_list_site_certs,
+            commands::phase4::network_reissue_site_certs,
+            commands::phase4::network_export_root_ca,
+            commands::phase4::network_retrust_all_runtimes,
         ])
         .build(tauri::generate_context!())
         .expect("error while building MyEnv Tauri application");
@@ -1918,6 +1986,537 @@ mod tests {
             remaining_php_845_ports, 0,
             "dashboard_stop_all must release dynamic PHP FastCGI/Xdebug ports via ServiceManager::stop_service"
         );
+        state.shutdown_all();
+    }
+
+    #[tokio::test]
+    async fn phase4_domain_a_bundled_tools_custom_modules_tray_and_embedded_http_ftp() {
+        use myenv_services::custom_modules::{CustomModuleRunMode, UpsertCustomModuleRequest};
+
+        let (_root_guard, state) = temp_app_state("myenv-p4-domain-a");
+
+        // 1. Exact 9 bundled tools list cleanly
+        let tools = commands::phase4::exec_services_list_bundled_tools(&state).unwrap();
+        assert_eq!(tools.len(), 9);
+        assert!(tools.iter().any(|t| t.id == "cloudflared"));
+        assert!(tools.iter().any(|t| t.id == "dbgate"));
+
+        // 2. Custom User Module rejects cmd.exe outright
+        let bad_shell = commands::phase4::exec_services_upsert_custom_module(
+            &state,
+            UpsertCustomModuleRequest {
+                id: None,
+                label: "Bad Shell".to_string(),
+                category: "other".to_string(),
+                run_mode: CustomModuleRunMode::Oneshot,
+                is_tray: true,
+                executable: r"C:\Windows\System32\cmd.exe".to_string(),
+                args: vec!["/c".into(), "echo nope".into()],
+                working_dir: None,
+                declared_port: None,
+                healthcheck_url: None,
+                sha256_expected: None,
+                config_paths: vec![],
+                log_paths: vec![],
+            },
+        )
+        .unwrap_err();
+        assert_eq!(bad_shell.code, ErrorCode::ErrShellInvocationForbidden);
+
+        // 3. Valid non-shell Custom User Module saves, surfaces in tray_get_state (is_tray=true),
+        //    executes oneshot under User SID, and deletes cleanly
+        let saved = commands::phase4::exec_services_upsert_custom_module(
+            &state,
+            UpsertCustomModuleRequest {
+                id: Some("tray-ping-worker".to_string()),
+                label: "Tray Ping Worker".to_string(),
+                category: "worker".to_string(),
+                run_mode: CustomModuleRunMode::Oneshot,
+                is_tray: true,
+                executable: r"C:\Windows\System32\ping.exe".to_string(),
+                args: vec!["-n".into(), "1".into(), "127.0.0.1".into()],
+                working_dir: Some(
+                    state
+                        .resolved_paths
+                        .projects_dir
+                        .to_string_lossy()
+                        .into_owned(),
+                ),
+                declared_port: Some(18421),
+                healthcheck_url: Some("http://127.0.0.1:18421/health".to_string()),
+                sha256_expected: None,
+                config_paths: vec![],
+                log_paths: vec![],
+            },
+        )
+        .unwrap();
+        assert_eq!(saved.id, "tray-ping-worker");
+        assert!(saved.is_tray);
+
+        let tray_snap = commands::phase3::exec_tray_get_state(&state).unwrap();
+        assert!(
+            tray_snap
+                .services
+                .iter()
+                .any(|s| s.id == "custom:tray-ping-worker" && s.name == "Tray Ping Worker" && s.port_summary == ":18421"),
+            "Expected is_tray=true custom module in TrayStateSnapshot, got {:?}",
+            tray_snap.services
+        );
+
+        let ctrl = commands::phase4::exec_services_control_custom_module(
+            &state,
+            "tray-ping-worker".to_string(),
+            "start".to_string(),
+        )
+        .await
+        .unwrap();
+        assert_eq!(ctrl.exit_code, Some(0));
+
+        assert!(commands::phase4::exec_services_delete_custom_module(
+            &state,
+            "tray-ping-worker".to_string()
+        )
+        .unwrap());
+        assert!(commands::phase4::exec_services_list_custom_modules(&state)
+            .unwrap()
+            .is_empty());
+
+        // 4. Embedded HTTP & FTP start -> status -> stop on ephemeral port 0
+        let static_root = state.resolved_paths.projects_dir.join("static-demo");
+        fs::create_dir_all(&static_root).unwrap();
+        fs::write(static_root.join("index.html"), b"<h1>MyEnv HTTP</h1>").unwrap();
+
+        let http_started = commands::phase4::exec_services_embedded_http_control(
+            &state,
+            "start".to_string(),
+            Some(static_root.to_string_lossy().into_owned()),
+            Some(0),
+            Some(true),
+        )
+        .await
+        .unwrap();
+        assert!(http_started.running);
+        assert!(http_started.port > 0);
+        assert!(commands::phase4::exec_services_embedded_http_status(&state)
+            .unwrap()
+            .running);
+
+        let http_stopped = commands::phase4::exec_services_embedded_http_control(
+            &state,
+            "stop".to_string(),
+            None,
+            None,
+            None,
+        )
+        .await
+        .unwrap();
+        assert!(!http_stopped.running);
+
+        let ftp_started = commands::phase4::exec_services_embedded_ftp_control(
+            &state,
+            "start".to_string(),
+            Some(static_root.to_string_lossy().into_owned()),
+            Some(0),
+            Some(true),
+        )
+        .await
+        .unwrap();
+        assert!(ftp_started.running);
+        assert!(ftp_started.read_only);
+        assert!(commands::phase4::exec_services_embedded_ftp_status(&state)
+            .unwrap()
+            .running);
+
+        let ftp_stopped = commands::phase4::exec_services_embedded_ftp_control(
+            &state,
+            "stop".to_string(),
+            None,
+            None,
+            None,
+        )
+        .await
+        .unwrap();
+        assert!(!ftp_stopped.running);
+
+        state.shutdown_all();
+    }
+
+    #[tokio::test]
+    async fn phase4_domain_b_tunnels_exposure_guard_qr_and_dpapi_tokens() {
+        use myenv_core::proxy_secrets::tunnel_token_secret_path;
+        use myenv_services::site_orchestrator::{CreateSiteRequest, SiteType};
+
+        let (_root_guard, state) = temp_app_state("myenv-p4-domain-b");
+
+        let site_dir = state.resolved_paths.projects_dir.join("debug-shop");
+        fs::create_dir_all(&site_dir).unwrap();
+        fs::write(site_dir.join(".env"), "APP_NAME=Shop\nAPP_DEBUG=true\n").unwrap();
+
+        let created = commands::phase3::exec_sites_create(
+            &state,
+            CreateSiteRequest {
+                domain: "debug-shop.test".to_string(),
+                root_path: site_dir.to_string_lossy().into_owned(),
+                doc_root: None,
+                framework: "laravel".to_string(),
+                site_type: SiteType::Php,
+                php_version: None,
+                node_version: None,
+                dev_executable: None,
+                dev_args: vec![],
+                dev_port: None,
+                proxy_target: None,
+                ssl_enabled: false,
+                db_engine: None,
+                create_database_name: None,
+                scaffold_files: None,
+            },
+        )
+        .unwrap();
+
+        // 1. Exposure check detects APP_DEBUG=true from site .env
+        let exposure = commands::phase4::exec_network_check_site_exposure(
+            &state,
+            Some(created.site.id.clone()),
+            "http://127.0.0.1:8080".to_string(),
+        )
+        .unwrap();
+        assert!(exposure.app_debug_enabled);
+        assert!(!exposure.blocked_database_port);
+        assert_eq!(exposure.site_domain.as_deref(), Some("debug-shop.test"));
+
+        // 2. Exposure check hard-blocks database port :3306
+        let db_exposure = commands::phase4::exec_network_check_site_exposure(
+            &state,
+            None,
+            "http://127.0.0.1:3306".to_string(),
+        )
+        .unwrap();
+        assert!(db_exposure.blocked_database_port);
+        assert!(db_exposure.blocked_reason.is_some());
+
+        // 3. QR SVG generation enforces #0F1729 on #FFFFFF with quiet zone >= 4
+        let qr = commands::phase4::exec_network_generate_qr_svg(
+            "https://amber-breeze.trycloudflare.com".to_string(),
+        )
+        .unwrap();
+        assert!(qr.svg_markup.contains("#0F1729"));
+        assert!(qr.svg_markup.contains("#FFFFFF"));
+        assert!(qr.quiet_zone_modules >= 4);
+
+        // 4. DPAPI tunnel token never leaks plaintext to disk
+        let token_secret = "cf_named_secret_token_2026_xyz";
+        let token_info = commands::phase4::exec_network_save_tunnel_token(
+            &state,
+            "staging-tunnel".to_string(),
+            token_secret.to_string(),
+        )
+        .unwrap();
+        assert_eq!(token_info.profile_name, "staging-tunnel");
+        assert!(token_info.stored_via_dpapi);
+
+        let disk_blob = fs::read(
+            tunnel_token_secret_path(&state.resolved_paths.data_dir, "staging-tunnel").unwrap(),
+        )
+        .unwrap();
+        assert!(
+            !disk_blob
+                .windows(token_secret.len())
+                .any(|w| w == token_secret.as_bytes()),
+            "Tunnel DPAPI blob on disk must never contain plaintext token"
+        );
+
+        // 5. List & stop_all_tunnels work cleanly with 0 active tunnels
+        assert!(commands::phase4::exec_network_list_tunnels(&state)
+            .unwrap()
+            .is_empty());
+        assert_eq!(
+            commands::phase4::exec_network_stop_all_tunnels(&state)
+                .await
+                .unwrap(),
+            0
+        );
+
+        state.shutdown_all();
+    }
+
+    #[tokio::test]
+    async fn phase4_domain_c_hosts_profiles_dns_toggle_and_nic_snapshot_recovery() {
+        use myenv_core::hosts::{
+            ManagedHostEntry, SaveHostsProfileRequest, SaveHostsRequest,
+        };
+        use myenv_core::nic_dns::{save_dns_snapshot, NicDnsAdapter, NicDnsSnapshot};
+
+        let (_root_guard, state) = temp_app_state("myenv-p4-domain-c");
+
+        // 1. Hosts preview + atomic save on isolated temp hosts file (zero host OS mutation)
+        let temp_hosts = state.resolved_paths.data_dir.join("test-hosts-file");
+        fs::write(&temp_hosts, "# Keep comment\r\n127.0.0.1 localhost\r\n").unwrap();
+
+        let preview = commands::phase4::exec_network_save_hosts_entries_at(
+            temp_hosts.clone(),
+            SaveHostsRequest {
+                managed_entries: vec![ManagedHostEntry::new("127.0.0.1", "shop.test")],
+                custom_entries: None,
+                include_ipv6_loopback: true,
+                write_hosts_enabled: false,
+            },
+        )
+        .await
+        .unwrap();
+        assert!(!preview.applied);
+        assert!(!preview.pending_elevation);
+        assert_eq!(preview.managed_count, 2);
+
+        let applied = commands::phase4::exec_network_save_hosts_entries_at(
+            temp_hosts.clone(),
+            SaveHostsRequest {
+                managed_entries: vec![ManagedHostEntry::new("127.0.0.1", "shop.test")],
+                custom_entries: None,
+                include_ipv6_loopback: true,
+                write_hosts_enabled: true,
+            },
+        )
+        .await
+        .unwrap();
+        assert!(applied.applied);
+        assert_eq!(applied.managed_count, 2);
+
+        // 2. Hosts profiles save / list / delete
+        let profile = commands::phase4::exec_network_save_hosts_profile(
+            &state,
+            SaveHostsProfileRequest {
+                id: Some("client-stack".to_string()),
+                name: "Client Stack".to_string(),
+                description: "Local dev hosts".to_string(),
+                managed_entries: vec![ManagedHostEntry::new("127.0.0.1", "api.test")],
+                custom_entries: vec![ManagedHostEntry::new("127.0.0.1", "localhost")],
+            },
+        )
+        .unwrap();
+        assert_eq!(profile.id, "client-stack");
+        assert_eq!(
+            commands::phase4::exec_network_list_hosts_profiles(&state)
+                .unwrap()
+                .len(),
+            1
+        );
+        assert!(commands::phase4::exec_network_delete_hosts_profile(
+            &state,
+            "client-stack".to_string()
+        )
+        .unwrap());
+        assert!(commands::phase4::exec_network_list_hosts_profiles(&state)
+            .unwrap()
+            .is_empty());
+
+        // 3. Embedded Local DNS toggle on ephemeral port 0 -> status -> stop -> NIC snapshot cleared
+        let initial_dns = commands::phase4::exec_network_dns_status(&state).unwrap();
+        assert!(!initial_dns.running);
+
+        let started_dns = commands::phase4::exec_network_toggle_local_dns(
+            &state,
+            true,
+            Some("test".to_string()),
+            Some(0),
+        )
+        .await
+        .unwrap();
+        assert!(started_dns.running);
+        assert!(started_dns.port > 0);
+        assert!(started_dns.nic_snapshot_armed);
+        assert!(nic_dns_snapshot_path(&state.resolved_paths.data_dir).is_file());
+
+        let stopped_dns =
+            commands::phase4::exec_network_toggle_local_dns(&state, false, None, None)
+                .await
+                .unwrap();
+        assert!(!stopped_dns.running);
+        assert!(!stopped_dns.nic_snapshot_armed);
+        assert!(!nic_dns_snapshot_path(&state.resolved_paths.data_dir).exists());
+
+        // 4. Crash-recovery check on AppState::new() clears a stale NIC DNS snapshot automatically
+        let stale_snap_path = nic_dns_snapshot_path(&state.resolved_paths.data_dir);
+        save_dns_snapshot(
+            &stale_snap_path,
+            &NicDnsSnapshot {
+                adapters: vec![NicDnsAdapter {
+                    interface_alias: "Ethernet".to_string(),
+                    ipv4_servers: vec!["1.1.1.1".to_string()],
+                    dhcp_enabled: true,
+                }],
+                captured_at_utc: "2026-12-11T00:00:00Z".to_string(),
+            },
+        )
+        .unwrap();
+        assert!(stale_snap_path.is_file());
+
+        let recovered_state = AppState::new(state.resolved_paths.clone()).unwrap();
+        assert!(
+            !stale_snap_path.exists(),
+            "AppState::new must detect and restore stale NIC DNS snapshot from prior crash"
+        );
+        recovered_state.shutdown_all();
+        state.shutdown_all();
+    }
+
+    #[tokio::test]
+    async fn phase4_domain_d_dpapi_proxy_latency_site_certs_export_ca_and_retrust() {
+        use myenv_core::proxy_secrets::{
+            proxy_auth_secret_path, SaveProxyConfigRequest, PROXY_PASSWORD_PLACEHOLDER,
+        };
+        use myenv_core::ssl::{ROOT_CA_CERT_FILENAME, ROOT_CA_KEY_FILENAME};
+
+        let (_root_guard, state) = temp_app_state("myenv-p4-domain-d");
+
+        // 1. DPAPI proxy save & get (never plaintext on disk, PowerShell uses placeholder)
+        let saved_proxy = commands::phase4::exec_network_save_proxy_config(
+            &state,
+            SaveProxyConfigRequest {
+                http_proxy_url: "http://proxy.internal.local:8080".to_string(),
+                socks5_proxy_url: "socks5://127.0.0.1:1080".to_string(),
+                no_proxy: "localhost,127.0.0.1,.test".to_string(),
+                proxy_auth_enabled: true,
+                username: Some("devuser".to_string()),
+                password: Some("SuperSecretProxyPass#99".to_string()),
+                clear_credentials: Some(false),
+            },
+        )
+        .unwrap();
+        assert!(saved_proxy.has_stored_credentials);
+        assert!(saved_proxy.stored_via_dpapi);
+        assert!(saved_proxy
+            .powershell_snippet
+            .contains(PROXY_PASSWORD_PLACEHOLDER));
+        assert!(!saved_proxy
+            .powershell_snippet
+            .contains("SuperSecretProxyPass#99"));
+
+        let loaded_proxy = commands::phase4::exec_network_get_proxy_config(&state).unwrap();
+        assert_eq!(loaded_proxy.http_proxy_url, "http://proxy.internal.local:8080");
+        assert!(!loaded_proxy
+            .powershell_snippet
+            .contains("SuperSecretProxyPass#99"));
+
+        let settings_text =
+            fs::read_to_string(state.resolved_paths.data_dir.join("settings.json")).unwrap();
+        assert!(!settings_text.contains("SuperSecretProxyPass#99"));
+        let dpapi_blob = fs::read(proxy_auth_secret_path(&state.resolved_paths.data_dir)).unwrap();
+        assert!(!dpapi_blob
+            .windows("SuperSecretProxyPass#99".len())
+            .any(|w| w == b"SuperSecretProxyPass#99"));
+
+        // Clear proxy so direct loopback latency probe hits local EmbeddedHttpServer cleanly
+        commands::phase4::exec_network_save_proxy_config(
+            &state,
+            SaveProxyConfigRequest {
+                http_proxy_url: String::new(),
+                socks5_proxy_url: String::new(),
+                no_proxy: "localhost,127.0.0.1".to_string(),
+                proxy_auth_enabled: false,
+                username: None,
+                password: None,
+                clear_credentials: Some(true),
+            },
+        )
+        .unwrap();
+
+        // Reject arbitrary non-loopback plain HTTP latency probes (anti-SSRF)
+        let bad_target = commands::phase4::exec_network_test_proxy_latency(
+            &state,
+            Some("http://169.254.169.254/latest/meta-data".to_string()),
+        )
+        .await
+        .unwrap_err();
+        assert_eq!(bad_target.code, ErrorCode::ErrConfigSyntaxInvalid);
+
+        // Probe local loopback EmbeddedHttpServer on ephemeral port 0
+        let probe_root = state.resolved_paths.projects_dir.join("probe-www");
+        fs::create_dir_all(&probe_root).unwrap();
+        fs::write(probe_root.join("index.html"), b"ok").unwrap();
+        let http_st = commands::phase4::exec_services_embedded_http_control(
+            &state,
+            "start".to_string(),
+            Some(probe_root.to_string_lossy().into_owned()),
+            Some(0),
+            Some(false),
+        )
+        .await
+        .unwrap();
+        let latency = commands::phase4::exec_network_test_proxy_latency(
+            &state,
+            Some(format!("http://127.0.0.1:{}/", http_st.port)),
+        )
+        .await
+        .unwrap();
+        assert!(latency.reachable);
+        assert_eq!(latency.status_code, Some(200));
+        let _ = commands::phase4::exec_services_embedded_http_control(
+            &state,
+            "stop".to_string(),
+            None,
+            None,
+            None,
+        )
+        .await
+        .unwrap();
+
+        // 2. Site cert reissue & inventory
+        let renewed = commands::phase4::exec_network_reissue_site_certs(
+            &state,
+            Some(vec!["shop.test".to_string(), "api.test".to_string()]),
+        )
+        .await
+        .unwrap();
+        assert_eq!(renewed.renewed_count, 2);
+        assert!(renewed.failed_domains.is_empty());
+        assert_eq!(renewed.certs.len(), 2);
+
+        let listed_certs = commands::phase4::exec_network_list_site_certs(&state).unwrap();
+        assert_eq!(listed_certs.len(), 2);
+
+        // 3. Root CA export copies ONLY MyEnv-Root-CA.crt and NEVER MyEnv-Root-CA.key
+        let export_dir = state.resolved_paths.data_dir.join("ca-export-out");
+        let export = commands::phase4::exec_network_export_root_ca(
+            &state,
+            Some(export_dir.to_string_lossy().into_owned()),
+        )
+        .unwrap();
+        assert!(export_dir.join(ROOT_CA_CERT_FILENAME).is_file());
+        assert!(
+            !export_dir.join(ROOT_CA_KEY_FILENAME).exists(),
+            "Root CA private key must NEVER be exported"
+        );
+        assert_eq!(export.sha256_thumbprint.len(), 64);
+
+        // 4. Retrust all runtimes builds combined CA bundle and losslessly patches managed php.ini
+        let php_dir = state
+            .resolved_paths
+            .data_dir
+            .join("services")
+            .join("php")
+            .join("8.4.5");
+        fs::create_dir_all(&php_dir).unwrap();
+        fs::write(
+            php_dir.join("php.ini"),
+            "; Keep user comment\r\n[PHP]\r\nmemory_limit = 512M\r\n",
+        )
+        .unwrap();
+
+        let retrust = commands::phase4::exec_network_retrust_all_runtimes(&state)
+            .await
+            .unwrap();
+        assert!(std::path::Path::new(&retrust.combined_bundle_path).is_file());
+        assert!(retrust.matrix.root_ca_exists);
+        assert_eq!(retrust.matrix.runtimes.len(), 6);
+        assert!(retrust
+            .updated_runtimes
+            .contains(&"php_openssl_cafile".to_string()));
+
+        let patched_php_ini = fs::read_to_string(php_dir.join("php.ini")).unwrap();
+        assert!(patched_php_ini.contains("; Keep user comment"));
+        assert!(patched_php_ini.contains("myenv-combined-ca-bundle.pem"));
+
         state.shutdown_all();
     }
 }

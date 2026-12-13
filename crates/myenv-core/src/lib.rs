@@ -10,6 +10,8 @@ pub mod myenv_project;
 pub mod nic_dns;
 pub mod paths;
 pub mod platform;
+pub mod proxy_secrets;
+pub mod qr;
 pub mod ssl;
 pub mod vhost;
 
@@ -43,9 +45,12 @@ pub use environment::{
 };
 pub use error::{ErrorCode, MyEnvError, MyEnvResult};
 pub use hosts::{
-    apply_managed_hosts_atomic, parse_hosts_content, read_hosts_file,
-    render_hosts_with_managed_block, validate_host_entry, HostsDocument, ManagedHostEntry,
-    HOSTS_BEGIN_MARKER, HOSTS_END_MARKER,
+    apply_hosts_atomic, apply_managed_hosts_atomic, delete_hosts_profile, get_hosts_profile,
+    hosts_profiles_dir, list_hosts_profiles, parse_hosts_content, read_hosts_file,
+    render_hosts_with_custom_and_managed, render_hosts_with_managed_block, save_hosts_profile,
+    validate_host_entry, validate_hosts_profile_id, FlushDnsResult, HostsDocument,
+    HostsProfileRecord, HostsSaveResult, ManagedHostEntry, SaveHostsProfileRequest,
+    SaveHostsRequest, HOSTS_BEGIN_MARKER, HOSTS_END_MARKER, HOSTS_PROFILES_DIR_NAME,
 };
 pub use myenv_project::{
     merge_project_configs, sync_project_config, validate_project_config, MyEnvProjectConfig,
@@ -63,9 +68,26 @@ pub use paths::{
     DataDirSource, MyEnvPaths, ResolvedDataDir,
 };
 pub use platform::{NonShellCommand, OsPlatform, WindowsPlatform};
+pub use proxy_secrets::{
+    build_proxy_config_view, build_proxy_powershell_snippet, delete_tunnel_token,
+    list_saved_tunnel_profiles, load_proxy_config_view, load_proxy_credentials, load_tunnel_token,
+    protect_user_bytes, proxy_auth_secret_path, proxy_config_meta_path, redact_proxy_url,
+    save_proxy_config, save_tunnel_token, secrets_dir, tunnel_token_secret_path,
+    unprotect_user_bytes, validate_no_proxy, validate_proxy_url, validate_tunnel_profile_name,
+    ProxyConfigView, ProxyCredentials, ProxyLatencyResult, SaveProxyConfigRequest,
+    SavedTunnelTokenInfo, DEFAULT_NO_PROXY, DPAPI_PROXY_AUTH_ENTROPY, DPAPI_TUNNEL_TOKEN_ENTROPY,
+    MAX_TUNNEL_PROFILE_NAME_LEN, PROXY_AUTH_SECRET_FILENAME, PROXY_CONFIG_FILENAME,
+    PROXY_PASSWORD_PLACEHOLDER, SECRETS_DIR_NAME,
+};
+pub use qr::{
+    generate_qr_svg, generate_qr_svg_with_quiet_zone, QrSvgResult, DEFAULT_QR_QUIET_ZONE_MODULES,
+    MAX_QR_CONTENT_BYTES, MIN_QR_QUIET_ZONE_MODULES, QR_DARK_COLOR, QR_LIGHT_COLOR,
+};
 pub use ssl::{
-    inspect_ca_trust_matrix, CaRuntimeId, CaRuntimeStatus, CaTrustMatrix, CaTrustState, RootCaInfo,
-    SiteCertInfo, SslManager, ROOT_CA_CERT_FILENAME, ROOT_CA_COMMON_NAME, ROOT_CA_KEY_FILENAME,
+    export_root_ca_cert, inspect_ca_trust_matrix, list_site_certs, CaRuntimeId, CaRuntimeStatus,
+    CaTrustMatrix, CaTrustState, RenewAllCertsResult, RetrustRuntimesResult, RootCaExportResult,
+    RootCaInfo, SiteCertInfo, SiteCertInventoryItem, SslManager, CERT_EXPIRING_SOON_DAYS,
+    ROOT_CA_CERT_FILENAME, ROOT_CA_COMMON_NAME, ROOT_CA_KEY_FILENAME,
 };
 pub use vhost::{
     build_rewrite_rules, detect_variables_used, load_vhost_template, remove_vhost_files,

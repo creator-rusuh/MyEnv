@@ -1,5 +1,6 @@
 pub mod phase2;
 pub mod phase3;
+pub mod phase4;
 
 pub use phase2::{
     pty_kill, pty_resize, pty_spawn, pty_write, services_diagnose_conflicts,
@@ -29,6 +30,19 @@ pub use phase3::{
     tray_quit_app, tray_set_style, tray_show_main_window, DashboardActionKind,
     DashboardActionResult, DashboardServiceNode, DashboardTopologySnapshot,
     SecondaryRuntimeSummary,
+};
+pub use phase4::{
+    network_apply_hosts_profile, network_check_site_exposure, network_delete_hosts_profile,
+    network_dns_status, network_export_root_ca, network_flush_dns, network_generate_qr_svg,
+    network_get_proxy_config, network_list_hosts_profiles, network_list_site_certs,
+    network_list_tunnels, network_reissue_site_certs, network_restore_nic_dns,
+    network_retrust_all_runtimes, network_save_hosts_entries, network_save_hosts_profile,
+    network_save_proxy_config, network_save_tunnel_token, network_start_cloudflare_tunnel,
+    network_stop_all_tunnels, network_stop_tunnel, network_test_proxy_latency,
+    network_toggle_local_dns, network_tunnel_stream_subscribe, services_control_custom_module,
+    services_delete_custom_module, services_embedded_ftp_control, services_embedded_ftp_status,
+    services_embedded_http_control, services_embedded_http_status, services_list_bundled_tools,
+    services_list_custom_modules, services_upsert_custom_module,
 };
 
 use crate::AppState;

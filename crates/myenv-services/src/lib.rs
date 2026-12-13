@@ -1,7 +1,11 @@
 pub mod core_drivers;
+pub mod custom_modules;
 pub mod database_manager;
 pub mod downloader;
 pub mod driver;
+pub mod embedded_dns;
+pub mod embedded_ftp;
+pub mod embedded_http;
 pub mod manifest;
 pub mod php_extensions;
 pub mod port_inspector;
@@ -10,6 +14,7 @@ pub mod service_manager;
 pub mod site_orchestrator;
 pub mod startup_groups;
 pub mod supervisor;
+pub mod tunnel_manager;
 
 pub use core_drivers::{
     build_all_drivers, build_config_precheck_command, build_db_init_command, build_php_pool_specs,
@@ -17,10 +22,28 @@ pub use core_drivers::{
     check_data_dir_init_guard, config_format_for_service, config_path_for_service, db_data_dir,
     db_major_series, db_named_pipe_path, db_named_pipe_socket_name, detect_php_companion_tools,
     generate_default_config_content, is_mongo_rs0_enabled, is_phase2_core_service,
-    mongo_rs0_config_path, parse_node_version_file, service_install_dir, validate_service_segment,
-    visual_config_schema_for_service, write_mongo_rs0_enabled, CoreServiceDriver,
-    PhpCompanionTools, PhpPoolCommandSpec, DEFAULT_PHP_FCGI_WORKERS, MAX_PHP_FCGI_WORKERS,
-    MIN_PHP_FCGI_WORKERS, MONGO_RS0_CONFIG_FILENAME, PHASE2_CORE_SERVICE_IDS,
+    list_bundled_tools, mongo_rs0_config_path, parse_node_version_file, resolve_erlang_home,
+    resolve_managed_node_exe, service_install_dir, validate_service_segment,
+    visual_config_schema_for_service, write_mongo_rs0_enabled, BundledToolStatus,
+    CoreServiceDriver, PhpCompanionTools, PhpPoolCommandSpec, ALL_BUILTIN_SERVICE_IDS,
+    DEFAULT_PHP_FCGI_WORKERS, MAX_PHP_FCGI_WORKERS, MIN_PHP_FCGI_WORKERS,
+    MONGO_RS0_CONFIG_FILENAME, PHASE2_CORE_SERVICE_IDS,
+};
+pub use custom_modules::{
+    control_custom_module, delete_custom_module, get_custom_module, list_custom_modules,
+    upsert_custom_module, validate_custom_module_executable,
+    validate_custom_module_healthcheck_url, validate_custom_module_id, CustomModuleAction,
+    CustomModuleControlResult, CustomModuleRecord, CustomModuleRunMode, CustomModuleRuntimeState,
+    UpsertCustomModuleRequest,
+};
+pub use embedded_dns::{
+    arm_nic_dns_snapshot, matches_wildcard_tld, nic_dns_snapshot_path, restore_nic_dns_snapshot,
+    validate_dns_tld, DnsQueryLogEntry, DnsQuerySource, EmbeddedDnsServer, EmbeddedDnsStatus,
+    DEFAULT_DNS_TLD, MAX_EMBEDDED_DNS_LOGS, NIC_DNS_SNAPSHOT_FILENAME,
+};
+pub use embedded_ftp::{EmbeddedFtpServer, EmbeddedFtpStatus, MAX_EMBEDDED_FTP_LOGS};
+pub use embedded_http::{
+    EmbeddedHttpLogEntry, EmbeddedHttpServer, EmbeddedHttpStatus, MAX_EMBEDDED_HTTP_LOGS,
 };
 pub use database_manager::{
     build_engine_dsn, is_system_database, validate_database_name, AdminUiKind,
@@ -76,3 +99,10 @@ pub use startup_groups::{
     DEFAULT_STARTUP_GROUP_NAME,
 };
 pub use supervisor::{is_pid_running, ProcessSupervisor, SupervisedProcessInfo};
+pub use tunnel_manager::{
+    check_site_exposure, parse_and_validate_loopback_tunnel_url, parse_trycloudflare_url,
+    redact_tunnel_secrets, resolve_cloudflared_binary, ShareProvider, StartTunnelRequest,
+    TunnelExposureCheck, TunnelLogEvent, TunnelLogStream, TunnelManager, TunnelMode,
+    TunnelSessionRecord, TunnelState, BLOCKED_TUNNEL_PORTS, DEFAULT_QUICK_TUNNEL_EXPIRY_MINUTES,
+    MAX_TUNNEL_LOG_LINES, TUNNEL_BROADCAST_CAPACITY,
+};

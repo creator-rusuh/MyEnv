@@ -1,4 +1,5 @@
 use crate::error::{ErrorCode, MyEnvError, MyEnvResult};
+use crate::paths::{is_metadata_reparse_or_symlink, validate_local_path_no_reparse};
 use crate::{new_uuid_v4, utc_now_rfc3339};
 use rcgen::{
     BasicConstraints, CertificateParams, DistinguishedName, DnType, ExtendedKeyUsagePurpose,
@@ -24,6 +25,8 @@ pub const ROOT_CA_KEY_FILENAME: &str = "MyEnv-Root-CA.key";
 
 const ROOT_CA_VALIDITY_DAYS: i64 = 3650; // 10 years
 const LEAF_CERT_VALIDITY_DAYS: i64 = 397; // Modern browser-compliant leaf validity
+/// Leaf certificates within this window are flagged `isExpiringSoon = true`.
+pub const CERT_EXPIRING_SOON_DAYS: i64 = 30;
 
 /// Metadata describing MyEnv's persistent local Root CA certificate and key.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -46,6 +49,51 @@ pub struct SiteCertInfo {
     pub sans: Vec<String>,
     pub sha256_thumbprint: String,
     pub not_after_utc: String,
+}
+
+/// Inventory row returned by `list_site_certs` / `network_list_site_certs` (`phase4_ipc_contract.md §4.1`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SiteCertInventoryItem {
+    pub domain: String,
+    pub cert_path: String,
+    pub key_path: String,
+    pub sans: Vec<String>,
+    pub sha256_thumbprint: String,
+    pub not_after_utc: String,
+    pub days_remaining: i64,
+    pub is_expiring_soon: bool,
+}
+
+/// Batch certificate renewal summary (`phase4_ipc_contract.md §4.1`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RenewAllCertsResult {
+    pub renewed_count: usize,
+    pub failed_domains: Vec<String>,
+    pub certs: Vec<SiteCertInventoryItem>,
+    pub message: String,
+}
+
+/// Result returned when exporting ONLY the public `MyEnv-Root-CA.crt` certificate (`phase4_ipc_contract.md §4.1`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RootCaExportResult {
+    pub source_path: String,
+    pub exported_path: String,
+    pub sha256_thumbprint: String,
+    pub message: String,
+}
+
+/// Summary returned when re-trusting all runtimes in the CA Trust Matrix (`phase4_ipc_contract.md §4.1`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RetrustRuntimesResult {
+    pub updated_runtimes: Vec<String>,
+    pub pending_elevation_runtimes: Vec<String>,
+    pub combined_bundle_path: String,
+    pub matrix: CaTrustMatrix,
+    pub message: String,
 }
 
 /// All 6 runtimes tracked by MyEnv's Multi-Runtime Local CA Trust Matrix (`PRD.md §4.5`, `35`).
@@ -206,7 +254,31 @@ impl SslManager {
         out_path: &Path,
     ) -> MyEnvResult<PathBuf> {
         let _guard = self.lock_queue();
-        build_combined_ca_bundle_locked(extra_pem_sources, root_ca_path, out_path)
+        let (path, _count) =
+            build_combined_ca_bundle_locked(extra_pem_sources, &[], root_ca_path, out_path, 1)?;
+        Ok(path)
+    }
+
+    /// Builds a deduplicated combined PEM CA bundle from `extra_pem_sources`, raw `extra_pem_blobs`
+    /// (e.g., Windows Trusted Root Store public CAs), and `root_ca_path`, enforcing that the
+    /// resulting bundle contains at least `min_certificates` unique X.509 certificates BEFORE
+    /// atomically replacing `out_path`.
+    pub fn build_combined_ca_bundle_with_pem(
+        &self,
+        extra_pem_sources: &[PathBuf],
+        extra_pem_blobs: &[&[u8]],
+        root_ca_path: &Path,
+        out_path: &Path,
+        min_certificates: usize,
+    ) -> MyEnvResult<(PathBuf, usize)> {
+        let _guard = self.lock_queue();
+        build_combined_ca_bundle_locked(
+            extra_pem_sources,
+            extra_pem_blobs,
+            root_ca_path,
+            out_path,
+            min_certificates,
+        )
     }
 
     /// Async-friendly wrapper around [`Self::build_combined_ca_bundle`].
@@ -232,16 +304,21 @@ impl SslManager {
 }
 
 fn ensure_root_ca_locked(certs_dir: &Path) -> MyEnvResult<RootCaInfo> {
+    validate_local_path_no_reparse(certs_dir)?;
     let ca_dir = certs_dir.join("ca");
+    validate_local_path_no_reparse(&ca_dir)?;
     fs::create_dir_all(&ca_dir).map_err(|e| {
         MyEnvError::from_io(
             format!("Failed creating Root CA directory {}", ca_dir.display()),
             e,
         )
     })?;
+    validate_local_path_no_reparse(&ca_dir)?;
 
     let cert_path = ca_dir.join(ROOT_CA_CERT_FILENAME);
     let key_path = ca_dir.join(ROOT_CA_KEY_FILENAME);
+    validate_local_path_no_reparse(&cert_path)?;
+    validate_local_path_no_reparse(&key_path)?;
 
     if cert_path.is_file() && key_path.is_file() {
         if let Ok(existing) = try_load_valid_root_ca(&cert_path, &key_path) {
@@ -479,9 +556,14 @@ fn issue_site_cert_locked(
 
 fn build_combined_ca_bundle_locked(
     extra_pem_sources: &[PathBuf],
+    extra_pem_blobs: &[&[u8]],
     root_ca_path: &Path,
     out_path: &Path,
-) -> MyEnvResult<PathBuf> {
+    min_certificates: usize,
+) -> MyEnvResult<(PathBuf, usize)> {
+    validate_local_path_no_reparse(root_ca_path)?;
+    validate_local_path_no_reparse(out_path)?;
+
     if !root_ca_path.is_file() {
         return Err(MyEnvError::new(
             ErrorCode::ErrConfigSyntaxInvalid,
@@ -495,11 +577,26 @@ fn build_combined_ca_bundle_locked(
     let mut seen_fingerprints: HashSet<String> = HashSet::new();
     let mut bundle_chunks: Vec<String> = Vec::new();
 
-    // Include existing extra PEM sources first (e.g. Mozilla cacert.pem), then append MyEnv Root CA.
+    // Include raw in-memory PEM blobs first (e.g. Windows System Root Store public CAs).
+    for blob in extra_pem_blobs {
+        if blob.is_empty() {
+            continue;
+        }
+        let raw = std::str::from_utf8(blob).map_err(|e| {
+            MyEnvError::new(
+                ErrorCode::ErrConfigSyntaxInvalid,
+                format!("Extra PEM CA blob is not valid UTF-8: {e}"),
+            )
+        })?;
+        append_unique_cert_pems(raw, &mut seen_fingerprints, &mut bundle_chunks)?;
+    }
+
+    // Include existing extra PEM file sources next (e.g. Mozilla cacert.pem).
     for source in extra_pem_sources {
         if !source.is_file() {
             continue;
         }
+        validate_local_path_no_reparse(source)?;
         let raw = fs::read_to_string(source).map_err(|e| {
             MyEnvError::from_io(
                 format!("Failed reading PEM source {}", source.display()),
@@ -509,6 +606,7 @@ fn build_combined_ca_bundle_locked(
         append_unique_cert_pems(&raw, &mut seen_fingerprints, &mut bundle_chunks)?;
     }
 
+    // Finally append MyEnv Root CA (deduplicated by SHA-256 thumbprint).
     let root_raw = fs::read_to_string(root_ca_path).map_err(|e| {
         MyEnvError::from_io(
             format!("Failed reading Root CA PEM {}", root_ca_path.display()),
@@ -526,13 +624,185 @@ fn build_combined_ca_bundle_locked(
         ));
     }
 
+    let cert_count = bundle_chunks.len();
+    if cert_count < min_certificates {
+        return Err(MyEnvError::new(
+            ErrorCode::ErrConfigSyntaxInvalid,
+            format!(
+                "Combined CA bundle invariant failed: expected at least {min_certificates} unique certificates (public root CAs + MyEnv Root CA), got {cert_count}; refusing to overwrite '{}'",
+                out_path.display()
+            ),
+        )
+        .with_hint("Ensure Windows System Root Store or an upstream cacert.pem is accessible before re-trusting runtimes."));
+    }
+
     let mut combined = bundle_chunks.join("\n");
     if !combined.ends_with('\n') {
         combined.push('\n');
     }
 
     write_file_atomic(out_path, combined.as_bytes())?;
-    Ok(out_path.to_path_buf())
+    Ok((out_path.to_path_buf(), cert_count))
+}
+
+/// Extracts all currently valid public trusted root CA certificates from the Windows Trusted Root
+/// Certification Authorities store (`ROOT`) as concatenated PEM blocks, filtering out any existing
+/// MyEnv Local Development Root CA to avoid duplicates.
+#[cfg(windows)]
+pub fn export_windows_system_root_cas_pem() -> MyEnvResult<Vec<u8>> {
+    use std::ffi::c_void;
+    use std::ptr;
+    use windows_sys::Win32::Security::Cryptography::{
+        CertCloseStore, CertEnumCertificatesInStore, CertFreeCertificateContext, CertOpenStore,
+        CertOpenSystemStoreW, CERT_CONTEXT, CERT_STORE_OPEN_EXISTING_FLAG,
+        CERT_STORE_PROV_SYSTEM_W, CERT_STORE_READONLY_FLAG, CERT_SYSTEM_STORE_LOCAL_MACHINE,
+        HCERTSTORE,
+    };
+
+    struct CertStoreGuard(HCERTSTORE);
+    impl Drop for CertStoreGuard {
+        fn drop(&mut self) {
+            if !self.0.is_null() {
+                // SAFETY: `self.0` is an exclusively owned `HCERTSTORE`.
+                unsafe {
+                    CertCloseStore(self.0, 0);
+                }
+                self.0 = ptr::null_mut();
+            }
+        }
+    }
+
+    struct CertContextGuard(*const CERT_CONTEXT);
+    impl CertContextGuard {
+        fn advance(&mut self, store: HCERTSTORE) -> bool {
+            let prev = std::mem::replace(&mut self.0, ptr::null());
+            // SAFETY: `CertEnumCertificatesInStore` frees `prev` and returns the next context.
+            self.0 = unsafe { CertEnumCertificatesInStore(store, prev) };
+            !self.0.is_null()
+        }
+
+        fn as_ref(&self) -> Option<&CERT_CONTEXT> {
+            if self.0.is_null() {
+                None
+            } else {
+                // SAFETY: `self.0` is a live `CERT_CONTEXT` returned by CryptoAPI.
+                Some(unsafe { &*self.0 })
+            }
+        }
+    }
+    impl Drop for CertContextGuard {
+        fn drop(&mut self) {
+            if !self.0.is_null() {
+                // SAFETY: Frees an unconsumed certificate context on early exit.
+                unsafe {
+                    CertFreeCertificateContext(self.0);
+                }
+                self.0 = ptr::null();
+            }
+        }
+    }
+
+    let now_ts = current_offset_datetime().unix_timestamp();
+    let store_name: Vec<u16> = "ROOT\0".encode_utf16().collect();
+    let mut seen_fingerprints: HashSet<String> = HashSet::new();
+    let mut pem_chunks: Vec<String> = Vec::new();
+
+    let mut harvest_store = |raw_store: HCERTSTORE| {
+        if raw_store.is_null() {
+            return;
+        }
+        let store = CertStoreGuard(raw_store);
+        let mut ctx = CertContextGuard(ptr::null());
+        while ctx.advance(store.0) {
+            let Some(cert_ref) = ctx.as_ref() else {
+                continue;
+            };
+            if cert_ref.pbCertEncoded.is_null() || cert_ref.cbCertEncoded == 0 {
+                continue;
+            }
+            // SAFETY: CryptoAPI guarantees `pbCertEncoded` points to `cbCertEncoded` DER bytes.
+            let der = unsafe {
+                std::slice::from_raw_parts(
+                    cert_ref.pbCertEncoded,
+                    cert_ref.cbCertEncoded as usize,
+                )
+            };
+            let Ok((_, parsed)) = x509_parser::parse_x509_certificate(der) else {
+                continue;
+            };
+            // Skip expired certificates so combined bundle stays clean.
+            if parsed.validity().not_after.timestamp() <= now_ts {
+                continue;
+            }
+            // Filter out any existing MyEnv Local Development Root CA to avoid duplicates.
+            let is_myenv_ca = parsed
+                .subject()
+                .iter_common_name()
+                .filter_map(|attr| attr.as_str().ok())
+                .any(|cn| cn == ROOT_CA_COMMON_NAME);
+            if is_myenv_ca {
+                continue;
+            }
+            let fp = sha256_hex_upper(der);
+            if seen_fingerprints.insert(fp) {
+                let block = pem::Pem::new("CERTIFICATE", der.to_vec());
+                pem_chunks.push(pem::encode(&block).trim_end().to_string());
+            }
+        }
+    };
+
+    // Primary: Win32 CertOpenSystemStoreW(0, "ROOT") (CurrentUser + enterprise/machine inherited roots).
+    // SAFETY: Read-only enumeration of the Windows ROOT certificate store.
+    let system_store = unsafe { CertOpenSystemStoreW(0, store_name.as_ptr()) };
+    harvest_store(system_store);
+
+    // Supplement: LocalMachine\ROOT explicitly in read-only mode to ensure full machine root coverage.
+    let lm_flags =
+        CERT_SYSTEM_STORE_LOCAL_MACHINE | CERT_STORE_READONLY_FLAG | CERT_STORE_OPEN_EXISTING_FLAG;
+    // SAFETY: Pure read-only CryptoAPI store open with null-terminated UTF-16 "ROOT".
+    let lm_store = unsafe {
+        CertOpenStore(
+            CERT_STORE_PROV_SYSTEM_W,
+            0,
+            0,
+            lm_flags,
+            store_name.as_ptr().cast::<c_void>(),
+        )
+    };
+    harvest_store(lm_store);
+
+    if pem_chunks.is_empty() {
+        return Err(MyEnvError::internal(
+            "Windows Trusted Root Store yielded 0 valid public root CA certificates",
+        ));
+    }
+
+    let mut out = pem_chunks.join("\n");
+    out.push('\n');
+    Ok(out.into_bytes())
+}
+
+/// Non-Windows fallback reading standard OS trust bundle paths.
+#[cfg(not(windows))]
+pub fn export_windows_system_root_cas_pem() -> MyEnvResult<Vec<u8>> {
+    for candidate in [
+        "/etc/ssl/certs/ca-certificates.crt",
+        "/etc/pki/tls/certs/ca-bundle.crt",
+        "/etc/ssl/cert.pem",
+    ] {
+        let p = Path::new(candidate);
+        if p.is_file() {
+            let bytes = fs::read(p).map_err(|e| {
+                MyEnvError::from_io(format!("Failed reading system CA bundle {}", p.display()), e)
+            })?;
+            if !bytes.is_empty() {
+                return Ok(bytes);
+            }
+        }
+    }
+    Err(MyEnvError::internal(
+        "No system root CA bundle found on this platform",
+    ))
 }
 
 fn append_unique_cert_pems(
@@ -582,6 +852,261 @@ pub fn verify_x509_ca_certificate_der(der: &[u8]) -> MyEnvResult<()> {
         ));
     }
     Ok(())
+}
+
+/// Scans `<certs_dir>\sites\` for issued leaf certificates and parses X.509 metadata (`sans`,
+/// `sha256_thumbprint`, `not_after_utc`, `days_remaining`, `is_expiring_soon`) via `x509-parser`.
+pub fn list_site_certs(certs_dir: &Path) -> MyEnvResult<Vec<SiteCertInventoryItem>> {
+    let sites_dir = certs_dir.join("sites");
+    validate_local_path_no_reparse(&sites_dir)?;
+
+    if !sites_dir.is_dir() {
+        return Ok(Vec::new());
+    }
+
+    let now_ts = current_offset_datetime().unix_timestamp();
+    let entries = fs::read_dir(&sites_dir).map_err(|e| {
+        MyEnvError::from_io(
+            format!("Failed reading site certificates directory {}", sites_dir.display()),
+            e,
+        )
+    })?;
+
+    let mut items = Vec::new();
+    for entry in entries.flatten() {
+        let path = entry.path();
+        let Ok(meta) = fs::symlink_metadata(&path) else {
+            continue;
+        };
+        if is_metadata_reparse_or_symlink(&meta) {
+            continue;
+        }
+
+        let (cert_path, key_path, fallback_domain) = if meta.is_file() {
+            let ext = path
+                .extension()
+                .and_then(|e| e.to_str())
+                .map(str::to_ascii_lowercase);
+            if !matches!(ext.as_deref(), Some("crt" | "pem")) {
+                continue;
+            }
+            let Some(stem) = path.file_stem().and_then(|s| s.to_str()) else {
+                continue;
+            };
+            (
+                path.clone(),
+                sites_dir.join(format!("{stem}.key")),
+                stem.to_string(),
+            )
+        } else if meta.is_dir() {
+            let Some(dir_name) = path.file_name().and_then(|s| s.to_str()) else {
+                continue;
+            };
+            let cert_pem = path.join("cert.pem");
+            let cert_crt = path.join("cert.crt");
+            let chosen_cert = if cert_pem.is_file() {
+                cert_pem
+            } else if cert_crt.is_file() {
+                cert_crt
+            } else {
+                continue;
+            };
+            let Ok(cert_meta) = fs::symlink_metadata(&chosen_cert) else {
+                continue;
+            };
+            if is_metadata_reparse_or_symlink(&cert_meta) {
+                continue;
+            }
+            let chosen_key = if path.join("key.pem").is_file() {
+                path.join("key.pem")
+            } else {
+                path.join("key.key")
+            };
+            (chosen_cert, chosen_key, dir_name.to_string())
+        } else {
+            continue;
+        };
+
+        if let Ok(item) =
+            parse_site_cert_inventory_item(&cert_path, &key_path, &fallback_domain, now_ts)
+        {
+            items.push(item);
+        }
+    }
+
+    items.sort_by(|a, b| a.domain.cmp(&b.domain));
+    Ok(items)
+}
+
+fn parse_site_cert_inventory_item(
+    cert_path: &Path,
+    key_path: &Path,
+    fallback_domain: &str,
+    now_ts: i64,
+) -> MyEnvResult<SiteCertInventoryItem> {
+    use x509_parser::extensions::{GeneralName, ParsedExtension};
+
+    let raw_pem = fs::read_to_string(cert_path).map_err(|e| {
+        MyEnvError::from_io(
+            format!("Failed reading site certificate {}", cert_path.display()),
+            e,
+        )
+    })?;
+    let parsed_pem = pem::parse(&raw_pem).map_err(|e| {
+        MyEnvError::new(
+            ErrorCode::ErrConfigSyntaxInvalid,
+            format!("Malformed site certificate PEM '{}': {e}", cert_path.display()),
+        )
+    })?;
+    if !parsed_pem.tag().eq_ignore_ascii_case("CERTIFICATE") {
+        return Err(MyEnvError::new(
+            ErrorCode::ErrConfigSyntaxInvalid,
+            format!("File '{}' is not a CERTIFICATE PEM block", cert_path.display()),
+        ));
+    }
+
+    let der = parsed_pem.contents();
+    let (_, x509) = x509_parser::parse_x509_certificate(der).map_err(|e| {
+        MyEnvError::new(
+            ErrorCode::ErrConfigSyntaxInvalid,
+            format!("Failed parsing site X.509 certificate '{}': {e}", cert_path.display()),
+        )
+    })?;
+
+    let mut sans = Vec::new();
+    let mut seen = HashSet::new();
+    for ext in x509.iter_extensions() {
+        if let ParsedExtension::SubjectAlternativeName(san) = ext.parsed_extension() {
+            for name in &san.general_names {
+                let candidate = match name {
+                    GeneralName::DNSName(d) => Some((*d).to_string()),
+                    GeneralName::IPAddress(bytes) if bytes.len() == 4 => Some(format!(
+                        "{}.{}.{}.{}",
+                        bytes[0], bytes[1], bytes[2], bytes[3]
+                    )),
+                    GeneralName::IPAddress(bytes) if bytes.len() == 16 => {
+                        let arr: [u8; 16] = (*bytes).try_into().unwrap_or([0; 16]);
+                        Some(std::net::Ipv6Addr::from(arr).to_string())
+                    }
+                    _ => None,
+                };
+                if let Some(val) = candidate {
+                    if seen.insert(val.to_ascii_lowercase()) {
+                        sans.push(val);
+                    }
+                }
+            }
+        }
+    }
+
+    let domain = x509
+        .subject()
+        .iter_common_name()
+        .filter_map(|a| a.as_str().ok())
+        .next()
+        .filter(|cn| !cn.trim().is_empty())
+        .unwrap_or(fallback_domain)
+        .to_string();
+
+    let not_after_ts = x509.validity().not_after.timestamp();
+    let not_after_dt = OffsetDateTime::from_unix_timestamp(not_after_ts)
+        .unwrap_or_else(|_| current_offset_datetime());
+    let days_remaining = (not_after_ts - now_ts).div_euclid(86_400);
+
+    Ok(SiteCertInventoryItem {
+        domain,
+        cert_path: cert_path.to_string_lossy().into_owned(),
+        key_path: key_path.to_string_lossy().into_owned(),
+        sans,
+        sha256_thumbprint: sha256_hex_upper(der),
+        not_after_utc: format_offset_datetime_rfc3339(not_after_dt),
+        days_remaining,
+        is_expiring_soon: days_remaining <= CERT_EXPIRING_SOON_DAYS,
+    })
+}
+
+/// Exports ONLY the public `MyEnv-Root-CA.crt` certificate (NEVER `MyEnv-Root-CA.key`) into a
+/// validated non-reparse `dest_dir`.
+pub fn export_root_ca_cert(certs_dir: &Path, dest_dir: &Path) -> MyEnvResult<RootCaExportResult> {
+    validate_local_path_no_reparse(certs_dir)?;
+    validate_local_path_no_reparse(dest_dir)?;
+
+    let source_path = certs_dir.join("ca").join(ROOT_CA_CERT_FILENAME);
+    validate_local_path_no_reparse(&source_path)?;
+
+    let source_meta = fs::symlink_metadata(&source_path).map_err(|e| {
+        MyEnvError::new(
+            ErrorCode::ErrConfigSyntaxInvalid,
+            format!(
+                "MyEnv Root CA public certificate not found at '{}': {e}",
+                source_path.display()
+            ),
+        )
+        .with_hint("Generate or ensure the MyEnv Local Root CA first before exporting.")
+    })?;
+    if !source_meta.is_file() || is_metadata_reparse_or_symlink(&source_meta) {
+        return Err(MyEnvError::new(
+            ErrorCode::ErrPathOutsideAllowlist,
+            format!(
+                "Root CA certificate path '{}' is not a regular non-reparse file",
+                source_path.display()
+            ),
+        ));
+    }
+
+    let raw_pem = fs::read_to_string(&source_path).map_err(|e| {
+        MyEnvError::from_io(
+            format!("Failed reading Root CA certificate {}", source_path.display()),
+            e,
+        )
+    })?;
+
+    // Defense-in-depth: refuse to ever export anything containing private key PEM headers.
+    if raw_pem.to_ascii_uppercase().contains("PRIVATE KEY") {
+        return Err(MyEnvError::new(
+            ErrorCode::ErrConfigSyntaxInvalid,
+            "Refusing to export file containing private key material; only public certificates may be exported",
+        ));
+    }
+
+    let blocks = pem::parse_many(&raw_pem).map_err(|e| {
+        MyEnvError::new(
+            ErrorCode::ErrConfigSyntaxInvalid,
+            format!("Malformed Root CA PEM certificate: {e}"),
+        )
+    })?;
+    if blocks.len() != 1 || !blocks[0].tag().eq_ignore_ascii_case("CERTIFICATE") {
+        return Err(MyEnvError::new(
+            ErrorCode::ErrConfigSyntaxInvalid,
+            "Root CA export source must contain exactly one public CERTIFICATE PEM block",
+        ));
+    }
+
+    let der = blocks[0].contents();
+    verify_x509_ca_certificate_der(der)?;
+    let sha256_thumbprint = sha256_hex_upper(der);
+
+    fs::create_dir_all(dest_dir).map_err(|e| {
+        MyEnvError::from_io(
+            format!("Failed creating Root CA export destination {}", dest_dir.display()),
+            e,
+        )
+    })?;
+    validate_local_path_no_reparse(dest_dir)?;
+
+    let exported_path = dest_dir.join(ROOT_CA_CERT_FILENAME);
+    validate_local_path_no_reparse(&exported_path)?;
+    write_file_atomic(&exported_path, raw_pem.as_bytes())?;
+
+    Ok(RootCaExportResult {
+        source_path: source_path.to_string_lossy().into_owned(),
+        exported_path: exported_path.to_string_lossy().into_owned(),
+        sha256_thumbprint,
+        message: format!(
+            "Exported public Root CA certificate '{}' (private key remained protected in DataDir).",
+            exported_path.display()
+        ),
+    })
 }
 
 fn is_windows_reserved_device_name(label: &str) -> bool {
@@ -679,7 +1204,8 @@ fn validate_san_value(san: &str) -> MyEnvResult<()> {
 }
 
 #[cfg(windows)]
-fn apply_owner_only_ntfs_dacl(path: &Path) -> MyEnvResult<()> {
+pub(crate) fn apply_owner_only_ntfs_dacl(path: &Path) -> MyEnvResult<()> {
+    validate_local_path_no_reparse(path)?;
     use std::ffi::c_void;
     use std::mem::size_of;
     use std::os::windows::ffi::OsStrExt;
@@ -886,7 +1412,7 @@ fn apply_owner_only_ntfs_dacl(path: &Path) -> MyEnvResult<()> {
 }
 
 #[cfg(not(windows))]
-fn apply_owner_only_ntfs_dacl(_path: &Path) -> MyEnvResult<()> {
+pub(crate) fn apply_owner_only_ntfs_dacl(_path: &Path) -> MyEnvResult<()> {
     Ok(())
 }
 
@@ -1754,6 +2280,7 @@ fn format_offset_datetime_rfc3339(dt: OffsetDateTime) -> String {
 }
 
 fn write_file_atomic(path: &Path, bytes: &[u8]) -> MyEnvResult<()> {
+    validate_local_path_no_reparse(path)?;
     let parent = path.parent().ok_or_else(|| {
         MyEnvError::new(
             ErrorCode::ErrConfigSyntaxInvalid,
@@ -1766,6 +2293,7 @@ fn write_file_atomic(path: &Path, bytes: &[u8]) -> MyEnvResult<()> {
             e,
         )
     })?;
+    validate_local_path_no_reparse(parent)?;
 
     let file_name = path
         .file_name()
@@ -2194,5 +2722,46 @@ mod tests {
                 "Protected CA DACL must not grant Everyone/Users access: '{sddl}'"
             );
         }
+    }
+
+    #[test]
+    fn list_site_certs_and_export_root_ca_cert_exports_only_public_crt() {
+        let dir = TempDirGuard(
+            env::temp_dir().join(format!("myenv-ssl-inventory-{}", new_uuid_v4())),
+        );
+        let certs_dir = dir.0.join("certs");
+        let export_dir = dir.0.join("exported");
+        let mgr = SslManager::new();
+
+        let root = mgr.ensure_root_ca(&certs_dir).unwrap();
+        let shop = mgr
+            .issue_site_cert(&certs_dir, "shop.test", &["api.shop.test".to_string()])
+            .unwrap();
+        let blog = mgr.issue_site_cert(&certs_dir, "blog.test", &[]).unwrap();
+
+        let inventory = list_site_certs(&certs_dir).unwrap();
+        assert_eq!(inventory.len(), 2);
+        assert_eq!(inventory[0].domain, "blog.test");
+        assert_eq!(inventory[0].sha256_thumbprint, blog.sha256_thumbprint);
+        assert!(inventory[0].days_remaining >= 390);
+        assert!(!inventory[0].is_expiring_soon);
+
+        assert_eq!(inventory[1].domain, "shop.test");
+        assert_eq!(inventory[1].sha256_thumbprint, shop.sha256_thumbprint);
+        assert!(inventory[1].sans.contains(&"shop.test".to_string()));
+        assert!(inventory[1].sans.contains(&"*.shop.test".to_string()));
+        assert!(inventory[1].sans.contains(&"api.shop.test".to_string()));
+
+        // Export Root CA certificate: MUST copy ONLY MyEnv-Root-CA.crt and NEVER MyEnv-Root-CA.key!
+        let export = export_root_ca_cert(&certs_dir, &export_dir).unwrap();
+        assert_eq!(export.sha256_thumbprint, root.sha256_thumbprint);
+        assert!(export_dir.join(ROOT_CA_CERT_FILENAME).is_file());
+        assert!(
+            !export_dir.join(ROOT_CA_KEY_FILENAME).exists(),
+            "Root CA private key MUST NEVER be exported"
+        );
+        let exported_pem = fs::read_to_string(&export.exported_path).unwrap();
+        assert!(exported_pem.contains("BEGIN CERTIFICATE"));
+        assert!(!exported_pem.contains("PRIVATE KEY"));
     }
 }

@@ -1,6 +1,7 @@
 use crate::error::{ErrorCode, MyEnvError, MyEnvResult};
 use crate::new_uuid_v4;
 use crate::paths::guard_non_cloud_sync_dir;
+use crate::proxy_secrets::validate_proxy_url;
 use serde::{Deserialize, Serialize};
 use std::fs::{self, File};
 use std::io::Write;
@@ -313,6 +314,13 @@ impl Settings {
                 ErrorCode::ErrPortInUse,
                 "dumps.tcpPort and dumps.httpPort cannot use the same port",
             ));
+        }
+
+        if !self.network.http_proxy_url.trim().is_empty() {
+            validate_proxy_url(&self.network.http_proxy_url, true, false)?;
+        }
+        if !self.network.socks5_proxy_url.trim().is_empty() {
+            validate_proxy_url(&self.network.socks5_proxy_url, false, true)?;
         }
 
         Ok(())

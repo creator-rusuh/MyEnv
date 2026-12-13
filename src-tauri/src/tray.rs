@@ -3,6 +3,7 @@ use myenv_core::config::{PrivilegeMode, Settings, TrayStyle};
 use myenv_core::error::{MyEnvError, MyEnvResult};
 use myenv_core::paths::MyEnvPaths;
 use myenv_helper::{default_program_data_root, probe_helper_status};
+use myenv_services::custom_modules::{list_custom_modules, CustomModuleRuntimeState};
 use myenv_services::site_orchestrator::SiteOrchestrator;
 use myenv_services::startup_groups::{
     StartupGroupManager, StartupItemType, DEFAULT_STARTUP_GROUP_ID, DEFAULT_STARTUP_GROUP_NAME,
@@ -90,8 +91,13 @@ pub fn build_tray_state_snapshot(state: &AppState) -> MyEnvResult<TrayStateSnaps
         .find(|g| g.is_default)
         .or_else(|| groups.first());
 
-    let (default_group_id, default_group_name, running_count, total_count, group_service_ids) =
-        match default_group {
+    let (
+        default_group_id,
+        default_group_name,
+        mut running_count,
+        mut total_count,
+        group_service_ids,
+    ) = match default_group {
             Some(grp) => {
                 let ids: Vec<String> = grp
                     .items
@@ -133,6 +139,28 @@ pub fn build_tray_state_snapshot(state: &AppState) -> MyEnvResult<TrayStateSnaps
     } else {
         for cat in catalog.iter().filter(|c| c.phase2_core).take(6) {
             services.push(catalog_to_tray_summary(cat));
+        }
+    }
+
+    // Surface Custom User Modules flagged `is_tray == true` in the tray snapshot (`AC-SVC-04`).
+    if let Ok(custom_modules) = list_custom_modules(&db, &mut supervisor) {
+        for module in custom_modules.into_iter().filter(|m| m.is_tray) {
+            let running = module.runtime_state == CustomModuleRuntimeState::Running;
+            let port_summary = module
+                .declared_port
+                .map(|p| format!(":{p}"))
+                .unwrap_or_else(|| "—".to_string());
+            total_count += 1;
+            if running {
+                running_count += 1;
+            }
+            services.push(TrayServiceSummary {
+                id: format!("custom:{}", module.id),
+                name: module.label,
+                version: format!("custom ({})", module.run_mode.as_str()),
+                port_summary,
+                running,
+            });
         }
     }
 

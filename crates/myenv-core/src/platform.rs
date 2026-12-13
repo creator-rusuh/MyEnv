@@ -10,7 +10,7 @@ use std::process::Command;
 /// Win32 `CREATE_NO_WINDOW` creation flag (`0x0800_0000`) for unprivileged headless execution.
 pub const WIN32_CREATE_NO_WINDOW: u32 = 0x0800_0000;
 
-/// Shell wrappers explicitly prohibited by `ARCHITECTURE.md §2.3 & §9.2`.
+/// Shell wrappers and Windows LOLBINs explicitly prohibited by `ARCHITECTURE.md §2.3 & §9.2`.
 const FORBIDDEN_SHELL_EXECUTABLES: &[&str] = &[
     "cmd",
     "cmd.exe",
@@ -18,6 +18,8 @@ const FORBIDDEN_SHELL_EXECUTABLES: &[&str] = &[
     "command.com",
     "powershell",
     "powershell.exe",
+    "powershell_ise",
+    "powershell_ise.exe",
     "pwsh",
     "pwsh.exe",
     "sh",
@@ -36,6 +38,36 @@ const FORBIDDEN_SHELL_EXECUTABLES: &[&str] = &[
     "conhost.exe",
     "wsl",
     "wsl.exe",
+    "forfiles",
+    "forfiles.exe",
+    "wmic",
+    "wmic.exe",
+    "pcalua",
+    "pcalua.exe",
+    "scriptrunner",
+    "scriptrunner.exe",
+    "msiexec",
+    "msiexec.exe",
+    "wt",
+    "wt.exe",
+    "openconsole",
+    "openconsole.exe",
+    "hh",
+    "hh.exe",
+    "cmstp",
+    "cmstp.exe",
+    "odbcconf",
+    "odbcconf.exe",
+    "installutil",
+    "installutil.exe",
+    "msbuild",
+    "msbuild.exe",
+    "regasm",
+    "regasm.exe",
+    "regsvcs",
+    "regsvcs.exe",
+    "explorer",
+    "explorer.exe",
 ];
 
 /// Windows implicit-shell and script file extensions that must never be invoked via `NonShellCommand`.
@@ -254,7 +286,15 @@ impl NonShellCommand {
             }
         }
 
-        let mut cmd = Command::new(&self.executable);
+        let exe_path = Path::new(&self.executable);
+        let program_path = if exe_path.is_file() {
+            let verified = open_and_verify_executable(exe_path)?;
+            verified.canonical_path().to_path_buf()
+        } else {
+            PathBuf::from(&self.executable)
+        };
+
+        let mut cmd = Command::new(&program_path);
         cmd.args(&self.args);
         if let Some(dir) = &self.working_dir {
             cmd.current_dir(dir);
@@ -318,7 +358,9 @@ pub fn validate_non_shell_executable(executable: &str) -> MyEnvResult<()> {
     }
 
     // Reject any path component ending with `.` or whitespace (Win32 strips trailing dots/spaces
-    // during CreateProcessW lookup, which would otherwise bypass `cmd.exe.` / `powershell.exe `).
+    // during CreateProcessW lookup, which would otherwise bypass `cmd.exe.` / `powershell.exe `),
+    // and reject Windows 8.3 short filename (SFN) patterns (`~<digits>`) which could alias
+    // forbidden binaries such as `POWERS~1.EXE`.
     for segment in executable.split(['\\', '/']) {
         if segment.is_empty() || segment == "." || segment == ".." {
             continue;
@@ -331,6 +373,16 @@ pub fn validate_non_shell_executable(executable: &str) -> MyEnvResult<()> {
                 ),
             )
             .with_hint("Supply a canonical binary path without trailing dots or spaces.")
+            .with_detail("executable", Value::String(executable.to_string())));
+        }
+        if has_windows_83_short_name_pattern(segment) {
+            return Err(MyEnvError::new(
+                ErrorCode::ErrShellInvocationForbidden,
+                format!(
+                    "Windows 8.3 short filename segment ('{segment}') is forbidden in executable path: '{executable}'"
+                ),
+            )
+            .with_hint("Supply the full canonical long path to the target binary instead of an 8.3 short name.")
             .with_detail("executable", Value::String(executable.to_string())));
         }
     }
@@ -388,6 +440,185 @@ pub fn validate_non_shell_executable(executable: &str) -> MyEnvResult<()> {
     }
 
     Ok(())
+}
+
+/// Returns `true` if `segment` matches a Windows 8.3 short filename pattern (`<stem>~<digits>`
+/// before an extension or end of segment), such as `POWERS~1.EXE` or `PROGRA~1`.
+pub fn has_windows_83_short_name_pattern(segment: &str) -> bool {
+    let check_stem = |stem: &str| -> bool {
+        if let Some((prefix, digits)) = stem.rsplit_once('~') {
+            !prefix.is_empty()
+                && !digits.is_empty()
+                && digits.bytes().all(|b| b.is_ascii_digit())
+        } else {
+            false
+        }
+    };
+
+    if check_stem(segment) {
+        return true;
+    }
+    if let Some((before_last_dot, _)) = segment.rsplit_once('.') {
+        if check_stem(before_last_dot) {
+            return true;
+        }
+    }
+    if let Some(before_first_dot) = segment.split('.').next() {
+        if check_stem(before_first_dot) {
+            return true;
+        }
+    }
+    false
+}
+
+/// Open `FILE_SHARE_READ`-only handle to a validated executable binary together with its
+/// kernel-resolved canonical final path (`GetFinalPathNameByHandleW` on Windows).
+///
+/// Holding this guard across SHA-256 verification and `spawn()` prevents binary-swap TOCTOU races
+/// on Windows because concurrent writers/renamers/deleters are blocked by `FILE_SHARE_READ`.
+#[derive(Debug)]
+pub struct VerifiedExecutableHandle {
+    file: std::fs::File,
+    canonical_path: PathBuf,
+}
+
+impl VerifiedExecutableHandle {
+    /// Returns the kernel-resolved canonical filesystem path (without `\\?\` prefix).
+    pub fn canonical_path(&self) -> &Path {
+        &self.canonical_path
+    }
+
+    /// Mutable access to the open `FILE_SHARE_READ`-only handle for single-handle SHA-256 hashing.
+    pub fn file_mut(&mut self) -> &mut std::fs::File {
+        &mut self.file
+    }
+}
+
+/// Opens an existing executable file with `FILE_SHARE_READ`-only sharing on Windows, resolves its
+/// canonical final path via `GetFinalPathNameByHandleW` (falling back to `fs::canonicalize`), and
+/// re-runs [`validate_non_shell_executable`] against the resolved canonical path.
+pub fn open_and_verify_executable(path: &Path) -> MyEnvResult<VerifiedExecutableHandle> {
+    let raw_str = path.to_string_lossy();
+    validate_non_shell_executable(&raw_str)?;
+
+    let mut opts = std::fs::OpenOptions::new();
+    opts.read(true);
+    #[cfg(windows)]
+    {
+        use std::os::windows::fs::OpenOptionsExt;
+        const FILE_SHARE_READ: u32 = 0x0000_0001;
+        opts.share_mode(FILE_SHARE_READ);
+    }
+
+    let file = opts.open(path).map_err(|e| {
+        MyEnvError::new(
+            ErrorCode::ErrProcessStartFailed,
+            format!("Failed opening executable '{}' for verification: {e}", path.display()),
+        )
+        .with_detail("executable", Value::String(path.display().to_string()))
+    })?;
+
+    let meta = file.metadata().map_err(|e| {
+        MyEnvError::new(
+            ErrorCode::ErrProcessStartFailed,
+            format!("Failed inspecting executable metadata '{}': {e}", path.display()),
+        )
+    })?;
+    if !meta.is_file() {
+        return Err(MyEnvError::new(
+            ErrorCode::ErrProcessStartFailed,
+            format!("Executable path '{}' is not a regular file", path.display()),
+        ));
+    }
+
+    let canonical_path = resolve_final_path_from_open_file(&file, path)?;
+    let canonical_str = canonical_path.to_string_lossy();
+    validate_non_shell_executable(&canonical_str)?;
+
+    Ok(VerifiedExecutableHandle {
+        file,
+        canonical_path,
+    })
+}
+
+#[cfg(windows)]
+fn resolve_final_path_from_open_file(file: &std::fs::File, original: &Path) -> MyEnvResult<PathBuf> {
+    use std::ffi::c_void;
+    use std::os::windows::ffi::OsStringExt;
+    use std::os::windows::io::AsRawHandle;
+
+    #[link(name = "kernel32")]
+    extern "system" {
+        fn GetFinalPathNameByHandleW(
+            hfile: *mut c_void,
+            lpszfilepath: *mut u16,
+            cchfilepath: u32,
+            dwflags: u32,
+        ) -> u32;
+    }
+
+    const VOLUME_NAME_DOS: u32 = 0x0;
+    const FILE_NAME_NORMALIZED: u32 = 0x0;
+    let flags = VOLUME_NAME_DOS | FILE_NAME_NORMALIZED;
+    let raw_handle = file.as_raw_handle();
+
+    // SAFETY: Query required UTF-16 buffer length from an open valid file handle.
+    let required = unsafe { GetFinalPathNameByHandleW(raw_handle, std::ptr::null_mut(), 0, flags) };
+    let resolved_path = if required > 0 {
+        let mut buf = vec![0u16; required as usize + 1];
+        // SAFETY: `buf` has capacity `required + 1` wide characters for `GetFinalPathNameByHandleW`.
+        let written = unsafe {
+            GetFinalPathNameByHandleW(raw_handle, buf.as_mut_ptr(), buf.len() as u32, flags)
+        };
+        if written > 0 && (written as usize) < buf.len() {
+            PathBuf::from(std::ffi::OsString::from_wide(&buf[..written as usize]))
+        } else {
+            std::fs::canonicalize(original).map_err(|e| {
+                MyEnvError::new(
+                    ErrorCode::ErrProcessStartFailed,
+                    format!("Failed canonicalizing executable '{}': {e}", original.display()),
+                )
+            })?
+        }
+    } else {
+        std::fs::canonicalize(original).map_err(|e| {
+            MyEnvError::new(
+                ErrorCode::ErrProcessStartFailed,
+                format!("Failed canonicalizing executable '{}': {e}", original.display()),
+            )
+        })?
+    };
+
+    normalize_windows_verbatim_path(resolved_path)
+}
+
+#[cfg(windows)]
+fn normalize_windows_verbatim_path(path: PathBuf) -> MyEnvResult<PathBuf> {
+    let text = path.to_string_lossy();
+    if text.starts_with(r"\\?\UNC\") || text.starts_with(r"\\?\unc\") {
+        return Err(MyEnvError::new(
+            ErrorCode::ErrShellInvocationForbidden,
+            format!("UNC network executable path is forbidden: '{text}'"),
+        ));
+    }
+    if let Some(stripped) = text.strip_prefix(r"\\?\") {
+        Ok(PathBuf::from(stripped))
+    } else {
+        Ok(path)
+    }
+}
+
+#[cfg(not(windows))]
+fn resolve_final_path_from_open_file(
+    _file: &std::fs::File,
+    original: &Path,
+) -> MyEnvResult<PathBuf> {
+    std::fs::canonicalize(original).map_err(|e| {
+        MyEnvError::new(
+            ErrorCode::ErrProcessStartFailed,
+            format!("Failed canonicalizing executable '{}': {e}", original.display()),
+        )
+    })
 }
 
 fn validate_arg(arg: &str) -> MyEnvResult<()> {

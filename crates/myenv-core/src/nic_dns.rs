@@ -1,4 +1,5 @@
 use crate::error::{ErrorCode, MyEnvError, MyEnvResult};
+use crate::paths::validate_local_path_no_reparse;
 use crate::{new_uuid_v4, utc_now_rfc3339};
 use serde::{Deserialize, Serialize};
 use std::fs::{self, File};
@@ -35,9 +36,20 @@ impl NicDnsSnapshot {
     }
 }
 
+/// Returns `true` if any live adapter currently points its IPv4 DNS servers to `127.0.0.1`.
+pub fn any_adapter_points_to_loopback_dns(adapters: &[NicDnsAdapter]) -> bool {
+    adapters.iter().any(|adapter| {
+        adapter
+            .ipv4_servers
+            .iter()
+            .any(|server| server.trim() == "127.0.0.1")
+    })
+}
+
 /// Atomically persists a [`NicDnsSnapshot`] JSON file using a sibling temporary file,
-/// `sync_all()`, and atomic replace.
+/// `sync_all()`, and atomic replace. Rejects symlinks and NTFS reparse points.
 pub fn save_dns_snapshot(path: &Path, snapshot: &NicDnsSnapshot) -> MyEnvResult<()> {
+    validate_local_path_no_reparse(path)?;
     let parent = path.parent().ok_or_else(|| {
         MyEnvError::new(
             ErrorCode::ErrConfigSyntaxInvalid,
@@ -50,6 +62,7 @@ pub fn save_dns_snapshot(path: &Path, snapshot: &NicDnsSnapshot) -> MyEnvResult<
             e,
         )
     })?;
+    validate_local_path_no_reparse(parent)?;
 
     let serialized = serde_json::to_string_pretty(snapshot)?;
     let file_name = path
@@ -87,6 +100,7 @@ pub fn save_dns_snapshot(path: &Path, snapshot: &NicDnsSnapshot) -> MyEnvResult<
 
 /// Loads a persisted [`NicDnsSnapshot`] from `path`. Returns `Ok(None)` if the file does not exist.
 pub fn load_dns_snapshot(path: &Path) -> MyEnvResult<Option<NicDnsSnapshot>> {
+    validate_local_path_no_reparse(path)?;
     if !path.exists() {
         return Ok(None);
     }
@@ -99,6 +113,7 @@ pub fn load_dns_snapshot(path: &Path) -> MyEnvResult<Option<NicDnsSnapshot>> {
 
 /// Removes a persisted DNS snapshot file if present. Returns `true` if a file was removed.
 pub fn clear_dns_snapshot(path: &Path) -> MyEnvResult<bool> {
+    validate_local_path_no_reparse(path)?;
     if !path.exists() {
         return Ok(false);
     }

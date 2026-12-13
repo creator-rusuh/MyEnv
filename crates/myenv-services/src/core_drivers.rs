@@ -5,8 +5,11 @@ use crate::driver::{
 };
 use crate::manifest::{ServiceManifest, ServiceManifestEntry};
 use crate::port_registry::{
-    GlobalPortRegistry, PORT_HTTP, PORT_HTTPS, PORT_MAILPIT_SMTP, PORT_MAILPIT_UI, PORT_MARIADB,
-    PORT_MONGODB, PORT_MYSQL, PORT_POSTGRESQL, PORT_QDRANT_GRPC, PORT_QDRANT_HTTP, PORT_REDIS,
+    GlobalPortRegistry, PORT_DNS, PORT_ELASTICSEARCH_HTTP, PORT_ELASTICSEARCH_TRANSPORT, PORT_FTP,
+    PORT_HTTP, PORT_HTTPS, PORT_HTTP_SERVER, PORT_LLAMA_CPP, PORT_MAILPIT_SMTP, PORT_MAILPIT_UI,
+    PORT_MARIADB, PORT_MEILISEARCH, PORT_MEMCACHED, PORT_MINIO_CONSOLE, PORT_MINIO_S3,
+    PORT_MONGODB, PORT_MYSQL, PORT_N8N, PORT_OLLAMA, PORT_POSTGRESQL, PORT_QDRANT_GRPC,
+    PORT_QDRANT_HTTP, PORT_RABBITMQ_AMQP, PORT_RABBITMQ_MANAGEMENT, PORT_REDIS,
 };
 use crate::supervisor::is_pid_running;
 use async_trait::async_trait;
@@ -44,6 +47,171 @@ pub const PHASE2_CORE_SERVICE_IDS: &[&str] = &[
     "redis",
     "mailpit",
 ];
+
+/// Complete catalog of all 33 v1.0 built-in service module IDs (`docs/SERVICE_MANIFEST.md` v1.3).
+pub const ALL_BUILTIN_SERVICE_IDS: &[&str] = &[
+    // Web servers & network (7)
+    "nginx",
+    "apache",
+    "caddy",
+    "frankenphp",
+    "httpserver",
+    "ftp-srv",
+    "dns",
+    // Languages & runtimes (10)
+    "php",
+    "node",
+    "bun",
+    "deno",
+    "go",
+    "python",
+    "java",
+    "rust",
+    "dotnet",
+    "flutter",
+    // Databases (6)
+    "mysql",
+    "mariadb",
+    "postgresql",
+    "sqlite",
+    "mongodb",
+    "qdrant",
+    // Cache, queue, search, storage & mail (7)
+    "redis",
+    "memcached",
+    "rabbitmq",
+    "elasticsearch",
+    "meilisearch",
+    "minio",
+    "mailpit",
+    // Local AI & automation (3)
+    "ollama",
+    "llama-cpp",
+    "n8n",
+];
+
+/// Status DTO for each of the 9 bundled developer tools & DB admin launchers (`phase4_ipc_contract.md §1.1`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BundledToolStatus {
+    pub id: String,
+    pub name: String,
+    pub category: String,
+    pub dependencies: Vec<String>,
+    pub bin_rel_path: String,
+    pub resolved_path: String,
+    pub installed: bool,
+    pub archive_type: String,
+    pub windows_notes: String,
+}
+
+/// Lists all 9 bundled developer tools from `manifest`, resolving installation presence safely
+/// without following symlinks or NTFS reparse points.
+pub fn list_bundled_tools(manifest: &ServiceManifest, data_dir: &Path) -> Vec<BundledToolStatus> {
+    manifest
+        .bundled_tools
+        .iter()
+        .map(|tool| {
+            let (resolved_path, installed) = if tool.bin_rel_path.starts_with("external://") {
+                if let Some(found) = detect_external_db_client(&tool.id) {
+                    (found.to_string_lossy().into_owned(), true)
+                } else {
+                    (tool.bin_rel_path.clone(), false)
+                }
+            } else {
+                let candidate = data_dir.join(&tool.bin_rel_path);
+                let ok = resolve_non_reparse_rel_file(data_dir, &tool.bin_rel_path).is_some();
+                (candidate.to_string_lossy().into_owned(), ok)
+            };
+
+            BundledToolStatus {
+                id: tool.id.clone(),
+                name: tool.name.clone(),
+                category: tool.category.clone(),
+                dependencies: tool.dependencies.clone(),
+                bin_rel_path: tool.bin_rel_path.clone(),
+                resolved_path,
+                installed,
+                archive_type: tool.archive_type.clone(),
+                windows_notes: tool.windows_notes.clone(),
+            }
+        })
+        .collect()
+}
+
+fn detect_external_db_client(tool_id: &str) -> Option<PathBuf> {
+    if tool_id != "tableplus" {
+        return None;
+    }
+    let mut candidates = vec![
+        PathBuf::from(r"C:\Program Files\TablePlus\TablePlus.exe"),
+        PathBuf::from(r"C:\Program Files\DBeaver\dbeaver.exe"),
+    ];
+    if let Some(local_app_data) = std::env::var_os("LOCALAPPDATA") {
+        let base = PathBuf::from(local_app_data);
+        candidates.push(base.join("Programs").join("TablePlus").join("TablePlus.exe"));
+        candidates.push(base.join("DBeaver").join("dbeaver.exe"));
+    }
+    candidates.into_iter().find(|p| {
+        fs::symlink_metadata(p)
+            .map(|m| m.is_file() && !is_metadata_reparse_or_symlink(&m))
+            .unwrap_or(false)
+    })
+}
+
+/// Resolves managed Erlang/OTP home under `<DataDir>\services\erlang\<latest>` or `ERLANG_HOME` env.
+pub fn resolve_erlang_home(data_dir: &Path) -> Option<PathBuf> {
+    let erlang_root = data_dir.join("services").join("erlang");
+    if let Ok(entries) = fs::read_dir(&erlang_root) {
+        let mut versions: Vec<PathBuf> = entries
+            .flatten()
+            .map(|e| e.path())
+            .filter(|p| {
+                fs::symlink_metadata(p)
+                    .map(|m| m.is_dir() && !is_metadata_reparse_or_symlink(&m))
+                    .unwrap_or(false)
+                    && resolve_non_reparse_rel_file(p, "bin/erl.exe").is_some()
+            })
+            .collect();
+        versions.sort();
+        if let Some(latest) = versions.pop() {
+            return Some(latest);
+        }
+    }
+    if let Ok(env_home) = std::env::var("ERLANG_HOME") {
+        let trimmed = env_home.trim();
+        if !trimmed.is_empty() {
+            let p = PathBuf::from(trimmed);
+            if resolve_non_reparse_rel_file(&p, "bin/erl.exe").is_some() {
+                return Some(p);
+            }
+        }
+    }
+    None
+}
+
+/// Resolves the newest managed `node.exe` binary under `<DataDir>\services\node\<ver>\node.exe`.
+pub fn resolve_managed_node_exe(data_dir: &Path) -> Option<PathBuf> {
+    let node_root = data_dir.join("services").join("node");
+    if let Ok(entries) = fs::read_dir(&node_root) {
+        let mut bins: Vec<PathBuf> = entries
+            .flatten()
+            .map(|e| e.path())
+            .filter_map(|p| {
+                let meta = fs::symlink_metadata(&p).ok()?;
+                if !meta.is_dir() || is_metadata_reparse_or_symlink(&meta) {
+                    return None;
+                }
+                resolve_non_reparse_rel_file(&p, "node.exe")
+            })
+            .collect();
+        bins.sort();
+        if let Some(latest) = bins.pop() {
+            return Some(latest);
+        }
+    }
+    None
+}
 
 /// Default Windows PHP FastCGI worker count (`SERVICE_MANIFEST.md §3.2`: 4–8 workers).
 pub const DEFAULT_PHP_FCGI_WORKERS: usize = 4;
@@ -625,15 +793,20 @@ pub fn parse_node_version_file(project_dir: &Path) -> Option<String> {
     None
 }
 
-/// Builds runtime-specific environment injections for Node.js, Bun, and Deno (including
-/// `NODE_EXTRA_CA_CERTS` / `DENO_CERT` pointing to MyEnv's Local Root CA).
+/// Builds runtime-specific environment injections across all 33 built-in modules (including
+/// Local Root CA trust variables, isolated toolchain homes, `ERLANG_HOME`, `OLLAMA_HOST`, and `N8N_USER_FOLDER`).
 pub fn build_runtime_env(service_id: &str, version: &str, data_dir: &Path) -> BTreeMap<String, String> {
     let mut env = BTreeMap::new();
     let paths = MyEnvPaths::new(data_dir.to_path_buf(), data_dir.join("Sites"));
     let root_ca = paths.certs_ca_dir().join(ROOT_CA_CERT_FILENAME);
     let root_ca_str = root_ca.to_string_lossy().into_owned();
+    let install_dir = data_dir.join("services").join(service_id).join(version);
 
     match service_id {
+        "php" => {
+            env.insert("OPENSSL_CAFILE".to_string(), root_ca_str.clone());
+            env.insert("CURL_CA_BUNDLE".to_string(), root_ca_str);
+        }
         "node" => {
             env.insert("NODE_EXTRA_CA_CERTS".to_string(), root_ca_str);
         }
@@ -652,6 +825,163 @@ pub fn build_runtime_env(service_id: &str, version: &str, data_dir: &Path) -> BT
                     .to_string_lossy()
                     .into_owned(),
             );
+        }
+        "go" => {
+            let gopath = data_dir.join("data").join("go");
+            env.insert("GOROOT".to_string(), install_dir.to_string_lossy().into_owned());
+            env.insert("GOPATH".to_string(), gopath.to_string_lossy().into_owned());
+            env.insert(
+                "GOMODCACHE".to_string(),
+                gopath.join("pkg").join("mod").to_string_lossy().into_owned(),
+            );
+            env.insert("SSL_CERT_FILE".to_string(), root_ca_str);
+        }
+        "python" => {
+            let py_data = data_dir.join("data").join("python");
+            env.insert(
+                "PYTHONHOME".to_string(),
+                install_dir.to_string_lossy().into_owned(),
+            );
+            env.insert(
+                "VIRTUAL_ENV".to_string(),
+                py_data.join(version).join("venv").to_string_lossy().into_owned(),
+            );
+            env.insert(
+                "PIP_CACHE_DIR".to_string(),
+                py_data.join("pip-cache").to_string_lossy().into_owned(),
+            );
+            env.insert("REQUESTS_CA_BUNDLE".to_string(), root_ca_str.clone());
+            env.insert("SSL_CERT_FILE".to_string(), root_ca_str);
+        }
+        "java" => {
+            env.insert("JAVA_HOME".to_string(), install_dir.to_string_lossy().into_owned());
+            env.insert(
+                "MAVEN_HOME".to_string(),
+                data_dir.join("tools").join("maven").to_string_lossy().into_owned(),
+            );
+            env.insert(
+                "GRADLE_HOME".to_string(),
+                data_dir.join("tools").join("gradle").to_string_lossy().into_owned(),
+            );
+            env.insert(
+                "GRADLE_USER_HOME".to_string(),
+                data_dir.join("data").join("gradle").to_string_lossy().into_owned(),
+            );
+        }
+        "rust" => {
+            let rust_data = data_dir.join("data").join("rust");
+            env.insert(
+                "CARGO_HOME".to_string(),
+                rust_data.join("cargo").to_string_lossy().into_owned(),
+            );
+            env.insert(
+                "RUSTUP_HOME".to_string(),
+                rust_data.join("rustup").to_string_lossy().into_owned(),
+            );
+        }
+        "dotnet" => {
+            env.insert(
+                "DOTNET_ROOT".to_string(),
+                install_dir.to_string_lossy().into_owned(),
+            );
+            env.insert("DOTNET_CLI_TELEMETRY_OPTOUT".to_string(), "1".to_string());
+            env.insert(
+                "NUGET_PACKAGES".to_string(),
+                data_dir
+                    .join("data")
+                    .join("dotnet")
+                    .join("nuget")
+                    .to_string_lossy()
+                    .into_owned(),
+            );
+        }
+        "flutter" => {
+            env.insert(
+                "FLUTTER_ROOT".to_string(),
+                install_dir.to_string_lossy().into_owned(),
+            );
+            env.insert(
+                "PUB_CACHE".to_string(),
+                data_dir
+                    .join("data")
+                    .join("flutter")
+                    .join("pub-cache")
+                    .to_string_lossy()
+                    .into_owned(),
+            );
+        }
+        "rabbitmq" => {
+            let erlang_home = resolve_erlang_home(data_dir)
+                .unwrap_or_else(|| data_dir.join("services").join("erlang").join("default"));
+            env.insert(
+                "ERLANG_HOME".to_string(),
+                erlang_home.to_string_lossy().into_owned(),
+            );
+            env.insert(
+                "RABBITMQ_BASE".to_string(),
+                data_dir.join("data").join("rabbitmq").to_string_lossy().into_owned(),
+            );
+            env.insert("RABBITMQ_NODENAME".to_string(), "rabbit@localhost".to_string());
+        }
+        "elasticsearch" => {
+            env.insert("ES_JAVA_OPTS".to_string(), "-Xms512m -Xmx512m".to_string());
+            env.insert(
+                "ES_PATH_CONF".to_string(),
+                install_dir.join("config").to_string_lossy().into_owned(),
+            );
+        }
+        "meilisearch" => {
+            env.insert(
+                "MEILI_HTTP_ADDR".to_string(),
+                format!("127.0.0.1:{PORT_MEILISEARCH}"),
+            );
+            env.insert(
+                "MEILI_DB_PATH".to_string(),
+                data_dir
+                    .join("data")
+                    .join("meilisearch")
+                    .to_string_lossy()
+                    .into_owned(),
+            );
+            env.insert("MEILI_NO_ANALYTICS".to_string(), "true".to_string());
+        }
+        "minio" => {
+            env.insert("MINIO_ROOT_USER".to_string(), "myenv".to_string());
+            env.insert("MINIO_BROWSER".to_string(), "on".to_string());
+        }
+        "ollama" => {
+            env.insert(
+                "OLLAMA_HOST".to_string(),
+                format!("127.0.0.1:{PORT_OLLAMA}"),
+            );
+            env.insert(
+                "OLLAMA_MODELS".to_string(),
+                data_dir
+                    .join("models")
+                    .join("ollama")
+                    .to_string_lossy()
+                    .into_owned(),
+            );
+        }
+        "llama-cpp" => {
+            env.insert("LLAMA_ARG_HOST".to_string(), "127.0.0.1".to_string());
+            env.insert("LLAMA_ARG_PORT".to_string(), PORT_LLAMA_CPP.to_string());
+            env.insert(
+                "LLAMA_MODELS_DIR".to_string(),
+                paths.models_gguf_dir().to_string_lossy().into_owned(),
+            );
+        }
+        "n8n" => {
+            env.insert("N8N_HOST".to_string(), "127.0.0.1".to_string());
+            env.insert("N8N_PORT".to_string(), PORT_N8N.to_string());
+            env.insert(
+                "N8N_USER_FOLDER".to_string(),
+                data_dir.join("data").join("n8n").to_string_lossy().into_owned(),
+            );
+            env.insert("N8N_TELEMETRY_DISABLED".to_string(), "true".to_string());
+        }
+        "httpserver" | "ftp-srv" | "dns" => {
+            env.insert("MYENV_BIND_ADDR".to_string(), "127.0.0.1".to_string());
         }
         _ => {}
     }
@@ -681,6 +1011,10 @@ pub fn config_path_for_service(
         "nginx" => install_dir.join("conf").join("nginx.conf"),
         "apache" => install_dir.join("conf").join("httpd.conf"),
         "caddy" => install_dir.join("Caddyfile"),
+        "frankenphp" => install_dir.join("Caddyfile"),
+        "httpserver" => data_dir.join("data").join("httpserver").join("httpserver.conf"),
+        "ftp-srv" => data_dir.join("data").join("ftp-srv").join("ftp-srv.conf"),
+        "dns" => data_dir.join("data").join("dns").join("dns.conf"),
         "php" => install_dir.join("php.ini"),
         "mysql" | "mariadb" => install_dir.join("my.ini"),
         "postgresql" => db_data_dir(data_dir, "postgresql", version)?.join("postgresql.conf"),
@@ -688,7 +1022,18 @@ pub fn config_path_for_service(
         "qdrant" => install_dir.join("config").join("config.yaml"),
         "sqlite" => db_data_dir(data_dir, "sqlite", version)?.join("sqlite.conf"),
         "redis" => install_dir.join("redis.conf"),
+        "memcached" => install_dir.join("memcached.conf"),
+        "rabbitmq" => install_dir.join("etc").join("rabbitmq.conf"),
+        "elasticsearch" => install_dir.join("config").join("elasticsearch.yml"),
+        "meilisearch" => install_dir.join("meilisearch.toml"),
+        "minio" => install_dir.join("minio.conf"),
         "mailpit" => install_dir.join("mailpit.conf"),
+        "ollama" => install_dir.join("ollama.conf"),
+        "llama-cpp" => install_dir.join("llama-server.conf"),
+        "n8n" => install_dir.join("n8n.env"),
+        "node" | "bun" | "deno" | "go" | "python" | "java" | "rust" | "dotnet" | "flutter" => {
+            install_dir.join(format!("{service_id}.conf"))
+        }
         other => install_dir.join(format!("{other}.conf")),
     };
     Ok(path)
@@ -977,14 +1322,155 @@ max_messages = 500\n\
 database = {db_file}\n"
             )
         }
-        "node" | "bun" | "deno" => {
+        "node" | "bun" | "deno" | "go" | "python" | "java" | "rust" | "dotnet" | "flutter" => {
             let env_map = build_runtime_env(service_id, version, data_dir);
             let mut lines = vec![format!("# MyEnv Managed {service_id} Runtime ({version})")];
             for (k, v) in env_map {
-                let quoted = to_forward_slash_quoted(Path::new(&v));
+                let quoted = if v.contains('\\') || v.contains('/') || v.contains(':') {
+                    to_forward_slash_quoted(Path::new(&v))
+                } else {
+                    format!("\"{v}\"")
+                };
                 lines.push(format!("{k} = {quoted}"));
             }
             lines.join("\n") + "\n"
+        }
+        "memcached" => {
+            let port = ports.get("tcp").copied().unwrap_or(PORT_MEMCACHED);
+            format!(
+                "# MyEnv Managed Memcached Configuration ({version} — Community Windows Build)\n\
+listen = 127.0.0.1\n\
+port = {port}\n\
+memory_mb = 128\n\
+max_connections = 1024\n"
+            )
+        }
+        "rabbitmq" => {
+            let amqp_port = ports.get("amqp").copied().unwrap_or(PORT_RABBITMQ_AMQP);
+            let mgmt_port = ports
+                .get("management")
+                .copied()
+                .unwrap_or(PORT_RABBITMQ_MANAGEMENT);
+            format!(
+                "# MyEnv Managed RabbitMQ Configuration ({version})\n\
+listeners.tcp.default = 127.0.0.1:{amqp_port}\n\
+management.tcp.ip = 127.0.0.1\n\
+management.tcp.port = {mgmt_port}\n\
+loopback_users.guest = false\n"
+            )
+        }
+        "elasticsearch" => {
+            let http_port = ports.get("http").copied().unwrap_or(PORT_ELASTICSEARCH_HTTP);
+            let transport_port = ports
+                .get("transport")
+                .copied()
+                .unwrap_or(PORT_ELASTICSEARCH_TRANSPORT);
+            let es_data = to_forward_slash_quoted(&data_dir.join("data").join("elasticsearch"));
+            let es_logs = to_forward_slash_quoted(&logs_dir.join("elasticsearch"));
+            format!(
+                "# MyEnv Managed Elasticsearch Configuration ({version} — Single-Node Local)\n\
+cluster.name: myenv-local\n\
+node.name: myenv-node-1\n\
+discovery.type: single-node\n\
+network.host: 127.0.0.1\n\
+http.port: {http_port}\n\
+transport.port: {transport_port}\n\
+path.data: {es_data}\n\
+path.logs: {es_logs}\n\
+xpack.security.enabled: false\n\
+# jvm_heap: -Xms512m -Xmx512m\n"
+            )
+        }
+        "meilisearch" => {
+            let port = ports.get("http").copied().unwrap_or(PORT_MEILISEARCH);
+            let db_q = to_forward_slash_quoted(&data_dir.join("data").join("meilisearch"));
+            format!(
+                "# MyEnv Managed Meilisearch Configuration ({version})\n\
+http_addr = \"127.0.0.1:{port}\"\n\
+db_path = {db_q}\n\
+env = \"development\"\n\
+no_analytics = true\n"
+            )
+        }
+        "minio" => {
+            let s3_port = ports.get("s3").copied().unwrap_or(PORT_MINIO_S3);
+            let console_port = ports.get("console").copied().unwrap_or(PORT_MINIO_CONSOLE);
+            let minio_data = to_forward_slash_quoted(&data_dir.join("data").join("minio"));
+            format!(
+                "# MyEnv Managed MinIO Configuration ({version} — Loopback S3 Storage)\n\
+address = 127.0.0.1:{s3_port}\n\
+console_address = 127.0.0.1:{console_port}\n\
+data_dir = {minio_data}\n\
+root_user = myenv\n"
+            )
+        }
+        "httpserver" => {
+            let port = ports.get("http").copied().unwrap_or(PORT_HTTP_SERVER);
+            let root_q = to_forward_slash_quoted(&paths.projects_dir);
+            format!(
+                "# MyEnv Managed Instant Static HTTP Server ({version})\n\
+bind = 127.0.0.1\n\
+port = {port}\n\
+directory_listing = false\n\
+root_dir = {root_q}\n"
+            )
+        }
+        "ftp-srv" => {
+            let port = ports.get("ftp").copied().unwrap_or(PORT_FTP);
+            let root_q = to_forward_slash_quoted(&paths.projects_dir);
+            format!(
+                "# MyEnv Managed Embedded FTP Server ({version})\n\
+bind = 127.0.0.1\n\
+port = {port}\n\
+read_only = true\n\
+root_dir = {root_q}\n"
+            )
+        }
+        "dns" => {
+            let port = ports.get("dns").copied().unwrap_or(PORT_DNS);
+            format!(
+                "# MyEnv Managed Local Wildcard DNS ({version})\n\
+bind = 127.0.0.1\n\
+port = {port}\n\
+tld = test\n"
+            )
+        }
+        "frankenphp" => {
+            format!(
+                "# FrankenPHP ({version}) — Linux/macOS/WSL-only on Windows (unsupported_native)\n\
+# Use Nginx, Apache, or Caddy natively on Windows, or run FrankenPHP inside WSL2.\n"
+            )
+        }
+        "ollama" => {
+            let port = ports.get("http").copied().unwrap_or(PORT_OLLAMA);
+            let models_q = to_forward_slash_quoted(&data_dir.join("models").join("ollama"));
+            format!(
+                "# MyEnv Managed Ollama Configuration ({version})\n\
+OLLAMA_HOST = \"127.0.0.1:{port}\"\n\
+OLLAMA_MODELS = {models_q}\n"
+            )
+        }
+        "llama-cpp" => {
+            let port = ports.get("http").copied().unwrap_or(PORT_LLAMA_CPP);
+            let models_q = to_forward_slash_quoted(&paths.models_gguf_dir());
+            format!(
+                "# MyEnv Managed llama.cpp Server Configuration ({version})\n\
+host = 127.0.0.1\n\
+port = {port}\n\
+models_dir = {models_q}\n\
+ctx_size = 4096\n"
+            )
+        }
+        "n8n" => {
+            let port = ports.get("http").copied().unwrap_or(PORT_N8N);
+            let user_folder_q = to_forward_slash_quoted(&data_dir.join("data").join("n8n"));
+            format!(
+                "# MyEnv Managed n8n Local Automation Configuration ({version})\n\
+N8N_HOST = \"127.0.0.1\"\n\
+N8N_PORT = {port}\n\
+N8N_USER_FOLDER = {user_folder_q}\n\
+N8N_TELEMETRY_DISABLED = true\n"
+            )
         }
         other => {
             format!("# MyEnv Managed {other} Configuration ({version})\n")
@@ -1278,7 +1764,242 @@ pub fn build_service_start_spec(
                 env: BTreeMap::new(),
             }
         }
-        "node" | "bun" | "deno" => {
+        "memcached" => {
+            let port = ports.get("tcp").copied().unwrap_or(PORT_MEMCACHED);
+            NonShellExecSpec {
+                executable: install_dir
+                    .join("memcached.exe")
+                    .to_string_lossy()
+                    .into_owned(),
+                args: vec![
+                    "-l".to_string(),
+                    "127.0.0.1".to_string(),
+                    "-p".to_string(),
+                    port.to_string(),
+                    "-m".to_string(),
+                    "128".to_string(),
+                ],
+                working_dir: Some(install_dir.to_path_buf()),
+                env: BTreeMap::new(),
+            }
+        }
+        "rabbitmq" => {
+            let amqp_port = ports.get("amqp").copied().unwrap_or(PORT_RABBITMQ_AMQP);
+            let mgmt_port = ports
+                .get("management")
+                .copied()
+                .unwrap_or(PORT_RABBITMQ_MANAGEMENT);
+            let erlang_home = resolve_erlang_home(data_dir)
+                .unwrap_or_else(|| data_dir.join("services").join("erlang").join("default"));
+            let erl_exe = erlang_home.join("bin").join("erl.exe");
+            let rabbit_base = data_dir.join("data").join("rabbitmq");
+            let mut env = BTreeMap::new();
+            env.insert(
+                "ERLANG_HOME".to_string(),
+                erlang_home.to_string_lossy().into_owned(),
+            );
+            env.insert(
+                "RABBITMQ_BASE".to_string(),
+                rabbit_base.to_string_lossy().into_owned(),
+            );
+            env.insert(
+                "RABBITMQ_CONFIG_FILE".to_string(),
+                config_path.to_string_lossy().into_owned(),
+            );
+            env.insert("RABBITMQ_NODE_IP_ADDRESS".to_string(), "127.0.0.1".to_string());
+            env.insert("RABBITMQ_NODE_PORT".to_string(), amqp_port.to_string());
+            env.insert(
+                "RABBITMQ_MANAGEMENT_PORT".to_string(),
+                mgmt_port.to_string(),
+            );
+            env.insert("RABBITMQ_NODENAME".to_string(), "rabbit@localhost".to_string());
+
+            NonShellExecSpec {
+                executable: erl_exe.to_string_lossy().into_owned(),
+                args: vec![
+                    "-pa".to_string(),
+                    install_dir.join("ebin").to_string_lossy().into_owned(),
+                    "-noinput".to_string(),
+                    "-boot".to_string(),
+                    "start_sasl".to_string(),
+                    "-s".to_string(),
+                    "rabbit".to_string(),
+                    "boot".to_string(),
+                ],
+                working_dir: Some(install_dir.to_path_buf()),
+                env,
+            }
+        }
+        "elasticsearch" => {
+            let http_port = ports.get("http").copied().unwrap_or(PORT_ELASTICSEARCH_HTTP);
+            let transport_port = ports
+                .get("transport")
+                .copied()
+                .unwrap_or(PORT_ELASTICSEARCH_TRANSPORT);
+            let mut env = BTreeMap::new();
+            env.insert("ES_JAVA_OPTS".to_string(), "-Xms512m -Xmx512m".to_string());
+            env.insert(
+                "ES_PATH_CONF".to_string(),
+                install_dir.join("config").to_string_lossy().into_owned(),
+            );
+            NonShellExecSpec {
+                executable: install_dir
+                    .join("bin")
+                    .join("elasticsearch.exe")
+                    .to_string_lossy()
+                    .into_owned(),
+                args: vec![
+                    "-E".to_string(),
+                    "discovery.type=single-node".to_string(),
+                    "-E".to_string(),
+                    "network.host=127.0.0.1".to_string(),
+                    "-E".to_string(),
+                    format!("http.port={http_port}"),
+                    "-E".to_string(),
+                    format!("transport.port={transport_port}"),
+                ],
+                working_dir: Some(install_dir.to_path_buf()),
+                env,
+            }
+        }
+        "meilisearch" => {
+            let port = ports.get("http").copied().unwrap_or(PORT_MEILISEARCH);
+            let db_path = data_dir.join("data").join("meilisearch");
+            NonShellExecSpec {
+                executable: install_dir
+                    .join("meilisearch.exe")
+                    .to_string_lossy()
+                    .into_owned(),
+                args: vec![
+                    "--http-addr".to_string(),
+                    format!("127.0.0.1:{port}"),
+                    "--db-path".to_string(),
+                    db_path.to_string_lossy().into_owned(),
+                    "--no-analytics".to_string(),
+                ],
+                working_dir: Some(install_dir.to_path_buf()),
+                env: BTreeMap::new(),
+            }
+        }
+        "minio" => {
+            let s3_port = ports.get("s3").copied().unwrap_or(PORT_MINIO_S3);
+            let console_port = ports.get("console").copied().unwrap_or(PORT_MINIO_CONSOLE);
+            let minio_data = data_dir.join("data").join("minio");
+            let mut env = BTreeMap::new();
+            env.insert("MINIO_ROOT_USER".to_string(), "myenv".to_string());
+            env.insert("MINIO_BROWSER".to_string(), "on".to_string());
+            NonShellExecSpec {
+                executable: install_dir
+                    .join("minio.exe")
+                    .to_string_lossy()
+                    .into_owned(),
+                args: vec![
+                    "server".to_string(),
+                    minio_data.to_string_lossy().into_owned(),
+                    "--address".to_string(),
+                    format!("127.0.0.1:{s3_port}"),
+                    "--console-address".to_string(),
+                    format!("127.0.0.1:{console_port}"),
+                ],
+                working_dir: Some(install_dir.to_path_buf()),
+                env,
+            }
+        }
+        "ollama" => {
+            let port = ports.get("http").copied().unwrap_or(PORT_OLLAMA);
+            let mut env = BTreeMap::new();
+            env.insert("OLLAMA_HOST".to_string(), format!("127.0.0.1:{port}"));
+            env.insert(
+                "OLLAMA_MODELS".to_string(),
+                data_dir
+                    .join("models")
+                    .join("ollama")
+                    .to_string_lossy()
+                    .into_owned(),
+            );
+            NonShellExecSpec {
+                executable: install_dir
+                    .join("ollama.exe")
+                    .to_string_lossy()
+                    .into_owned(),
+                args: vec!["serve".to_string()],
+                working_dir: Some(install_dir.to_path_buf()),
+                env,
+            }
+        }
+        "llama-cpp" => {
+            let port = ports.get("http").copied().unwrap_or(PORT_LLAMA_CPP);
+            NonShellExecSpec {
+                executable: install_dir
+                    .join("llama-server.exe")
+                    .to_string_lossy()
+                    .into_owned(),
+                args: vec![
+                    "--host".to_string(),
+                    "127.0.0.1".to_string(),
+                    "--port".to_string(),
+                    port.to_string(),
+                ],
+                working_dir: Some(install_dir.to_path_buf()),
+                env: BTreeMap::new(),
+            }
+        }
+        "n8n" => {
+            let port = ports.get("http").copied().unwrap_or(PORT_N8N);
+            let node_exe = resolve_managed_node_exe(data_dir)
+                .map(|p| p.to_string_lossy().into_owned())
+                .unwrap_or_else(|| "node.exe".to_string());
+            let n8n_entry = install_dir
+                .join("node_modules")
+                .join("n8n")
+                .join("bin")
+                .join("n8n");
+            let mut env = BTreeMap::new();
+            env.insert("N8N_HOST".to_string(), "127.0.0.1".to_string());
+            env.insert("N8N_PORT".to_string(), port.to_string());
+            env.insert(
+                "N8N_USER_FOLDER".to_string(),
+                data_dir.join("data").join("n8n").to_string_lossy().into_owned(),
+            );
+            env.insert("N8N_TELEMETRY_DISABLED".to_string(), "true".to_string());
+            NonShellExecSpec {
+                executable: node_exe,
+                args: vec![
+                    n8n_entry.to_string_lossy().into_owned(),
+                    "start".to_string(),
+                ],
+                working_dir: Some(install_dir.to_path_buf()),
+                env,
+            }
+        }
+        "frankenphp" => {
+            return Err(MyEnvError::new(
+                ErrorCode::ErrProcessStartFailed,
+                "FrankenPHP is marked unsupported_native on Windows (Linux/macOS/WSL-only)",
+            )
+            .with_hint(
+                "Use Nginx, Apache, or Caddy natively on Windows, or run FrankenPHP inside WSL2.",
+            ));
+        }
+        "httpserver" | "ftp-srv" | "dns" => {
+            return Err(MyEnvError::new(
+                ErrorCode::ErrProcessStartFailed,
+                format!(
+                    "'{service_id}' is a built-in embedded Rust server managed in-process by MyEnv"
+                ),
+            )
+            .with_hint(
+                "Control embedded HTTP, FTP, and DNS servers via their dedicated embedded server toggles.",
+            ));
+        }
+        "php" => {
+            return Err(MyEnvError::new(
+                ErrorCode::ErrProcessStartFailed,
+                "PHP FastCGI worker pools are launched via build_php_pool_specs on band 9500-9599",
+            )
+            .with_hint("Use ServiceManager::start_service for PHP FastCGI pool supervision."));
+        }
+        "node" | "bun" | "deno" | "go" | "python" | "java" | "rust" | "dotnet" | "flutter" => {
             return Err(MyEnvError::new(
                 ErrorCode::ErrProcessStartFailed,
                 format!(
@@ -1290,7 +2011,7 @@ pub fn build_service_start_spec(
         other => {
             return Err(MyEnvError::new(
                 ErrorCode::ErrProcessStartFailed,
-                format!("No Phase 2 daemon start command registered for '{other}'"),
+                format!("Unknown built-in service '{other}'"),
             ));
         }
     };
@@ -1426,7 +2147,37 @@ pub fn build_service_stop_spec(
                 None
             }
         }
-        "qdrant" | "sqlite" => None,
+        "rabbitmq" => {
+            resolve_erlang_home(data_dir).map(|erlang_home| {
+                let mut env = BTreeMap::new();
+                env.insert(
+                    "ERLANG_HOME".to_string(),
+                    erlang_home.to_string_lossy().into_owned(),
+                );
+                env.insert("RABBITMQ_NODENAME".to_string(), "rabbit@localhost".to_string());
+                NonShellExecSpec {
+                    executable: erlang_home
+                        .join("bin")
+                        .join("erl.exe")
+                        .to_string_lossy()
+                        .into_owned(),
+                    args: vec![
+                        "-pa".to_string(),
+                        install_dir.join("ebin").to_string_lossy().into_owned(),
+                        "-noinput".to_string(),
+                        "-s".to_string(),
+                        "rabbit_control_main".to_string(),
+                        "start".to_string(),
+                        "-extra".to_string(),
+                        "stop".to_string(),
+                    ],
+                    working_dir: Some(install_dir.to_path_buf()),
+                    env,
+                }
+            })
+        }
+        "qdrant" | "sqlite" | "memcached" | "elasticsearch" | "meilisearch" | "minio" | "ollama"
+        | "llama-cpp" | "n8n" => None,
         _ => None,
     };
 
@@ -1676,6 +2427,200 @@ pub fn visual_config_schema_for_service(service_id: &str) -> Vec<VisualConfigFie
                 field_type: "number".into(),
                 default_value: "500".into(),
                 description: "Maximum number of captured emails kept in local Mailpit SQLite storage.".into(),
+            },
+        ],
+        "memcached" => vec![
+            VisualConfigField {
+                key: "port".into(),
+                label: "TCP Port".into(),
+                field_type: "number".into(),
+                default_value: PORT_MEMCACHED.to_string(),
+                description: "Loopback TCP port for Memcached (Community Windows build, default 11211).".into(),
+            },
+            VisualConfigField {
+                key: "memory_mb".into(),
+                label: "Memory Limit (MB)".into(),
+                field_type: "number".into(),
+                default_value: "128".into(),
+                description: "Maximum memory allocated for object caching (-m flag).".into(),
+            },
+            VisualConfigField {
+                key: "max_connections".into(),
+                label: "Max Connections".into(),
+                field_type: "number".into(),
+                default_value: "1024".into(),
+                description: "Maximum simultaneous client connections (-c flag).".into(),
+            },
+        ],
+        "rabbitmq" => vec![
+            VisualConfigField {
+                key: "listeners.tcp.default".into(),
+                label: "AMQP Bind Address".into(),
+                field_type: "text".into(),
+                default_value: format!("127.0.0.1:{PORT_RABBITMQ_AMQP}"),
+                description: "Loopback AMQP listener address (default 127.0.0.1:5672).".into(),
+            },
+            VisualConfigField {
+                key: "management.tcp.port".into(),
+                label: "Management UI Port".into(),
+                field_type: "number".into(),
+                default_value: PORT_RABBITMQ_MANAGEMENT.to_string(),
+                description: "Loopback HTTP port for rabbitmq_management UI (default 15672).".into(),
+            },
+        ],
+        "elasticsearch" => vec![
+            VisualConfigField {
+                key: "http.port".into(),
+                label: "HTTP Port".into(),
+                field_type: "number".into(),
+                default_value: PORT_ELASTICSEARCH_HTTP.to_string(),
+                description: "Loopback REST API port (default 9200, isolated from PHP FastCGI 9500+).".into(),
+            },
+            VisualConfigField {
+                key: "transport.port".into(),
+                label: "Transport Port".into(),
+                field_type: "number".into(),
+                default_value: PORT_ELASTICSEARCH_TRANSPORT.to_string(),
+                description: "Internal node transport port (default 9300).".into(),
+            },
+            VisualConfigField {
+                key: "discovery.type".into(),
+                label: "Discovery Type".into(),
+                field_type: "text".into(),
+                default_value: "single-node".into(),
+                description: "Local development single-node discovery mode.".into(),
+            },
+        ],
+        "meilisearch" => vec![
+            VisualConfigField {
+                key: "http_addr".into(),
+                label: "HTTP Bind Address".into(),
+                field_type: "text".into(),
+                default_value: format!("127.0.0.1:{PORT_MEILISEARCH}"),
+                description: "Loopback HTTP address for Meilisearch (default 127.0.0.1:7700).".into(),
+            },
+            VisualConfigField {
+                key: "env".into(),
+                label: "Environment Mode".into(),
+                field_type: "text".into(),
+                default_value: "development".into(),
+                description: "Meilisearch runtime environment ('development' or 'production').".into(),
+            },
+        ],
+        "minio" => vec![
+            VisualConfigField {
+                key: "address".into(),
+                label: "S3 API Bind Address".into(),
+                field_type: "text".into(),
+                default_value: format!("127.0.0.1:{PORT_MINIO_S3}"),
+                description: "Loopback S3 API bind address (default 127.0.0.1:9000).".into(),
+            },
+            VisualConfigField {
+                key: "console_address".into(),
+                label: "Console Bind Address".into(),
+                field_type: "text".into(),
+                default_value: format!("127.0.0.1:{PORT_MINIO_CONSOLE}"),
+                description: "Loopback MinIO Web Console bind address (default 127.0.0.1:9001).".into(),
+            },
+        ],
+        "httpserver" => vec![
+            VisualConfigField {
+                key: "port".into(),
+                label: "HTTP Port".into(),
+                field_type: "number".into(),
+                default_value: PORT_HTTP_SERVER.to_string(),
+                description: "Loopback port for Instant Static HTTP Server (default 8080).".into(),
+            },
+            VisualConfigField {
+                key: "directory_listing".into(),
+                label: "Directory Listing".into(),
+                field_type: "boolean".into(),
+                default_value: "false".into(),
+                description: "Render safe HTML-escaped directory listings when index.html is absent.".into(),
+            },
+        ],
+        "ftp-srv" => vec![
+            VisualConfigField {
+                key: "port".into(),
+                label: "FTP Port".into(),
+                field_type: "number".into(),
+                default_value: PORT_FTP.to_string(),
+                description: "Non-privileged loopback port for Embedded FTP Server (default 2121).".into(),
+            },
+            VisualConfigField {
+                key: "read_only".into(),
+                label: "Read-Only Mode".into(),
+                field_type: "boolean".into(),
+                default_value: "true".into(),
+                description: "Block STOR/DELE write commands when enabled.".into(),
+            },
+        ],
+        "dns" => vec![
+            VisualConfigField {
+                key: "port".into(),
+                label: "DNS Port".into(),
+                field_type: "number".into(),
+                default_value: PORT_DNS.to_string(),
+                description: "Local Wildcard DNS UDP+TCP port (default 53).".into(),
+            },
+            VisualConfigField {
+                key: "tld".into(),
+                label: "Wildcard TLD".into(),
+                field_type: "text".into(),
+                default_value: "test".into(),
+                description: "Top-level domain answered with 127.0.0.1 / ::1 (default 'test').".into(),
+            },
+        ],
+        "ollama" => vec![
+            VisualConfigField {
+                key: "OLLAMA_HOST".into(),
+                label: "Ollama Bind Host".into(),
+                field_type: "text".into(),
+                default_value: format!("127.0.0.1:{PORT_OLLAMA}"),
+                description: "Loopback API endpoint for headless ollama serve (default 127.0.0.1:11434).".into(),
+            },
+        ],
+        "llama-cpp" => vec![
+            VisualConfigField {
+                key: "port".into(),
+                label: "HTTP Server Port".into(),
+                field_type: "number".into(),
+                default_value: PORT_LLAMA_CPP.to_string(),
+                description: "Loopback HTTP port for llama-server.exe (default 8081).".into(),
+            },
+            VisualConfigField {
+                key: "ctx_size".into(),
+                label: "Context Window Size".into(),
+                field_type: "number".into(),
+                default_value: "4096".into(),
+                description: "Default token context size passed to llama.cpp.".into(),
+            },
+        ],
+        "n8n" => vec![
+            VisualConfigField {
+                key: "N8N_PORT".into(),
+                label: "HTTP Port".into(),
+                field_type: "number".into(),
+                default_value: PORT_N8N.to_string(),
+                description: "Loopback HTTP port for n8n workflow editor (default 5678).".into(),
+            },
+        ],
+        "go" | "python" | "java" | "rust" | "dotnet" | "flutter" | "node" | "bun" | "deno" => vec![
+            VisualConfigField {
+                key: "runtime_version".into(),
+                label: "Managed Runtime".into(),
+                field_type: "text".into(),
+                default_value: "auto".into(),
+                description: "Isolated toolchain environment managed via .myenv and PATH junctions.".into(),
+            },
+        ],
+        "sqlite" => vec![
+            VisualConfigField {
+                key: "journal_mode".into(),
+                label: "Journal Mode".into(),
+                field_type: "text".into(),
+                default_value: "WAL".into(),
+                description: "Default SQLite journaling mode for local projects.".into(),
             },
         ],
         _ => Vec::new(),
@@ -1963,44 +2908,73 @@ impl ServiceDriver for CoreServiceDriver {
             issues.push(err.message);
         }
 
+        if self.entry.id == "frankenphp" {
+            issues.push(
+                "FrankenPHP is Linux/macOS/WSL-only on Windows (unsupported_native). Use Nginx, Apache, or Caddy natively.".to_string(),
+            );
+            return Ok(DiagnoseReport {
+                service_id: self.entry.id.clone(),
+                healthy: false,
+                issues,
+                healed_actions,
+            });
+        }
+
+        if self.entry.id == "rabbitmq" && resolve_erlang_home(&ctx.data_dir).is_none() {
+            issues.push(
+                "Erlang/OTP runtime (ERLANG_HOME) not found under <DataDir>/services/erlang or system environment.".to_string(),
+            );
+        }
+
+        if self.entry.id == "n8n" && resolve_managed_node_exe(&ctx.data_dir).is_none() {
+            issues.push(
+                "Managed Node.js runtime not found under <DataDir>/services/node; install Node.js before running n8n.".to_string(),
+            );
+        }
+
+        let is_embedded = self.entry.bin_rel_path.starts_with("embedded://");
         if let Some(ver) = &ctx.version {
-            if !ver.bin_path.is_file() && !self.entry.bin_rel_path.starts_with("embedded://") {
+            if !ver.bin_path.is_file() && !is_embedded {
                 issues.push(format!(
                     "Expected binary missing at '{}'",
                     ver.bin_path.display()
                 ));
             }
-            if matches!(
-                self.entry.id.as_str(),
-                "nginx"
-                    | "apache"
-                    | "caddy"
-                    | "php"
-                    | "mysql"
-                    | "mariadb"
-                    | "mongodb"
-                    | "qdrant"
-                    | "sqlite"
-                    | "redis"
-                    | "mailpit"
-            ) {
-                if let Ok(cfg_path) =
-                    config_path_for_service(&ctx.data_dir, &self.entry.id, &ver.version)
-                {
-                    if !cfg_path.is_file() {
-                        if let Ok(content) = generate_default_config_content(
-                            &self.entry.id,
-                            &ver.version,
-                            &ctx.data_dir,
-                            &self.entry.default_ports,
-                        ) {
-                            let fmt = config_format_for_service(&self.entry.id);
-                            if save_config_with_backup(&cfg_path, &content, fmt).is_ok() {
-                                healed_actions.push(format!(
-                                    "Generated missing default configuration at '{}'",
-                                    cfg_path.display()
-                                ));
-                            }
+            if let Ok(cfg_path) =
+                config_path_for_service(&ctx.data_dir, &self.entry.id, &ver.version)
+            {
+                if !cfg_path.is_file() {
+                    if let Ok(content) = generate_default_config_content(
+                        &self.entry.id,
+                        &ver.version,
+                        &ctx.data_dir,
+                        &self.entry.default_ports,
+                    ) {
+                        let fmt = config_format_for_service(&self.entry.id);
+                        if save_config_with_backup(&cfg_path, &content, fmt).is_ok() {
+                            healed_actions.push(format!(
+                                "Generated missing default configuration at '{}'",
+                                cfg_path.display()
+                            ));
+                        }
+                    }
+                }
+            }
+        } else if is_embedded {
+            if let Ok(cfg_path) = config_path_for_service(&ctx.data_dir, &self.entry.id, "embedded") {
+                if !cfg_path.is_file() {
+                    if let Ok(content) = generate_default_config_content(
+                        &self.entry.id,
+                        "embedded",
+                        &ctx.data_dir,
+                        &self.entry.default_ports,
+                    ) {
+                        let fmt = config_format_for_service(&self.entry.id);
+                        if save_config_with_backup(&cfg_path, &content, fmt).is_ok() {
+                            healed_actions.push(format!(
+                                "Generated missing embedded configuration at '{}'",
+                                cfg_path.display()
+                            ));
                         }
                     }
                 }
@@ -2251,5 +3225,112 @@ mod tests {
         let err = check_data_dir_init_guard("sqlite", &file_instead_of_dir).unwrap_err();
         assert_eq!(err.code, ErrorCode::ErrInternal);
         assert!(err.message.contains("failing closed"));
+    }
+
+    #[tokio::test]
+    async fn phase4_all_33_builtin_drivers_and_9_bundled_tools_have_complete_coverage() {
+        let dir = TempDirGuard(env::temp_dir().join(format!("myenv-33-drivers-{}", new_uuid_v4())));
+        fs::create_dir_all(&dir.0).unwrap();
+
+        let manifest = ServiceManifest::load_embedded().unwrap();
+        assert_eq!(manifest.services.len(), 33);
+        assert_eq!(ALL_BUILTIN_SERVICE_IDS.len(), 33);
+        let drivers = build_all_drivers(&manifest);
+        assert_eq!(drivers.len(), 33);
+
+        // Every single one of the 33 services has valid config path, generated default config, and runtime env
+        for svc in &manifest.services {
+            assert!(
+                ALL_BUILTIN_SERVICE_IDS.contains(&svc.id.as_str()),
+                "Missing service '{}' in ALL_BUILTIN_SERVICE_IDS",
+                svc.id
+            );
+            let cfg_path = config_path_for_service(&dir.0, &svc.id, "1.0.0").unwrap();
+            assert!(!cfg_path.as_os_str().is_empty());
+
+            let generated =
+                generate_default_config_content(&svc.id, "1.0.0", &dir.0, &svc.default_ports)
+                    .unwrap();
+            assert!(
+                !generated.trim().is_empty(),
+                "Generated config for '{}' must not be empty",
+                svc.id
+            );
+
+            let env_map = build_runtime_env(&svc.id, "1.0.0", &dir.0);
+            if matches!(
+                svc.id.as_str(),
+                "go" | "python" | "java" | "rust" | "dotnet" | "flutter" | "ollama" | "n8n" | "rabbitmq" | "elasticsearch" | "meilisearch"
+            ) {
+                assert!(
+                    !env_map.is_empty(),
+                    "Expected runtime env injections for '{}'",
+                    svc.id
+                );
+            }
+        }
+
+        // Verify new Phase 4 daemon start specs produce valid NonShellExecSpec without shell wrappers
+        for (svc_id, expected_arg) in [
+            ("memcached", "11211"),
+            ("rabbitmq", "rabbit"),
+            ("elasticsearch", "discovery.type=single-node"),
+            ("meilisearch", "127.0.0.1:7700"),
+            ("minio", "127.0.0.1:9000"),
+            ("ollama", "serve"),
+            ("llama-cpp", "127.0.0.1"),
+            ("n8n", "start"),
+        ] {
+            let install_dir = dir.0.join("services").join(svc_id).join("1.0.0");
+            let spec = build_service_start_spec(
+                svc_id,
+                "1.0.0",
+                &install_dir,
+                &dir.0,
+                &BTreeMap::new(),
+                &BTreeMap::new(),
+            )
+            .unwrap_or_else(|e| panic!("Expected start spec for '{svc_id}', got error: {e}"));
+            assert!(
+                spec.args.iter().any(|a| a.contains(expected_arg)),
+                "Expected arg containing '{expected_arg}' for '{svc_id}', got {:?}",
+                spec.args
+            );
+            assert!(spec.to_non_shell_command().is_ok());
+        }
+
+        // FrankenPHP must be cleanly blocked on Windows as unsupported_native
+        let franken_err = build_service_start_spec(
+            "frankenphp",
+            "1.0.0",
+            &dir.0.join("services").join("frankenphp").join("1.0.0"),
+            &dir.0,
+            &BTreeMap::new(),
+            &BTreeMap::new(),
+        )
+        .unwrap_err();
+        assert_eq!(franken_err.code, ErrorCode::ErrProcessStartFailed);
+        assert!(franken_err.message.contains("unsupported_native"));
+
+        let franken_diag = drivers["frankenphp"]
+            .diagnose_and_heal(&DiagnoseContext {
+                data_dir: dir.0.clone(),
+                version: None,
+            })
+            .await
+            .unwrap();
+        assert!(!franken_diag.healthy);
+
+        // Verify all 9 bundled tools list cleanly and detect installation accurately
+        let cf_path = dir.0.join("tools").join("cloudflared").join("cloudflared.exe");
+        fs::create_dir_all(cf_path.parent().unwrap()).unwrap();
+        fs::write(&cf_path, b"stub").unwrap();
+
+        let tools = list_bundled_tools(&manifest, &dir.0);
+        assert_eq!(tools.len(), 9);
+        let cf_tool = tools.iter().find(|t| t.id == "cloudflared").unwrap();
+        assert!(cf_tool.installed);
+        let mkcert_tool = tools.iter().find(|t| t.id == "mkcert").unwrap();
+        assert!(!mkcert_tool.installed);
     }
 }

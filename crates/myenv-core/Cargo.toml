@@ -16,6 +16,7 @@ async-trait.workspace = true
 chrono.workspace = true
 hex.workspace = true
 pem.workspace = true
+qrcode.workspace = true
 rand.workspace = true
 rcgen.workspace = true
 serde.workspace = true

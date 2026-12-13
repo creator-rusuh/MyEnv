@@ -8,6 +8,7 @@ description = "ServiceDriver trait, GlobalPortRegistry, and typed manifest loade
 
 [dependencies]
 async-trait.workspace = true
+axum.workspace = true
 chrono.workspace = true
 flate2.workspace = true
 futures-util.workspace = true
@@ -19,6 +20,7 @@ serde.workspace = true
 serde_json.workspace = true
 sha2.workspace = true
 tokio.workspace = true
+tower-http.workspace = true
 zip.workspace = true
 
 [target.'cfg(windows)'.dependencies]

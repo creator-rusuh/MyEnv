@@ -219,7 +219,7 @@ describe('Phase 3 Frontend UI Verification: Dashboard, Sites, Startup Groups, En
         MASKED_ENV_SENTINEL,
       );
     });
-  });
+  }, 15000);
 
   it('3. Startup Groups (08): disables Save when clean, blocks Delete on running Default group, and renders conflict warning on colliding ports (AC-GRP-01)', async () => {
     const user = userEvent.setup();

@@ -40,6 +40,12 @@ const LazyDatabasesPage = lazy(() =>
   })),
 );
 
+const LazyNetworkPage = lazy(() =>
+  import('@/features/network/NetworkPage').then((mod) => ({
+    default: mod.NetworkPage,
+  })),
+);
+
 const ROUTE_VENDORS: Record<Exclude<AppRoute, 'dashboard'>, VendorKey[]> = {
   'startup-groups': ['nginx', 'php', 'mysql', 'redis'],
   sites: ['laravel', 'nextjs', 'vite', 'wordpress'],
@@ -196,6 +202,22 @@ export function RouteWorkspace() {
         }
       >
         <LazyDatabasesPage />
+      </Suspense>
+    );
+  }
+
+  if (activeRoute === 'network') {
+    return (
+      <Suspense
+        fallback={
+          <div className="mx-auto max-w-[1360px] p-4">
+            <div className="rounded-[var(--radius-card)] border border-border-subtle bg-surface p-6 text-xs text-muted">
+              {t('network.loading')}
+            </div>
+          </div>
+        }
+      >
+        <LazyNetworkPage />
       </Suspense>
     );
   }

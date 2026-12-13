@@ -1,6 +1,12 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useId, useMemo, useState } from 'react';
 import {
+  ChevronDown,
+  ChevronUp,
+  FolderSync,
+  Globe,
+  Pencil,
   Play,
+  Plus,
   RefreshCw,
   RotateCcw,
   Search,
@@ -8,12 +14,17 @@ import {
   ShieldAlert,
   ShieldCheck,
   Square,
+  Terminal,
+  Trash2,
+  Wrench,
 } from 'lucide-react';
 import { Badge, type BadgeTone } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { MonoChip } from '@/components/ui/MonoChip';
+import { Switch } from '@/components/ui/Switch';
 import { Tabs, type TabItem } from '@/components/ui/Tabs';
+import { CustomModuleModal } from '@/features/services/CustomModuleModal';
 import { PortConflictBanner } from '@/features/services/PortConflictBanner';
 import { ServiceDetailPanel } from '@/features/services/ServiceDetailPanel';
 import { ServiceIcon } from '@/features/services/ServiceIcon';
@@ -28,6 +39,21 @@ import {
   type ServiceCatalogItem,
   type ServiceRuntimeState,
 } from '@/lib/phase2Ipc';
+import {
+  servicesControlCustomModule,
+  servicesDeleteCustomModule,
+  servicesEmbeddedFtpControl,
+  servicesEmbeddedFtpStatus,
+  servicesEmbeddedHttpControl,
+  servicesEmbeddedHttpStatus,
+  servicesListBundledTools,
+  servicesListCustomModules,
+  type BundledToolStatus,
+  type CustomModuleAction,
+  type CustomModuleRecord,
+  type EmbeddedFtpStatus,
+  type EmbeddedHttpStatus,
+} from '@/lib/phase4Ipc';
 import { useI18n } from '@/lib/useI18n';
 import { useAppStore } from '@/stores/useAppStore';
 
@@ -116,9 +142,20 @@ function runtimeTone(state: ServiceRuntimeState): BadgeTone {
   return 'neutral';
 }
 
+function customModuleTone(state: CustomModuleRecord['runtimeState']): BadgeTone {
+  if (state === 'running') return 'running';
+  if (state === 'error') return 'error';
+  return 'neutral';
+}
+
 export function ServicesPage() {
   const { t } = useI18n();
   const addToast = useAppStore((s) => s.addToast);
+  const bundledToolsPanelId = useId();
+  const httpRootInputId = useId();
+  const httpPortInputId = useId();
+  const ftpRootInputId = useId();
+  const ftpPortInputId = useId();
 
   const [catalog, setCatalog] = useState<ServiceCatalogItem[]>([]);
   const [conflicts, setConflicts] = useState<PortConflictDiagnosis[]>([]);
@@ -129,11 +166,44 @@ export function ServicesPage() {
   const [loading, setLoading] = useState(true);
   const [busyServiceId, setBusyServiceId] = useState<string | null>(null);
 
+  // Phase 4 state: Custom User Modules (43), Embedded HTTP/FTP, Bundled Tools (9)
+  const [customModules, setCustomModules] = useState<CustomModuleRecord[]>([]);
+  const [customModalOpen, setCustomModalOpen] = useState(false);
+  const [editingCustomModule, setEditingCustomModule] =
+    useState<CustomModuleRecord | null>(null);
+  const [busyCustomId, setBusyCustomId] = useState<string | null>(null);
+
+  const [bundledTools, setBundledTools] = useState<BundledToolStatus[]>([]);
+  const [bundledToolsExpanded, setBundledToolsExpanded] = useState(true);
+
+  const [embeddedHttp, setEmbeddedHttp] = useState<EmbeddedHttpStatus | null>(null);
+  const [httpRootDraft, setHttpRootDraft] = useState('C:\\Users\\dev\\Sites\\shop\\public');
+  const [httpPortDraft, setHttpPortDraft] = useState('8080');
+  const [httpDirListing, setHttpDirListing] = useState(true);
+  const [httpBusy, setHttpBusy] = useState(false);
+
+  const [embeddedFtp, setEmbeddedFtp] = useState<EmbeddedFtpStatus | null>(null);
+  const [ftpRootDraft, setFtpRootDraft] = useState('C:\\Users\\dev\\Sites\\shop\\storage');
+  const [ftpPortDraft, setFtpPortDraft] = useState('2121');
+  const [ftpReadOnly, setFtpReadOnly] = useState(true);
+  const [ftpBusy, setFtpBusy] = useState(false);
+
   const refreshAll = useCallback(async () => {
     setLoading(true);
-    const [catalogRes, conflictsRes] = await Promise.all([
+    const [
+      catalogRes,
+      conflictsRes,
+      customRes,
+      bundledRes,
+      httpRes,
+      ftpRes,
+    ] = await Promise.all([
       listServicesCatalog(),
       diagnoseServiceConflicts(),
+      servicesListCustomModules(),
+      servicesListBundledTools(),
+      servicesEmbeddedHttpStatus(),
+      servicesEmbeddedFtpStatus(),
     ]);
     if (catalogRes.ok) {
       setCatalog(catalogRes.data);
@@ -143,6 +213,24 @@ export function ServicesPage() {
       if (conflictsRes.data.length > 0) {
         setConflictsDismissed(false);
       }
+    }
+    if (customRes.ok) {
+      setCustomModules(customRes.data);
+    }
+    if (bundledRes.ok) {
+      setBundledTools(bundledRes.data);
+    }
+    if (httpRes.ok) {
+      setEmbeddedHttp(httpRes.data);
+      setHttpRootDraft(httpRes.data.rootDir);
+      setHttpPortDraft(String(httpRes.data.port));
+      setHttpDirListing(httpRes.data.directoryListing);
+    }
+    if (ftpRes.ok) {
+      setEmbeddedFtp(ftpRes.data);
+      setFtpRootDraft(ftpRes.data.rootDir);
+      setFtpPortDraft(String(ftpRes.data.port));
+      setFtpReadOnly(ftpRes.data.readOnly);
     }
     setLoading(false);
   }, []);
@@ -274,6 +362,122 @@ export function ServicesPage() {
     }
   }, [addToast, t]);
 
+  const handleControlCustomModule = useCallback(
+    async (mod: CustomModuleRecord, action: CustomModuleAction) => {
+      setBusyCustomId(mod.id);
+      const res = await servicesControlCustomModule(mod.id, action);
+      setBusyCustomId(null);
+      if (res.ok) {
+        setCustomModules((prev) =>
+          prev.map((item) => (item.id === mod.id ? res.data.module : item)),
+        );
+        addToast({
+          tone: 'success',
+          title: t('customModules.controlToastTitle'),
+          description: res.data.message,
+        });
+      } else {
+        addToast({
+          tone: 'error',
+          title: res.error.code,
+          description: res.error.message,
+        });
+      }
+    },
+    [addToast, t],
+  );
+
+  const handleDeleteCustomModule = useCallback(
+    async (mod: CustomModuleRecord) => {
+      setBusyCustomId(mod.id);
+      const res = await servicesDeleteCustomModule(mod.id);
+      setBusyCustomId(null);
+      if (res.ok) {
+        setCustomModules((prev) => prev.filter((item) => item.id !== mod.id));
+        addToast({
+          tone: 'success',
+          title: t('customModules.deletedToastTitle'),
+          description: t('customModules.deletedToastDesc', { label: mod.label }),
+        });
+      } else {
+        addToast({
+          tone: 'error',
+          title: res.error.code,
+          description: res.error.message,
+        });
+      }
+    },
+    [addToast, t],
+  );
+
+  const handleEmbeddedHttpToggle = useCallback(async () => {
+    const nextAction = embeddedHttp?.running ? 'stop' : 'start';
+    const parsedPort = /^\d+$/.test(httpPortDraft.trim())
+      ? Number.parseInt(httpPortDraft.trim(), 10)
+      : undefined;
+    setHttpBusy(true);
+    const res = await servicesEmbeddedHttpControl(
+      nextAction,
+      httpRootDraft.trim() || undefined,
+      parsedPort,
+      httpDirListing,
+    );
+    setHttpBusy(false);
+    if (res.ok) {
+      setEmbeddedHttp(res.data);
+      setHttpRootDraft(res.data.rootDir);
+      setHttpPortDraft(String(res.data.port));
+      setHttpDirListing(res.data.directoryListing);
+      addToast({
+        tone: 'success',
+        title: t('embeddedServers.httpUpdatedToast'),
+        description: res.data.running
+          ? `${res.data.url} (${res.data.rootDir})`
+          : t('embeddedServers.statusStopped'),
+      });
+    } else {
+      addToast({
+        tone: 'error',
+        title: res.error.code,
+        description: res.error.message,
+      });
+    }
+  }, [embeddedHttp?.running, httpRootDraft, httpPortDraft, httpDirListing, addToast, t]);
+
+  const handleEmbeddedFtpToggle = useCallback(async () => {
+    const nextAction = embeddedFtp?.running ? 'stop' : 'start';
+    const parsedPort = /^\d+$/.test(ftpPortDraft.trim())
+      ? Number.parseInt(ftpPortDraft.trim(), 10)
+      : undefined;
+    setFtpBusy(true);
+    const res = await servicesEmbeddedFtpControl(
+      nextAction,
+      ftpRootDraft.trim() || undefined,
+      parsedPort,
+      ftpReadOnly,
+    );
+    setFtpBusy(false);
+    if (res.ok) {
+      setEmbeddedFtp(res.data);
+      setFtpRootDraft(res.data.rootDir);
+      setFtpPortDraft(String(res.data.port));
+      setFtpReadOnly(res.data.readOnly);
+      addToast({
+        tone: 'success',
+        title: t('embeddedServers.ftpUpdatedToast'),
+        description: res.data.running
+          ? `${res.data.url} (${res.data.rootDir})`
+          : t('embeddedServers.statusStopped'),
+      });
+    } else {
+      addToast({
+        tone: 'error',
+        title: res.error.code,
+        description: res.error.message,
+      });
+    }
+  }, [embeddedFtp?.running, ftpRootDraft, ftpPortDraft, ftpReadOnly, addToast, t]);
+
   const coreCount = useMemo(
     () => catalog.filter((svc) => svc.phase2Core).length,
     [catalog],
@@ -322,7 +526,6 @@ export function ServicesPage() {
         );
       })
       .sort((a, b) => {
-        // Highlight Phase 2 core modules first, keep deterministic manifest order within groups
         if (a.phase2Core !== b.phase2Core) {
           return a.phase2Core ? -1 : 1;
         }
@@ -372,7 +575,7 @@ export function ServicesPage() {
       ) : (
         <>
           {/* Summary & Filter Controls */}
-          <section className="rounded-[var(--radius-card)] border border-border-subtle bg-surface p-4 shadow-[var(--shadow-card)] space-y-4">
+          <section className="space-y-4 rounded-[var(--radius-card)] border border-border-subtle bg-surface p-4 shadow-[var(--shadow-card)]">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div className="space-y-1">
                 <div className="flex flex-wrap items-center gap-2">
@@ -394,7 +597,19 @@ export function ServicesPage() {
                 </p>
               </div>
 
-              <div className="flex shrink-0 items-center gap-2">
+              <div className="flex flex-wrap shrink-0 items-center gap-2">
+                <Button
+                  variant="primary"
+                  size="sm"
+                  data-testid="add-custom-module-btn"
+                  onClick={() => {
+                    setEditingCustomModule(null);
+                    setCustomModalOpen(true);
+                  }}
+                >
+                  <Plus className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />
+                  <span>{t('customModules.addCta')}</span>
+                </Button>
                 <Button
                   variant="outline"
                   size="sm"
@@ -457,7 +672,7 @@ export function ServicesPage() {
             </div>
           </section>
 
-          {/* Services Catalog Grid */}
+          {/* Services Catalog Grid (Exact 33 Built-in Modules) */}
           {loading ? (
             <div className="rounded-[var(--radius-card)] border border-border-subtle bg-surface p-8 text-center text-xs text-muted">
               {t('services.loading')}
@@ -579,7 +794,7 @@ export function ServicesPage() {
                         {svc.dataDirProtected ? (
                           <Badge tone="neutral" dot={false}>
                             <ShieldCheck
-                              className="inline h-3 w-3 me-1"
+                              className="me-1 inline h-3 w-3"
                               strokeWidth={1.5}
                               aria-hidden="true"
                             />
@@ -697,8 +912,614 @@ export function ServicesPage() {
               })}
             </div>
           )}
+
+          {/* Embedded Instant Servers Quick-Control Bar (httpserver :8080 & ftp-srv :2121) */}
+          <section
+            data-testid="embedded-servers-section"
+            className="space-y-3 rounded-[var(--radius-card)] border border-border-subtle bg-surface p-4 shadow-[var(--shadow-card)]"
+          >
+            <div className="space-y-1">
+              <h3 className="text-[15px] leading-[22px] font-semibold text-primary">
+                {t('embeddedServers.sectionTitle')}
+              </h3>
+              <p className="text-xs leading-4 text-muted">
+                {t('embeddedServers.sectionSubtitle')}
+              </p>
+            </div>
+
+            <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
+              {/* Instant Static HTTP Server (:8080) */}
+              <div
+                data-testid="embedded-http-card"
+                className="flex flex-col justify-between gap-3 rounded-[var(--radius-control)] border border-border-subtle bg-canvas p-3"
+              >
+                <div className="space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[var(--radius-control)] border border-border-subtle bg-subtle text-brand-text">
+                        <Globe className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
+                      </span>
+                      <div>
+                        <p className="text-[13px] font-semibold text-primary">
+                          {t('embeddedServers.httpTitle')}
+                        </p>
+                        <div className="mt-0.5 flex flex-wrap items-center gap-1.5">
+                          <MonoChip emphasis="primary">
+                            {embeddedHttp?.url ?? `http://127.0.0.1:${httpPortDraft}`}
+                          </MonoChip>
+                          {embeddedHttp && embeddedHttp.requestCount > 0 ? (
+                            <MonoChip>
+                              {t('embeddedServers.requestsBadge', {
+                                count: embeddedHttp.requestCount,
+                              })}
+                            </MonoChip>
+                          ) : null}
+                        </div>
+                      </div>
+                    </div>
+
+                    <Badge tone={embeddedHttp?.running ? 'running' : 'neutral'}>
+                      {embeddedHttp?.running
+                        ? t('embeddedServers.statusRunning')
+                        : t('embeddedServers.statusStopped')}
+                    </Badge>
+                  </div>
+
+                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-[1fr_104px]">
+                    <div className="flex flex-col">
+                      <label
+                        htmlFor={httpRootInputId}
+                        className="mb-1 text-xs font-medium text-muted"
+                      >
+                        {t('embeddedServers.rootDirLabel')}
+                      </label>
+                      <input
+                        id={httpRootInputId}
+                        type="text"
+                        dir="ltr"
+                        value={httpRootDraft}
+                        spellCheck={false}
+                        data-testid="embedded-http-root-input"
+                        onChange={(event) => setHttpRootDraft(event.target.value)}
+                        className="font-mono-ops h-8 rounded-[var(--radius-control)] border border-border-strong bg-surface px-2.5 text-xs text-primary focus:border-brand-accent"
+                      />
+                    </div>
+                    <div className="flex flex-col">
+                      <label
+                        htmlFor={httpPortInputId}
+                        className="mb-1 text-xs font-medium text-muted"
+                      >
+                        {t('embeddedServers.portLabel')}
+                      </label>
+                      <input
+                        id={httpPortInputId}
+                        type="text"
+                        inputMode="numeric"
+                        dir="ltr"
+                        value={httpPortDraft}
+                        data-testid="embedded-http-port-input"
+                        onChange={(event) => setHttpPortDraft(event.target.value)}
+                        className="font-mono-ops h-8 rounded-[var(--radius-control)] border border-border-strong bg-surface px-2.5 text-xs text-primary focus:border-brand-accent"
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border-subtle pt-2.5">
+                  <div className="flex items-center gap-2">
+                    <Switch
+                      accent="brand"
+                      checked={httpDirListing}
+                      onCheckedChange={setHttpDirListing}
+                      label={t('embeddedServers.directoryListingLabel')}
+                      data-testid="embedded-http-listing-switch"
+                    />
+                    <span className="text-xs text-muted">
+                      {t('embeddedServers.directoryListingLabel')}
+                    </span>
+                  </div>
+
+                  <Button
+                    variant={embeddedHttp?.running ? 'destructive' : 'primary'}
+                    size="sm"
+                    disabled={httpBusy}
+                    data-testid="embedded-http-toggle-btn"
+                    onClick={() => {
+                      void handleEmbeddedHttpToggle();
+                    }}
+                  >
+                    {embeddedHttp?.running ? (
+                      <>
+                        <Square className="h-3 w-3" strokeWidth={1.5} aria-hidden="true" />
+                        <span>{t('embeddedServers.stop')}</span>
+                      </>
+                    ) : (
+                      <>
+                        <Play className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />
+                        <span>{t('embeddedServers.start')}</span>
+                      </>
+                    )}
+                  </Button>
+                </div>
+              </div>
+
+              {/* Embedded FTP Server (:2121) */}
+              <div
+                data-testid="embedded-ftp-card"
+                className="flex flex-col justify-between gap-3 rounded-[var(--radius-control)] border border-border-subtle bg-canvas p-3"
+              >
+                <div className="space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[var(--radius-control)] border border-border-subtle bg-subtle text-brand-text">
+                        <FolderSync
+                          className="h-4 w-4"
+                          strokeWidth={1.5}
+                          aria-hidden="true"
+                        />
+                      </span>
+                      <div>
+                        <p className="text-[13px] font-semibold text-primary">
+                          {t('embeddedServers.ftpTitle')}
+                        </p>
+                        <div className="mt-0.5 flex flex-wrap items-center gap-1.5">
+                          <MonoChip emphasis="primary">
+                            {embeddedFtp?.url ?? `ftp://127.0.0.1:${ftpPortDraft}`}
+                          </MonoChip>
+                          {embeddedFtp ? (
+                            <MonoChip>
+                              {t('embeddedServers.connectionsBadge', {
+                                count: embeddedFtp.activeConnections,
+                              })}
+                            </MonoChip>
+                          ) : null}
+                        </div>
+                      </div>
+                    </div>
+
+                    <Badge tone={embeddedFtp?.running ? 'running' : 'neutral'}>
+                      {embeddedFtp?.running
+                        ? t('embeddedServers.statusRunning')
+                        : t('embeddedServers.statusStopped')}
+                    </Badge>
+                  </div>
+
+                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-[1fr_104px]">
+                    <div className="flex flex-col">
+                      <label
+                        htmlFor={ftpRootInputId}
+                        className="mb-1 text-xs font-medium text-muted"
+                      >
+                        {t('embeddedServers.rootDirLabel')}
+                      </label>
+                      <input
+                        id={ftpRootInputId}
+                        type="text"
+                        dir="ltr"
+                        value={ftpRootDraft}
+                        spellCheck={false}
+                        data-testid="embedded-ftp-root-input"
+                        onChange={(event) => setFtpRootDraft(event.target.value)}
+                        className="font-mono-ops h-8 rounded-[var(--radius-control)] border border-border-strong bg-surface px-2.5 text-xs text-primary focus:border-brand-accent"
+                      />
+                    </div>
+                    <div className="flex flex-col">
+                      <label
+                        htmlFor={ftpPortInputId}
+                        className="mb-1 text-xs font-medium text-muted"
+                      >
+                        {t('embeddedServers.portLabel')}
+                      </label>
+                      <input
+                        id={ftpPortInputId}
+                        type="text"
+                        inputMode="numeric"
+                        dir="ltr"
+                        value={ftpPortDraft}
+                        data-testid="embedded-ftp-port-input"
+                        onChange={(event) => setFtpPortDraft(event.target.value)}
+                        className="font-mono-ops h-8 rounded-[var(--radius-control)] border border-border-strong bg-surface px-2.5 text-xs text-primary focus:border-brand-accent"
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border-subtle pt-2.5">
+                  <div className="flex items-center gap-2">
+                    <Switch
+                      accent="brand"
+                      checked={ftpReadOnly}
+                      onCheckedChange={setFtpReadOnly}
+                      label={t('embeddedServers.readOnlyLabel')}
+                      data-testid="embedded-ftp-readonly-switch"
+                    />
+                    <span className="text-xs text-muted">
+                      {t('embeddedServers.readOnlyLabel')}
+                    </span>
+                  </div>
+
+                  <Button
+                    variant={embeddedFtp?.running ? 'destructive' : 'primary'}
+                    size="sm"
+                    disabled={ftpBusy}
+                    data-testid="embedded-ftp-toggle-btn"
+                    onClick={() => {
+                      void handleEmbeddedFtpToggle();
+                    }}
+                  >
+                    {embeddedFtp?.running ? (
+                      <>
+                        <Square className="h-3 w-3" strokeWidth={1.5} aria-hidden="true" />
+                        <span>{t('embeddedServers.stop')}</span>
+                      </>
+                    ) : (
+                      <>
+                        <Play className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />
+                        <span>{t('embeddedServers.start')}</span>
+                      </>
+                    )}
+                  </Button>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          {/* Custom User Modules Panel (Screen 43 — Non-Shell CreateProcessW) */}
+          <section
+            data-testid="custom-modules-section"
+            className="space-y-4 rounded-[var(--radius-card)] border border-border-subtle bg-surface p-4 shadow-[var(--shadow-card)]"
+          >
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div className="space-y-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <Terminal
+                    className="h-4 w-4 text-brand-accent"
+                    strokeWidth={1.5}
+                    aria-hidden="true"
+                  />
+                  <h3 className="text-[15px] leading-[22px] font-semibold text-primary">
+                    {t('customModules.sectionTitle')}
+                  </h3>
+                  <Badge tone="neutral" dot={false}>
+                    {t('customModules.countBadge', { count: customModules.length })}
+                  </Badge>
+                  <Badge tone="info" dot={false}>
+                    {t('customModules.nonShellBadge')}
+                  </Badge>
+                </div>
+                <p className="text-xs leading-4 text-muted">
+                  {t('customModules.sectionSubtitle')}
+                </p>
+              </div>
+
+              <Button
+                variant="outline"
+                size="sm"
+                data-testid="custom-modules-section-add-btn"
+                onClick={() => {
+                  setEditingCustomModule(null);
+                  setCustomModalOpen(true);
+                }}
+              >
+                <Plus className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />
+                <span>{t('customModules.addCta')}</span>
+              </Button>
+            </div>
+
+            {customModules.length === 0 ? (
+              <div
+                data-testid="custom-modules-empty"
+                className="flex flex-col items-center justify-center gap-2 rounded-[var(--radius-control)] border border-border-subtle bg-canvas p-6 text-center"
+              >
+                <p className="text-[13px] font-semibold text-primary">
+                  {t('customModules.emptyTitle')}
+                </p>
+                <p className="max-w-[56ch] text-xs leading-4 text-muted">
+                  {t('customModules.emptyDesc')}
+                </p>
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
+                {customModules.map((mod) => {
+                  const isRunning = mod.runtimeState === 'running';
+                  const isBusy = busyCustomId === mod.id;
+                  return (
+                    <div
+                      key={mod.id}
+                      data-testid={`custom-module-card-${mod.id}`}
+                      className="flex flex-col justify-between gap-3 rounded-[var(--radius-control)] border border-border-subtle bg-canvas p-3"
+                    >
+                      <div className="space-y-2">
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="min-w-0">
+                            <p className="truncate text-[14px] leading-5 font-semibold text-primary">
+                              {mod.label}
+                            </p>
+                            <p className="font-mono-ops mt-0.5 truncate text-xs text-muted">
+                              <bdi dir="ltr">{mod.executable}</bdi>
+                            </p>
+                          </div>
+
+                          <Badge tone={customModuleTone(mod.runtimeState)}>
+                            {t(`services.status.${mod.runtimeState}`)}
+                          </Badge>
+                        </div>
+
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <Badge tone="neutral" dot={false}>
+                            {mod.runMode === 'daemon'
+                              ? t('customModules.modeDaemon')
+                              : t('customModules.modeOneshot')}
+                          </Badge>
+                          {mod.declaredPort ? (
+                            <MonoChip emphasis="primary">:{mod.declaredPort}</MonoChip>
+                          ) : null}
+                          {mod.runningPid ? <MonoChip>PID {mod.runningPid}</MonoChip> : null}
+                          {mod.isTray ? (
+                            <Badge tone="info" dot={false}>
+                              {t('customModules.trayBadge')}
+                            </Badge>
+                          ) : null}
+                          {mod.sha256Expected ? (
+                            <Badge tone="running" dot={false}>
+                              <ShieldCheck
+                                className="me-1 inline h-3 w-3"
+                                strokeWidth={1.5}
+                                aria-hidden="true"
+                              />
+                              {t('customModules.sha256Badge')}
+                            </Badge>
+                          ) : null}
+                        </div>
+
+                        <div className="space-y-1">
+                          <p className="text-xs font-medium text-muted">
+                            {t('customModules.argvPreviewLabel')}
+                          </p>
+                          <div className="flex flex-wrap items-center gap-1">
+                            {mod.args.length === 0 ? (
+                              <span className="text-xs text-muted">
+                                {t('customModules.noArgs')}
+                              </span>
+                            ) : (
+                              mod.args.map((arg, idx) => (
+                                <MonoChip key={`${mod.id}-arg-${idx}`}>{arg}</MonoChip>
+                              ))
+                            )}
+                          </div>
+                        </div>
+
+                        {mod.workingDir ? (
+                          <p className="text-xs text-muted">
+                            <span>{t('customModules.workingDirLabel')}: </span>
+                            <bdi dir="ltr" className="font-mono-ops text-primary">
+                              {mod.workingDir}
+                            </bdi>
+                          </p>
+                        ) : null}
+                      </div>
+
+                      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border-subtle pt-2.5">
+                        <div className="flex items-center gap-1.5">
+                          {isRunning ? (
+                            <>
+                              <Button
+                                variant="destructive"
+                                size="sm"
+                                disabled={isBusy}
+                                data-testid={`custom-module-stop-${mod.id}`}
+                                onClick={() => {
+                                  void handleControlCustomModule(mod, 'stop');
+                                }}
+                              >
+                                <Square
+                                  className="h-3 w-3"
+                                  strokeWidth={1.5}
+                                  aria-hidden="true"
+                                />
+                                <span>{t('customModules.stop')}</span>
+                              </Button>
+                              <Button
+                                variant="outline"
+                                size="icon"
+                                disabled={isBusy}
+                                aria-label={`${t('customModules.restart')} ${mod.label}`}
+                                onClick={() => {
+                                  void handleControlCustomModule(mod, 'restart');
+                                }}
+                              >
+                                <RotateCcw
+                                  className="h-3.5 w-3.5"
+                                  strokeWidth={1.5}
+                                  aria-hidden="true"
+                                />
+                              </Button>
+                            </>
+                          ) : (
+                            <Button
+                              variant="primary"
+                              size="sm"
+                              disabled={isBusy}
+                              data-testid={`custom-module-start-${mod.id}`}
+                              onClick={() => {
+                                void handleControlCustomModule(mod, 'start');
+                              }}
+                            >
+                              <Play
+                                className="h-3.5 w-3.5"
+                                strokeWidth={1.5}
+                                aria-hidden="true"
+                              />
+                              <span>
+                                {mod.runMode === 'oneshot'
+                                  ? t('customModules.runOnce')
+                                  : t('customModules.start')}
+                              </span>
+                            </Button>
+                          )}
+                        </div>
+
+                        <div className="flex items-center gap-1.5">
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            disabled={isBusy}
+                            data-testid={`custom-module-edit-${mod.id}`}
+                            onClick={() => {
+                              setEditingCustomModule(mod);
+                              setCustomModalOpen(true);
+                            }}
+                          >
+                            <Pencil
+                              className="h-3.5 w-3.5"
+                              strokeWidth={1.5}
+                              aria-hidden="true"
+                            />
+                            <span>{t('customModules.edit')}</span>
+                          </Button>
+                          <Button
+                            variant="destructive"
+                            size="sm"
+                            disabled={isBusy}
+                            data-testid={`custom-module-delete-${mod.id}`}
+                            onClick={() => {
+                              void handleDeleteCustomModule(mod);
+                            }}
+                          >
+                            <Trash2
+                              className="h-3.5 w-3.5"
+                              strokeWidth={1.5}
+                              aria-hidden="true"
+                            />
+                            <span>{t('customModules.delete')}</span>
+                          </Button>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </section>
+
+          {/* Bundled Developer Tools Strip (9 Tools) */}
+          <section
+            data-testid="bundled-tools-section"
+            className="space-y-3 rounded-[var(--radius-card)] border border-border-subtle bg-surface p-4 shadow-[var(--shadow-card)]"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="space-y-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <Wrench
+                    className="h-4 w-4 text-brand-accent"
+                    strokeWidth={1.5}
+                    aria-hidden="true"
+                  />
+                  <h3 className="text-[15px] leading-[22px] font-semibold text-primary">
+                    {t('bundledTools.sectionTitle')}
+                  </h3>
+                  <Badge tone="neutral" dot={false} data-testid="bundled-tools-count-badge">
+                    {t('bundledTools.countBadge', { count: bundledTools.length })}
+                  </Badge>
+                </div>
+                <p className="text-xs leading-4 text-muted">
+                  {t('bundledTools.sectionSubtitle')}
+                </p>
+              </div>
+
+              <Button
+                variant="outline"
+                size="sm"
+                aria-expanded={bundledToolsExpanded}
+                aria-controls={bundledToolsPanelId}
+                data-testid="bundled-tools-toggle-btn"
+                onClick={() => setBundledToolsExpanded((prev) => !prev)}
+              >
+                {bundledToolsExpanded ? (
+                  <>
+                    <ChevronUp className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />
+                    <span>{t('bundledTools.toggleCollapse')}</span>
+                  </>
+                ) : (
+                  <>
+                    <ChevronDown
+                      className="h-3.5 w-3.5"
+                      strokeWidth={1.5}
+                      aria-hidden="true"
+                    />
+                    <span>{t('bundledTools.toggleExpand')}</span>
+                  </>
+                )}
+              </Button>
+            </div>
+
+            {bundledToolsExpanded ? (
+              <div
+                id={bundledToolsPanelId}
+                className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3"
+                data-testid="bundled-tools-grid"
+              >
+                {bundledTools.map((tool) => (
+                  <div
+                    key={tool.id}
+                    data-testid={`bundled-tool-card-${tool.id}`}
+                    className="flex flex-col justify-between gap-2.5 rounded-[var(--radius-control)] border border-border-subtle bg-canvas p-3"
+                  >
+                    <div className="space-y-1.5">
+                      <div className="flex items-start justify-between gap-2">
+                        <p className="text-[13px] leading-5 font-semibold text-primary">
+                          {tool.name}
+                        </p>
+                        <Badge tone={tool.installed ? 'running' : 'neutral'}>
+                          {tool.installed
+                            ? t('bundledTools.statusInstalled')
+                            : t('bundledTools.statusOnDemand')}
+                        </Badge>
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <Badge tone="info" dot={false}>
+                          {t(`bundledTools.categories.${tool.category}`)}
+                        </Badge>
+                        <MonoChip>{tool.archiveType}</MonoChip>
+                        {tool.dependencies.map((dep) => (
+                          <MonoChip key={`${tool.id}-dep-${dep}`}>
+                            {t('bundledTools.depsLabel')}: {dep}
+                          </MonoChip>
+                        ))}
+                      </div>
+
+                      <p className="text-xs leading-4 text-muted">{tool.windowsNotes}</p>
+                    </div>
+
+                    <p className="font-mono-ops truncate border-t border-border-subtle pt-2 text-xs text-muted">
+                      <bdi dir="ltr">{tool.resolvedPath}</bdi>
+                    </p>
+                  </div>
+                ))}
+              </div>
+            ) : null}
+          </section>
         </>
       )}
+
+      <CustomModuleModal
+        open={customModalOpen}
+        editingModule={editingCustomModule}
+        onClose={() => {
+          setCustomModalOpen(false);
+          setEditingCustomModule(null);
+        }}
+        onSaved={(record) => {
+          setCustomModules((prev) => {
+            const exists = prev.some((item) => item.id === record.id);
+            if (exists) {
+              return prev.map((item) => (item.id === record.id ? record : item));
+            }
+            return [record, ...prev];
+          });
+        }}
+      />
     </div>
   );
 }
