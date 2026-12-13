@@ -1,6 +1,7 @@
 const MIN_UNPRIVILEGED_PORT = 1024;
 const MAX_TCP_PORT = 65535;
 const FALLBACK_SAFE_PORT = 18080;
+const PRIVILEGED_PORT_OFFSET = 8000;
 
 const RESERVED_PORT_BANDS: ReadonlyArray<readonly [number, number]> = [
   [9500, 9699], // MyEnv PHP FastCGI (9500-9599) + Xdebug (9600-9699)
@@ -19,19 +20,17 @@ function findBlockingReservedBand(port: number): readonly [number, number] | und
  * (`13300..=13999`, `23300..=23999`, `33300..=33999`).
  */
 export function computeSafeShiftPort(port: number): number {
-  if (port === 80) return 8080;
-  if (port === 443) return 8443;
-
-  const normalized = Number.isFinite(port) ? Math.trunc(port) : 8080;
+  const normalized = Number.isFinite(port) ? Math.trunc(port) : FALLBACK_SAFE_PORT;
   const preferredStarts: number[] = [];
 
-  if (normalized >= MIN_UNPRIVILEGED_PORT && normalized + 1000 <= MAX_TCP_PORT) {
+  if (normalized < MIN_UNPRIVILEGED_PORT) {
+    // Privileged ports move into the conventional unprivileged range (+8000: 80 -> 8080, 443 -> 8443).
+    preferredStarts.push(normalized + PRIVILEGED_PORT_OFFSET);
+  } else if (normalized + 1000 <= MAX_TCP_PORT) {
     preferredStarts.push(normalized + 1000);
-  } else if (normalized < MIN_UNPRIVILEGED_PORT) {
-    preferredStarts.push(Math.max(MIN_UNPRIVILEGED_PORT, normalized + 1000));
   }
 
-  if (normalized - 1000 >= MIN_UNPRIVILEGED_PORT && normalized - 1000 <= MAX_TCP_PORT) {
+  if (normalized - 1000 >= MIN_UNPRIVILEGED_PORT) {
     preferredStarts.push(normalized - 1000);
   }
 
