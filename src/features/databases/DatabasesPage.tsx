@@ -1,13 +1,5 @@
 import { useCallback, useEffect, useId, useMemo, useState, type FormEvent } from 'react';
-import {
-  Archive,
-  ChevronDown,
-  Copy,
-  ExternalLink,
-  Lock,
-  Plus,
-  Trash2,
-} from 'lucide-react';
+import { Archive, ChevronDown, Copy, ExternalLink, Lock, Plus, Trash2 } from 'lucide-react';
 import { AlertBanner } from '@/components/ui/AlertBanner';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
@@ -66,25 +58,22 @@ export function DatabasesPage() {
   const [snapshotsDbName, setSnapshotsDbName] = useState<string | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<DatabaseItem | null>(null);
 
-  const loadEnginesAndDbs = useCallback(
-    async (engineToLoad: PortableDbEngineId) => {
-      setLoadError(null);
-      const [enginesRes, dbsRes] = await Promise.all([
-        databasesListEngines(),
-        databasesList(engineToLoad),
-      ]);
-      if (!enginesRes.ok) {
-        setLoadError(`${enginesRes.error.code}: ${enginesRes.error.message}`);
-      } else {
-        setEngines(enginesRes.data);
-      }
-      if (dbsRes.ok) {
-        setDatabases(dbsRes.data);
-      }
-      setLoading(false);
-    },
-    [],
-  );
+  const loadEnginesAndDbs = useCallback(async (engineToLoad: PortableDbEngineId) => {
+    setLoadError(null);
+    const [enginesRes, dbsRes] = await Promise.all([
+      databasesListEngines(),
+      databasesList(engineToLoad),
+    ]);
+    if (!enginesRes.ok) {
+      setLoadError(`${enginesRes.error.code}: ${enginesRes.error.message}`);
+    } else {
+      setEngines(enginesRes.data);
+    }
+    if (dbsRes.ok) {
+      setDatabases(dbsRes.data);
+    }
+    setLoading(false);
+  }, []);
 
   useEffect(() => {
     void loadEnginesAndDbs(selectedEngineId);
@@ -158,9 +147,7 @@ export function DatabasesPage() {
       return;
     }
 
-    const fallbackNote = res.data.fallbackUsed
-      ? ` (fallback: ${res.data.fallbackUsed})`
-      : '';
+    const fallbackNote = res.data.fallbackUsed ? ` (fallback: ${res.data.fallbackUsed})` : '';
     addToast({
       tone: 'success',
       title: t('databases.launcherSuccessTitle'),
@@ -283,9 +270,7 @@ export function DatabasesPage() {
 
                 <div className="flex shrink-0 flex-col items-end gap-1">
                   <Badge tone={engine.running ? 'running' : 'neutral'}>
-                    {engine.running
-                      ? t('databases.statusRunning')
-                      : t('databases.statusStopped')}
+                    {engine.running ? t('databases.statusRunning') : t('databases.statusStopped')}
                   </Badge>
                   <span className="font-mono-ops text-xs text-muted">
                     <bdi dir="ltr">{engine.databaseCount} DB</bdi>
@@ -472,7 +457,11 @@ export function DatabasesPage() {
                           }}
                           className="flex items-center gap-2 rounded-[var(--radius-chip)] px-2.5 py-1.5 text-start text-xs font-medium text-primary hover:bg-hover cursor-pointer"
                         >
-                          <ExternalLink className="h-3.5 w-3.5 text-muted" strokeWidth={1.5} aria-hidden="true" />
+                          <ExternalLink
+                            className="h-3.5 w-3.5 text-muted"
+                            strokeWidth={1.5}
+                            aria-hidden="true"
+                          />
                           <span>{client.label}</span>
                         </button>
                       ))}
@@ -531,9 +520,7 @@ export function DatabasesPage() {
                   data-testid="create-db-submit-btn"
                 >
                   <Plus className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />
-                  <span>
-                    {creatingDb ? t('databases.creating') : t('databases.createBtn')}
-                  </span>
+                  <span>{creatingDb ? t('databases.creating') : t('databases.createBtn')}</span>
                 </Button>
               </form>
 
@@ -613,7 +600,11 @@ export function DatabasesPage() {
                                 data-testid={`db-snapshots-btn-${db.name}`}
                                 onClick={() => setSnapshotsDbName(db.name)}
                               >
-                                <Archive className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />
+                                <Archive
+                                  className="h-3.5 w-3.5"
+                                  strokeWidth={1.5}
+                                  aria-hidden="true"
+                                />
                                 <span>{t('databases.snapshotsBtn')}</span>
                               </Button>
                               <Button
@@ -623,7 +614,11 @@ export function DatabasesPage() {
                                 data-testid={`db-delete-btn-${db.name}`}
                                 onClick={() => setDeleteTarget(db)}
                               >
-                                <Trash2 className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />
+                                <Trash2
+                                  className="h-3.5 w-3.5"
+                                  strokeWidth={1.5}
+                                  aria-hidden="true"
+                                />
                                 <span>{t('databases.deleteBtn')}</span>
                               </Button>
                             </div>

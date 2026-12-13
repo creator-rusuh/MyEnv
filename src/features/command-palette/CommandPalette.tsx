@@ -167,9 +167,7 @@ export function CommandPalette() {
         {/* Strictly sequential native Tab focus navigation (WCAG SC 2.4.3) */}
         <div className="max-h-[340px] overflow-y-auto p-2">
           {filtered.length === 0 ? (
-            <p className="px-3 py-6 text-center text-xs text-muted">
-              {t('palette.noResults')}
-            </p>
+            <p className="px-3 py-6 text-center text-xs text-muted">{t('palette.noResults')}</p>
           ) : (
             <div className="flex flex-col gap-0.5">
               {filtered.map((cmd) => (

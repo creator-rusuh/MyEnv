@@ -132,11 +132,10 @@ export function TerminalDrawer() {
     const bootstrap = async () => {
       if (useXtermDom && xtermHostRef.current) {
         try {
-          const [{ Terminal: XTermCtor }, { FitAddon: FitAddonCtor }] =
-            await Promise.all([
-              import('@xterm/xterm'),
-              import('@xterm/addon-fit'),
-            ]);
+          const [{ Terminal: XTermCtor }, { FitAddon: FitAddonCtor }] = await Promise.all([
+            import('@xterm/xterm'),
+            import('@xterm/addon-fit'),
+          ]);
 
           if (cancelled || !xtermHostRef.current) {
             return;
@@ -176,9 +175,7 @@ export function TerminalDrawer() {
               mod &&
               !event.shiftKey &&
               !event.altKey &&
-              (event.key.toLowerCase() === 'j' ||
-                event.code === 'Backquote' ||
-                event.key === '`')
+              (event.key.toLowerCase() === 'j' || event.code === 'Backquote' || event.key === '`')
             ) {
               return false;
             }
@@ -414,9 +411,7 @@ export function TerminalDrawer() {
             strokeWidth={1.5}
             aria-hidden="true"
           />
-          <span className="text-xs font-semibold text-primary">
-            {t('terminal.title')}
-          </span>
+          <span className="text-xs font-semibold text-primary">{t('terminal.title')}</span>
           <Badge tone={exitCode !== null ? 'warning' : 'running'} dot={exitCode === null}>
             {exitCode !== null
               ? t('terminal.exited', { code: exitCode })

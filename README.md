@@ -1,6 +1,6 @@
 # MyEnv
 
-Aplikasi desktop Windows untuk mengelola *local development environment* — pengganti Laragon/XAMPP/Herd — dibangun dengan Tauri v2 (Rust, satu multi-call binary `myenv.exe` + React 19 + TypeScript + Vite).
+Aplikasi desktop Windows untuk mengelola _local development environment_ — pengganti Laragon/XAMPP/Herd — dibangun dengan Tauri v2 (Rust, satu multi-call binary `myenv.exe` + React 19 + TypeScript + Vite).
 
 Status: **Phase 0–4 sudah diimplementasikan**. Phase 0 (bootstrap), Phase 1 (privileged helper, port registry, supervisor, multi-runtime CA), Phase 2 (service engine, PTY, CodeMirror 6), Phase 3 (sites, startup groups, `.myenv`, 6 portable DB) dan Phase 4 (custom modules non-shell, network tunnels, embedded DNS/FTP/HTTP, proxy secrets, QR) berada di branch `phase-4`. Phase 5–9 belum dikerjakan — lihat [docs/IMPLEMENTATION_PLAN.md](docs/IMPLEMENTATION_PLAN.md).
 
@@ -37,17 +37,17 @@ cargo run -p myenv-app --bin myenv -- --help
 
 ## Struktur repository
 
-| Path | Isi |
-| --- | --- |
-| `crates/myenv-core/` | Config, `.myenv`, hosts, NIC DNS, SSL/CA, proxy secrets, QR, SQLite |
-| `crates/myenv-services/` | Service engine, port registry, supervisor, sites, startup groups, database manager, custom modules, tunnel manager, embedded DNS/FTP/HTTP |
-| `crates/myenv-helper/` | Helper privileged (named pipe, executor, ACL) |
-| `crates/myenv-mcp-stdio/` | Server MCP stdio |
-| `src-tauri/` | Binary `myenv.exe`: Tauri v2, tray, PTY manager, command IPC |
-| `src/` | Frontend React 19: `features/`, `components/`, `stores/`, `lib/ipc.ts` |
-| `design/` | Token desain (`tokens.css`) dan berkas Figcraft |
-| `docs/` | PRD, arsitektur, rencana implementasi, manifest layanan, user flow |
-| `resources/` | Manifest layanan dan template konfigurasi |
+| Path                      | Isi                                                                                                                                       |
+| ------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| `crates/myenv-core/`      | Config, `.myenv`, hosts, NIC DNS, SSL/CA, proxy secrets, QR, SQLite                                                                       |
+| `crates/myenv-services/`  | Service engine, port registry, supervisor, sites, startup groups, database manager, custom modules, tunnel manager, embedded DNS/FTP/HTTP |
+| `crates/myenv-helper/`    | Helper privileged (named pipe, executor, ACL)                                                                                             |
+| `crates/myenv-mcp-stdio/` | Server MCP stdio                                                                                                                          |
+| `src-tauri/`              | Binary `myenv.exe`: Tauri v2, tray, PTY manager, command IPC                                                                              |
+| `src/`                    | Frontend React 19: `features/`, `components/`, `stores/`, `lib/ipc.ts`                                                                    |
+| `design/`                 | Token desain (`tokens.css`) dan berkas Figcraft                                                                                           |
+| `docs/`                   | PRD, arsitektur, rencana implementasi, manifest layanan, user flow                                                                        |
+| `resources/`              | Manifest layanan dan template konfigurasi                                                                                                 |
 
 ## Pengujian dan CI
 

@@ -783,23 +783,56 @@ describe('Phase 4 Typed IPC Adapters, 33-Command Parity, Stateful Previews & EN/
 
       const mockTool = { id: 'cloudflared', name: 'Cloudflare Tunnel' } as BundledToolStatus;
       const mockMod = { id: 'custom-1', label: 'Relay' } as CustomModuleRecord;
-      const mockModCtrl = { module: mockMod, action: 'start', message: 'ok' } as CustomModuleControlResult;
+      const mockModCtrl = {
+        module: mockMod,
+        action: 'start',
+        message: 'ok',
+      } as CustomModuleControlResult;
       const mockHttp = { running: true, port: 8080 } as EmbeddedHttpStatus;
       const mockFtp = { running: true, port: 2121 } as EmbeddedFtpStatus;
       const mockTunnel = { id: 'tun-1', mode: 'quick', state: 'active' } as TunnelSessionRecord;
-      const mockExposure = { localUrl: 'http://127.0.0.1:80', targetPort: 80 } as TunnelExposureCheck;
-      const mockQr = { content: 'https://a.trycloudflare.com', svgMarkup: '<svg/>', moduleCount: 21, quietZoneModules: 4 } as QrSvgResult;
-      const mockToken = { profileName: 'prod', storedViaDpapi: true, updatedAtUtc: '2026-12-11T00:00:00Z' } as SavedTunnelTokenInfo;
+      const mockExposure = {
+        localUrl: 'http://127.0.0.1:80',
+        targetPort: 80,
+      } as TunnelExposureCheck;
+      const mockQr = {
+        content: 'https://a.trycloudflare.com',
+        svgMarkup: '<svg/>',
+        moduleCount: 21,
+        quietZoneModules: 4,
+      } as QrSvgResult;
+      const mockToken = {
+        profileName: 'prod',
+        storedViaDpapi: true,
+        updatedAtUtc: '2026-12-11T00:00:00Z',
+      } as SavedTunnelTokenInfo;
       const mockHostsSave = { applied: true, pendingElevation: false } as HostsSaveResult;
       const mockHostsProfile = { id: 'prof-1', name: 'Default' } as HostsProfileRecord;
-      const mockFlush = { flushed: true, method: 'ipconfig.exe /flushdns', message: 'ok' } as FlushDnsResult;
+      const mockFlush = {
+        flushed: true,
+        method: 'ipconfig.exe /flushdns',
+        message: 'ok',
+      } as FlushDnsResult;
       const mockDns = { running: true, port: 53, tld: 'test' } as EmbeddedDnsStatus;
       const mockProxy = { httpProxyUrl: 'http://127.0.0.1:8888' } as ProxyConfigView;
       const mockLatency = { reachable: true, latencyMs: 22 } as ProxyLatencyResult;
       const mockCert = { domain: 'shop.test' } as SiteCertInventoryItem;
-      const mockRenew = { renewedCount: 1, failedDomains: [], certs: [mockCert], message: 'ok' } as RenewAllCertsResult;
-      const mockExport = { sourcePath: 'a.crt', exportedPath: 'b.crt', sha256Thumbprint: 'a'.repeat(64), message: 'ok' } as RootCaExportResult;
-      const mockRetrust = { updatedRuntimes: [], pendingElevationRuntimes: [] } as unknown as RetrustRuntimesResult;
+      const mockRenew = {
+        renewedCount: 1,
+        failedDomains: [],
+        certs: [mockCert],
+        message: 'ok',
+      } as RenewAllCertsResult;
+      const mockExport = {
+        sourcePath: 'a.crt',
+        exportedPath: 'b.crt',
+        sha256Thumbprint: 'a'.repeat(64),
+        message: 'ok',
+      } as RootCaExportResult;
+      const mockRetrust = {
+        updatedRuntimes: [],
+        pendingElevationRuntimes: [],
+      } as unknown as RetrustRuntimesResult;
 
       const upsertModReq: UpsertCustomModuleRequest = {
         label: 'Relay',
@@ -845,41 +878,201 @@ describe('Phase 4 Typed IPC Adapters, 33-Command Parity, Stateful Previews & EN/
         result: unknown;
       }> = [
         // Domain A (9)
-        { run: () => servicesListBundledTools(), cmd: 'services_list_bundled_tools', args: undefined, result: [mockTool] },
-        { run: () => servicesListCustomModules(), cmd: 'services_list_custom_modules', args: undefined, result: [mockMod] },
-        { run: () => servicesUpsertCustomModule(upsertModReq), cmd: 'services_upsert_custom_module', args: { request: upsertModReq }, result: mockMod },
-        { run: () => servicesDeleteCustomModule('custom-1'), cmd: 'services_delete_custom_module', args: { moduleId: 'custom-1' }, result: true },
-        { run: () => servicesControlCustomModule('custom-1', 'start'), cmd: 'services_control_custom_module', args: { moduleId: 'custom-1', action: 'start' }, result: mockModCtrl },
-        { run: () => servicesEmbeddedHttpStatus(), cmd: 'services_embedded_http_status', args: undefined, result: mockHttp },
-        { run: () => servicesEmbeddedHttpControl('start', 'C:\\Sites', 8080, true), cmd: 'services_embedded_http_control', args: { action: 'start', rootDir: 'C:\\Sites', port: 8080, directoryListing: true }, result: mockHttp },
-        { run: () => servicesEmbeddedFtpStatus(), cmd: 'services_embedded_ftp_status', args: undefined, result: mockFtp },
-        { run: () => servicesEmbeddedFtpControl('start', 'C:\\Sites', 2121, true), cmd: 'services_embedded_ftp_control', args: { action: 'start', rootDir: 'C:\\Sites', port: 2121, readOnly: true }, result: mockFtp },
+        {
+          run: () => servicesListBundledTools(),
+          cmd: 'services_list_bundled_tools',
+          args: undefined,
+          result: [mockTool],
+        },
+        {
+          run: () => servicesListCustomModules(),
+          cmd: 'services_list_custom_modules',
+          args: undefined,
+          result: [mockMod],
+        },
+        {
+          run: () => servicesUpsertCustomModule(upsertModReq),
+          cmd: 'services_upsert_custom_module',
+          args: { request: upsertModReq },
+          result: mockMod,
+        },
+        {
+          run: () => servicesDeleteCustomModule('custom-1'),
+          cmd: 'services_delete_custom_module',
+          args: { moduleId: 'custom-1' },
+          result: true,
+        },
+        {
+          run: () => servicesControlCustomModule('custom-1', 'start'),
+          cmd: 'services_control_custom_module',
+          args: { moduleId: 'custom-1', action: 'start' },
+          result: mockModCtrl,
+        },
+        {
+          run: () => servicesEmbeddedHttpStatus(),
+          cmd: 'services_embedded_http_status',
+          args: undefined,
+          result: mockHttp,
+        },
+        {
+          run: () => servicesEmbeddedHttpControl('start', 'C:\\Sites', 8080, true),
+          cmd: 'services_embedded_http_control',
+          args: { action: 'start', rootDir: 'C:\\Sites', port: 8080, directoryListing: true },
+          result: mockHttp,
+        },
+        {
+          run: () => servicesEmbeddedFtpStatus(),
+          cmd: 'services_embedded_ftp_status',
+          args: undefined,
+          result: mockFtp,
+        },
+        {
+          run: () => servicesEmbeddedFtpControl('start', 'C:\\Sites', 2121, true),
+          cmd: 'services_embedded_ftp_control',
+          args: { action: 'start', rootDir: 'C:\\Sites', port: 2121, readOnly: true },
+          result: mockFtp,
+        },
         // Domain B (7 standard + 1 Channel below = 8)
-        { run: () => networkListTunnels(), cmd: 'network_list_tunnels', args: undefined, result: [mockTunnel] },
-        { run: () => networkCheckSiteExposure('http://127.0.0.1:80', 'site-shop'), cmd: 'network_check_site_exposure', args: { siteId: 'site-shop', localUrl: 'http://127.0.0.1:80' }, result: mockExposure },
-        { run: () => networkStartCloudflareTunnel(startTunnelReq), cmd: 'network_start_cloudflare_tunnel', args: { request: startTunnelReq }, result: mockTunnel },
-        { run: () => networkStopTunnel('tun-1'), cmd: 'network_stop_tunnel', args: { sessionId: 'tun-1' }, result: mockTunnel },
-        { run: () => networkStopAllTunnels(), cmd: 'network_stop_all_tunnels', args: undefined, result: 1 },
-        { run: () => networkGenerateQrSvg('https://a.trycloudflare.com'), cmd: 'network_generate_qr_svg', args: { content: 'https://a.trycloudflare.com' }, result: mockQr },
-        { run: () => networkSaveTunnelToken('prod', 'tok-123'), cmd: 'network_save_tunnel_token', args: { profileName: 'prod', token: 'tok-123' }, result: mockToken },
+        {
+          run: () => networkListTunnels(),
+          cmd: 'network_list_tunnels',
+          args: undefined,
+          result: [mockTunnel],
+        },
+        {
+          run: () => networkCheckSiteExposure('http://127.0.0.1:80', 'site-shop'),
+          cmd: 'network_check_site_exposure',
+          args: { siteId: 'site-shop', localUrl: 'http://127.0.0.1:80' },
+          result: mockExposure,
+        },
+        {
+          run: () => networkStartCloudflareTunnel(startTunnelReq),
+          cmd: 'network_start_cloudflare_tunnel',
+          args: { request: startTunnelReq },
+          result: mockTunnel,
+        },
+        {
+          run: () => networkStopTunnel('tun-1'),
+          cmd: 'network_stop_tunnel',
+          args: { sessionId: 'tun-1' },
+          result: mockTunnel,
+        },
+        {
+          run: () => networkStopAllTunnels(),
+          cmd: 'network_stop_all_tunnels',
+          args: undefined,
+          result: 1,
+        },
+        {
+          run: () => networkGenerateQrSvg('https://a.trycloudflare.com'),
+          cmd: 'network_generate_qr_svg',
+          args: { content: 'https://a.trycloudflare.com' },
+          result: mockQr,
+        },
+        {
+          run: () => networkSaveTunnelToken('prod', 'tok-123'),
+          cmd: 'network_save_tunnel_token',
+          args: { profileName: 'prod', token: 'tok-123' },
+          result: mockToken,
+        },
         // Domain C (9)
-        { run: () => networkSaveHostsEntries(saveHostsReq), cmd: 'network_save_hosts_entries', args: { request: saveHostsReq }, result: mockHostsSave },
-        { run: () => networkListHostsProfiles(), cmd: 'network_list_hosts_profiles', args: undefined, result: [mockHostsProfile] },
-        { run: () => networkSaveHostsProfile(saveProfileReq), cmd: 'network_save_hosts_profile', args: { request: saveProfileReq }, result: mockHostsProfile },
-        { run: () => networkApplyHostsProfile('prof-1'), cmd: 'network_apply_hosts_profile', args: { profileId: 'prof-1' }, result: mockHostsSave },
-        { run: () => networkDeleteHostsProfile('prof-1'), cmd: 'network_delete_hosts_profile', args: { profileId: 'prof-1' }, result: true },
-        { run: () => networkFlushDns(), cmd: 'network_flush_dns', args: undefined, result: mockFlush },
-        { run: () => networkDnsStatus(), cmd: 'network_dns_status', args: undefined, result: mockDns },
-        { run: () => networkToggleLocalDns(true, 'test', 53), cmd: 'network_toggle_local_dns', args: { enabled: true, tld: 'test', port: 53 }, result: mockDns },
-        { run: () => networkRestoreNicDns(), cmd: 'network_restore_nic_dns', args: undefined, result: mockDns },
+        {
+          run: () => networkSaveHostsEntries(saveHostsReq),
+          cmd: 'network_save_hosts_entries',
+          args: { request: saveHostsReq },
+          result: mockHostsSave,
+        },
+        {
+          run: () => networkListHostsProfiles(),
+          cmd: 'network_list_hosts_profiles',
+          args: undefined,
+          result: [mockHostsProfile],
+        },
+        {
+          run: () => networkSaveHostsProfile(saveProfileReq),
+          cmd: 'network_save_hosts_profile',
+          args: { request: saveProfileReq },
+          result: mockHostsProfile,
+        },
+        {
+          run: () => networkApplyHostsProfile('prof-1'),
+          cmd: 'network_apply_hosts_profile',
+          args: { profileId: 'prof-1' },
+          result: mockHostsSave,
+        },
+        {
+          run: () => networkDeleteHostsProfile('prof-1'),
+          cmd: 'network_delete_hosts_profile',
+          args: { profileId: 'prof-1' },
+          result: true,
+        },
+        {
+          run: () => networkFlushDns(),
+          cmd: 'network_flush_dns',
+          args: undefined,
+          result: mockFlush,
+        },
+        {
+          run: () => networkDnsStatus(),
+          cmd: 'network_dns_status',
+          args: undefined,
+          result: mockDns,
+        },
+        {
+          run: () => networkToggleLocalDns(true, 'test', 53),
+          cmd: 'network_toggle_local_dns',
+          args: { enabled: true, tld: 'test', port: 53 },
+          result: mockDns,
+        },
+        {
+          run: () => networkRestoreNicDns(),
+          cmd: 'network_restore_nic_dns',
+          args: undefined,
+          result: mockDns,
+        },
         // Domain D (7)
-        { run: () => networkGetProxyConfig(), cmd: 'network_get_proxy_config', args: undefined, result: mockProxy },
-        { run: () => networkSaveProxyConfig(saveProxyReq), cmd: 'network_save_proxy_config', args: { request: saveProxyReq }, result: mockProxy },
-        { run: () => networkTestProxyLatency('https://cloudflare.com/cdn-cgi/trace'), cmd: 'network_test_proxy_latency', args: { targetUrl: 'https://cloudflare.com/cdn-cgi/trace' }, result: mockLatency },
-        { run: () => networkListSiteCerts(), cmd: 'network_list_site_certs', args: undefined, result: [mockCert] },
-        { run: () => networkReissueSiteCerts(['shop.test']), cmd: 'network_reissue_site_certs', args: { domains: ['shop.test'] }, result: mockRenew },
-        { run: () => networkExportRootCa('C:\\Exports'), cmd: 'network_export_root_ca', args: { destinationDir: 'C:\\Exports' }, result: mockExport },
-        { run: () => networkRetrustAllRuntimes(), cmd: 'network_retrust_all_runtimes', args: undefined, result: mockRetrust },
+        {
+          run: () => networkGetProxyConfig(),
+          cmd: 'network_get_proxy_config',
+          args: undefined,
+          result: mockProxy,
+        },
+        {
+          run: () => networkSaveProxyConfig(saveProxyReq),
+          cmd: 'network_save_proxy_config',
+          args: { request: saveProxyReq },
+          result: mockProxy,
+        },
+        {
+          run: () => networkTestProxyLatency('https://cloudflare.com/cdn-cgi/trace'),
+          cmd: 'network_test_proxy_latency',
+          args: { targetUrl: 'https://cloudflare.com/cdn-cgi/trace' },
+          result: mockLatency,
+        },
+        {
+          run: () => networkListSiteCerts(),
+          cmd: 'network_list_site_certs',
+          args: undefined,
+          result: [mockCert],
+        },
+        {
+          run: () => networkReissueSiteCerts(['shop.test']),
+          cmd: 'network_reissue_site_certs',
+          args: { domains: ['shop.test'] },
+          result: mockRenew,
+        },
+        {
+          run: () => networkExportRootCa('C:\\Exports'),
+          cmd: 'network_export_root_ca',
+          args: { destinationDir: 'C:\\Exports' },
+          result: mockExport,
+        },
+        {
+          run: () => networkRetrustAllRuntimes(),
+          cmd: 'network_retrust_all_runtimes',
+          args: undefined,
+          result: mockRetrust,
+        },
       ];
 
       expect(standardInvocations).toHaveLength(32);
@@ -893,10 +1086,12 @@ describe('Phase 4 Typed IPC Adapters, 33-Command Parity, Stateful Previews & EN/
 
       // 33rd command: network_tunnel_stream_subscribe using Tauri v2 Channel
       let capturedChannel: MockChannel<TunnelLogEvent> | null = null;
-      mockInvoke.mockImplementationOnce((_cmd: string, args: { sessionId: string; onEvent: MockChannel<TunnelLogEvent> }) => {
-        capturedChannel = args.onEvent;
-        return Promise.resolve(undefined);
-      });
+      mockInvoke.mockImplementationOnce(
+        (_cmd: string, args: { sessionId: string; onEvent: MockChannel<TunnelLogEvent> }) => {
+          capturedChannel = args.onEvent;
+          return Promise.resolve(undefined);
+        },
+      );
 
       const received: TunnelLogEvent[] = [];
       const subRes = await networkTunnelStreamSubscribe('tun-1', (event) => {

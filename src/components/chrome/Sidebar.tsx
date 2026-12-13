@@ -14,10 +14,7 @@ import {
 } from 'lucide-react';
 import { StackHealthPill } from '@/components/chrome/StackHealthPill';
 import { useI18n } from '@/lib/useI18n';
-import {
-  useAppStore,
-  type MainDestinationRoute,
-} from '@/stores/useAppStore';
+import { useAppStore, type MainDestinationRoute } from '@/stores/useAppStore';
 
 export type SidebarDisplayState = 'expanded' | 'icon-rail';
 
@@ -88,9 +85,7 @@ export function Sidebar({ state, className = '' }: SidebarProps) {
       className={[
         'flex shrink-0 flex-col border-e border-border-subtle bg-sidebar select-none',
         'transition-[width] duration-200 ease-[var(--ease-standard)]',
-        isRail
-          ? 'w-[var(--sidebar-width-rail)]'
-          : 'w-[var(--sidebar-width-expanded)]',
+        isRail ? 'w-[var(--sidebar-width-rail)]' : 'w-[var(--sidebar-width-expanded)]',
         className,
       ]
         .filter(Boolean)
@@ -105,10 +100,7 @@ export function Sidebar({ state, className = '' }: SidebarProps) {
           <div key={group.id} className="flex flex-col gap-0.5">
             {isRail ? (
               groupIndex > 0 ? (
-                <div
-                  role="separator"
-                  className="mx-2 my-1.5 border-t border-border-strong"
-                />
+                <div role="separator" className="mx-2 my-1.5 border-t border-border-strong" />
               ) : null
             ) : (
               <div className="px-2.5 pb-1 text-[11px] leading-4 font-semibold tracking-[0.03em] text-muted">
@@ -182,10 +174,7 @@ export function Sidebar({ state, className = '' }: SidebarProps) {
 
       {/* Pinned footer: NEVER clipped at 150% DPI */}
       <div className="shrink-0 space-y-1.5 border-t border-border-subtle p-2">
-        <StackHealthPill
-          collapsed={isRail}
-          onClick={() => setActiveRoute('settings')}
-        />
+        <StackHealthPill collapsed={isRail} onClick={() => setActiveRoute('settings')} />
 
         <button
           type="button"
@@ -197,9 +186,7 @@ export function Sidebar({ state, className = '' }: SidebarProps) {
           className={[
             'relative flex items-center rounded-[var(--radius-control)] border text-[13px] leading-5',
             'transition-colors duration-150 ease-[var(--ease-standard)] cursor-pointer',
-            isRail
-              ? 'mx-auto h-9 w-9 justify-center p-0'
-              : 'h-8 w-full gap-2.5 px-2.5',
+            isRail ? 'mx-auto h-9 w-9 justify-center p-0' : 'h-8 w-full gap-2.5 px-2.5',
             settingsActive
               ? 'border-border-subtle bg-elevated font-semibold text-primary shadow-[var(--shadow-card)]'
               : 'border-transparent bg-transparent font-medium text-muted hover:bg-hover hover:text-primary',

@@ -459,11 +459,7 @@ export function SiteDetailPage({ site, onBack, onSiteUpdated }: SiteDetailPagePr
   };
 
   const loadVhostVariant = useCallback(
-    async (
-      nextEngine: VhostEngine,
-      nextPreset: VhostRewritePreset,
-      nextIpv6: boolean,
-    ) => {
+    async (nextEngine: VhostEngine, nextPreset: VhostRewritePreset, nextIpv6: boolean) => {
       const seq = ++vhostReqSeqRef.current;
       setVhostError(null);
       const res = await sitesGetVhost(site.id, nextEngine, nextPreset, nextIpv6);
@@ -539,18 +535,20 @@ export function SiteDetailPage({ site, onBack, onSiteUpdated }: SiteDetailPagePr
     {
       id: 'git',
       label: t('sites.detailView.tabGit'),
-      badge: gitReport && !gitReport.clean ? <MonoChip>{gitReport.files.length}</MonoChip> : undefined,
+      badge:
+        gitReport && !gitReport.clean ? <MonoChip>{gitReport.files.length}</MonoChip> : undefined,
     },
     { id: 'env', label: t('sites.detailView.tabEnv') },
     { id: 'vhost', label: t('sites.detailView.tabVhost') },
   ];
 
-  const runtimeSummary = [
-    site.phpVersion ? `PHP ${site.phpVersion}` : null,
-    site.nodeVersion ? `Node ${site.nodeVersion}` : null,
-  ]
-    .filter(Boolean)
-    .join(' · ') || site.siteType;
+  const runtimeSummary =
+    [
+      site.phpVersion ? `PHP ${site.phpVersion}` : null,
+      site.nodeVersion ? `Node ${site.nodeVersion}` : null,
+    ]
+      .filter(Boolean)
+      .join(' · ') || site.siteType;
 
   return (
     <div
@@ -877,7 +875,11 @@ export function SiteDetailPage({ site, onBack, onSiteUpdated }: SiteDetailPagePr
                                 void handleControlWorker(proc, 'restart');
                               }}
                             >
-                              <RotateCw className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />
+                              <RotateCw
+                                className="h-3.5 w-3.5"
+                                strokeWidth={1.5}
+                                aria-hidden="true"
+                              />
                               <span>{t('sites.detailView.workers.restart')}</span>
                             </Button>
                             <Button
@@ -914,7 +916,11 @@ export function SiteDetailPage({ site, onBack, onSiteUpdated }: SiteDetailPagePr
                             void handleControlWorker(proc, 'delete');
                           }}
                         >
-                          <Trash2 className="h-3.5 w-3.5 text-error-text" strokeWidth={1.5} aria-hidden="true" />
+                          <Trash2
+                            className="h-3.5 w-3.5 text-error-text"
+                            strokeWidth={1.5}
+                            aria-hidden="true"
+                          />
                         </Button>
                       </div>
                     </div>
@@ -930,9 +936,7 @@ export function SiteDetailPage({ site, onBack, onSiteUpdated }: SiteDetailPagePr
                 <h4 className="text-[13px] font-semibold text-primary">
                   {t('sites.detailView.workers.addTitle')}
                 </h4>
-                {workerError ? (
-                  <AlertBanner tone="error" description={workerError} />
-                ) : null}
+                {workerError ? <AlertBanner tone="error" description={workerError} /> : null}
 
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <Input
@@ -951,10 +955,14 @@ export function SiteDetailPage({ site, onBack, onSiteUpdated }: SiteDetailPagePr
                       onChange={(e) => setWorkerKind(e.target.value as SiteProcessKind)}
                       className="h-9 rounded-[var(--radius-control)] border border-border-strong bg-surface px-3 text-[13px] text-primary"
                     >
-                      <option value="queue_worker">{t('sites.detailView.workers.kindQueue')}</option>
+                      <option value="queue_worker">
+                        {t('sites.detailView.workers.kindQueue')}
+                      </option>
                       <option value="reverb">{t('sites.detailView.workers.kindReverb')}</option>
                       <option value="dev_server">{t('sites.detailView.workers.kindDev')}</option>
-                      <option value="custom_script">{t('sites.detailView.workers.kindCustom')}</option>
+                      <option value="custom_script">
+                        {t('sites.detailView.workers.kindCustom')}
+                      </option>
                     </select>
                   </div>
                 </div>
@@ -1078,11 +1086,23 @@ export function SiteDetailPage({ site, onBack, onSiteUpdated }: SiteDetailPagePr
                           }}
                         >
                           {action === 'fetch' ? (
-                            <RefreshCw className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />
+                            <RefreshCw
+                              className="h-3.5 w-3.5"
+                              strokeWidth={1.5}
+                              aria-hidden="true"
+                            />
                           ) : action === 'pull' ? (
-                            <CloudDownload className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />
+                            <CloudDownload
+                              className="h-3.5 w-3.5"
+                              strokeWidth={1.5}
+                              aria-hidden="true"
+                            />
                           ) : (
-                            <CloudUpload className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />
+                            <CloudUpload
+                              className="h-3.5 w-3.5"
+                              strokeWidth={1.5}
+                              aria-hidden="true"
+                            />
                           )}
                           <span>{t(`sites.detailView.git.${action}`)}</span>
                         </Button>
@@ -1379,7 +1399,11 @@ export function SiteDetailPage({ site, onBack, onSiteUpdated }: SiteDetailPagePr
                             {row.isMasked ? (
                               <Eye className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />
                             ) : (
-                              <EyeOff className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />
+                              <EyeOff
+                                className="h-3.5 w-3.5"
+                                strokeWidth={1.5}
+                                aria-hidden="true"
+                              />
                             )}
                           </Button>
                         ) : null}
@@ -1393,7 +1417,11 @@ export function SiteDetailPage({ site, onBack, onSiteUpdated }: SiteDetailPagePr
                             setEnvRows((prev) => prev.filter((item) => item.rowId !== row.rowId))
                           }
                         >
-                          <Trash2 className="h-3.5 w-3.5 text-error-text" strokeWidth={1.5} aria-hidden="true" />
+                          <Trash2
+                            className="h-3.5 w-3.5 text-error-text"
+                            strokeWidth={1.5}
+                            aria-hidden="true"
+                          />
                         </Button>
                       </div>
                     </div>
@@ -1501,7 +1529,10 @@ export function SiteDetailPage({ site, onBack, onSiteUpdated }: SiteDetailPagePr
               <div className="flex flex-wrap items-end justify-between gap-3">
                 <div className="flex flex-wrap items-end gap-3">
                   <div className="flex flex-col">
-                    <label htmlFor={vhostEngineId} className="mb-1.5 text-xs font-medium text-muted">
+                    <label
+                      htmlFor={vhostEngineId}
+                      className="mb-1.5 text-xs font-medium text-muted"
+                    >
                       {t('sites.detailView.vhost.engineLabel')}
                     </label>
                     <select
@@ -1521,7 +1552,10 @@ export function SiteDetailPage({ site, onBack, onSiteUpdated }: SiteDetailPagePr
                   </div>
 
                   <div className="flex flex-col">
-                    <label htmlFor={vhostPresetId} className="mb-1.5 text-xs font-medium text-muted">
+                    <label
+                      htmlFor={vhostPresetId}
+                      className="mb-1.5 text-xs font-medium text-muted"
+                    >
                       {t('sites.detailView.vhost.presetLabel')}
                     </label>
                     <select
@@ -1631,9 +1665,7 @@ export function SiteDetailPage({ site, onBack, onSiteUpdated }: SiteDetailPagePr
                   <Badge tone={site.sslEnabled ? 'running' : 'neutral'} dot={false}>
                     <span className="inline-flex items-center gap-1">
                       <ShieldCheck className="h-3 w-3" strokeWidth={1.5} aria-hidden="true" />
-                      <span>
-                        {site.sslEnabled ? t('sites.httpsEnabled') : t('sites.httpOnly')}
-                      </span>
+                      <span>{site.sslEnabled ? t('sites.httpsEnabled') : t('sites.httpOnly')}</span>
                     </span>
                   </Badge>
                 </dd>

@@ -72,8 +72,7 @@ export function App() {
       ) {
         if (
           key === 'k' &&
-          (isFocusInsideTerminal(event.target) ||
-            isFocusInsideCodeEditor(event.target))
+          (isFocusInsideTerminal(event.target) || isFocusInsideCodeEditor(event.target))
         ) {
           return;
         }
@@ -125,13 +124,7 @@ export function App() {
 
         <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
           <PageHeader
-            sidebar={
-              isNarrowViewport
-                ? 'narrow'
-                : sidebarCollapsed
-                  ? 'collapsed'
-                  : 'expanded'
-            }
+            sidebar={isNarrowViewport ? 'narrow' : sidebarCollapsed ? 'collapsed' : 'expanded'}
           />
 
           <main className="min-h-0 flex-1 overflow-y-auto bg-canvas">

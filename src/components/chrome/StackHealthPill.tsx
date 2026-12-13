@@ -37,8 +37,7 @@ export function StackHealthPill({
       })
     : t('health.stoppedSummary', { port: activeGroup.mcpPort });
 
-  const StatusIcon =
-    activeGroup.helperStatus === 'degraded' ? ShieldAlert : ShieldCheck;
+  const StatusIcon = activeGroup.helperStatus === 'degraded' ? ShieldAlert : ShieldCheck;
 
   if (collapsed) {
     return (

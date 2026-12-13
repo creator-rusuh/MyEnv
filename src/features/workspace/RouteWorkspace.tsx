@@ -110,8 +110,7 @@ export function RouteWorkspace() {
       addToast({
         tone: 'success',
         title: t('tray.styleUpdatedTitle'),
-        description:
-          nextStyle === 'classic' ? t('tray.modeClassic') : t('tray.modeModern'),
+        description: nextStyle === 'classic' ? t('tray.modeClassic') : t('tray.modeModern'),
       });
     } else {
       addToast({
@@ -279,9 +278,7 @@ export function RouteWorkspace() {
           <div className="divide-y divide-border-subtle">
             <div className="flex items-center justify-between gap-4 py-3">
               <div>
-                <p className="text-[13px] font-semibold text-primary">
-                  Neutral Graphite dark mode
-                </p>
+                <p className="text-[13px] font-semibold text-primary">Neutral Graphite dark mode</p>
                 <p className="text-xs text-muted">
                   Architectural Light is the default daytime workspace theme.
                 </p>
@@ -314,9 +311,7 @@ export function RouteWorkspace() {
 
             <div className="flex items-center justify-between gap-4 py-3">
               <div>
-                <p className="text-[13px] font-semibold text-primary">
-                  Reduce motion
-                </p>
+                <p className="text-[13px] font-semibold text-primary">Reduce motion</p>
                 <p className="text-xs text-muted">
                   Sets <MonoChip>data-reduce-motion="true"</MonoChip> across the shell.
                 </p>
@@ -331,9 +326,7 @@ export function RouteWorkspace() {
 
             <div className="flex flex-wrap items-center justify-between gap-4 py-3">
               <div className="min-w-0 flex-1">
-                <p className="text-[13px] font-semibold text-primary">
-                  {t('tray.settingsTitle')}
-                </p>
+                <p className="text-[13px] font-semibold text-primary">{t('tray.settingsTitle')}</p>
                 <p className="text-xs text-muted">{t('tray.settingsDesc')}</p>
               </div>
               <div

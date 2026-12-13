@@ -58,15 +58,17 @@ function runtimeBadgeTone(state: ServiceRuntimeState): BadgeTone {
   return 'neutral';
 }
 
-function buildLineDiffPreview(currentRaw: string, savedRaw: string): {
+function buildLineDiffPreview(
+  currentRaw: string,
+  savedRaw: string,
+): {
   changedCount: number;
   previewLines: Array<{ kind: 'removed' | 'added'; lineNo: number; text: string }>;
 } {
   const currLines = currentRaw.split(/\r?\n/);
   const savedLines = savedRaw.split(/\r?\n/);
   const maxLen = Math.max(currLines.length, savedLines.length);
-  const previewLines: Array<{ kind: 'removed' | 'added'; lineNo: number; text: string }> =
-    [];
+  const previewLines: Array<{ kind: 'removed' | 'added'; lineNo: number; text: string }> = [];
   let changedCount = 0;
 
   for (let i = 0; i < maxLen; i += 1) {
@@ -174,9 +176,7 @@ export function ServiceDetailPanel({
 
   const handleVisualFieldChange = async (field: VisualConfigField, nextValue: string) => {
     setVisualFields((prev) =>
-      prev.map((item) =>
-        item.key === field.key ? { ...item, value: nextValue } : item,
-      ),
+      prev.map((item) => (item.key === field.key ? { ...item, value: nextValue } : item)),
     );
 
     const res = await patchVisualConfig({
@@ -286,7 +286,17 @@ export function ServiceDetailPanel({
         description: res.error.message,
       });
     }
-  }, [saving, hasSyntaxErrors, isDirty, service.id, selectedVersion, rawContent, autoRestart, addToast, t]);
+  }, [
+    saving,
+    hasSyntaxErrors,
+    isDirty,
+    service.id,
+    selectedVersion,
+    rawContent,
+    autoRestart,
+    addToast,
+    t,
+  ]);
 
   const handleConfirmRevert = async () => {
     setReverting(true);
@@ -348,9 +358,7 @@ export function ServiceDetailPanel({
   };
 
   const tabs: TabItem[] = useMemo(() => {
-    const base: TabItem[] = [
-      { id: 'config', label: t('services.detail.tabConfig') },
-    ];
+    const base: TabItem[] = [{ id: 'config', label: t('services.detail.tabConfig') }];
     if (service.id === 'php') {
       base.push({
         id: 'php-extensions',
@@ -379,12 +387,7 @@ export function ServiceDetailPanel({
       {/* Top Detail Header */}
       <div className="rounded-[var(--radius-card)] border border-border-subtle bg-surface p-4 shadow-[var(--shadow-card)]">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={onBack}
-            data-testid="back-to-services-btn"
-          >
+          <Button variant="ghost" size="sm" onClick={onBack} data-testid="back-to-services-btn">
             <ArrowLeft
               className="rtl-mirror h-4 w-4 rtl:rotate-180"
               strokeWidth={1.5}
@@ -499,10 +502,7 @@ export function ServiceDetailPanel({
 
           {/* Inline Version Switcher */}
           <div className="flex items-center gap-2">
-            <label
-              htmlFor={versionSelectId}
-              className="text-xs font-medium text-muted"
-            >
+            <label htmlFor={versionSelectId} className="text-xs font-medium text-muted">
               {t('services.detail.versionLabel')}
             </label>
             <select
@@ -551,11 +551,7 @@ export function ServiceDetailPanel({
                         onClick={() => setRevertModalOpen(true)}
                         data-testid="revert-last-valid-btn"
                       >
-                        <Undo2
-                          className="h-3.5 w-3.5"
-                          strokeWidth={1.5}
-                          aria-hidden="true"
-                        />
+                        <Undo2 className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />
                         <span>{t('configEditor.revertLastValid')}</span>
                       </Button>
                     ) : null
@@ -594,11 +590,7 @@ export function ServiceDetailPanel({
                       data-testid="config-mode-raw"
                       onClick={() => setEditorMode('raw')}
                     >
-                      <Code2
-                        className="h-3.5 w-3.5"
-                        strokeWidth={1.5}
-                        aria-hidden="true"
-                      />
+                      <Code2 className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />
                       <span>{t('configEditor.modeRaw')}</span>
                     </Button>
                   </div>
@@ -663,9 +655,7 @@ export function ServiceDetailPanel({
                     data-testid="config-save-btn"
                   >
                     <Save className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />
-                    <span>
-                      {saving ? t('configEditor.saving') : t('configEditor.save')}
-                    </span>
+                    <span>{saving ? t('configEditor.saving') : t('configEditor.save')}</span>
                     <MonoChip asKbd className="hidden sm:inline-flex">
                       Ctrl+S
                     </MonoChip>
@@ -836,17 +826,23 @@ export function ServiceDetailPanel({
                 <div className="space-y-1">
                   <div>
                     <bdi dir="ltr">
-                      [ready] {service.id}@{selectedVersion} managed by MyEnv ProcessSupervisor (Win32 Job Object)
+                      [ready] {service.id}@{selectedVersion} managed by MyEnv ProcessSupervisor
+                      (Win32 Job Object)
                     </bdi>
                   </div>
                   <div>
                     <bdi dir="ltr">
-                      [config] {configDoc?.configPath ?? `C:\\MyEnv\\services\\${service.id}\\${selectedVersion}`}
+                      [config]{' '}
+                      {configDoc?.configPath ??
+                        `C:\\MyEnv\\services\\${service.id}\\${selectedVersion}`}
                     </bdi>
                   </div>
                   <div>
                     <bdi dir="ltr">
-                      [ports] {portEntries.length > 0 ? portEntries.map(([k, p]) => `${k}=:${p}`).join(', ') : 'none (CLI / file-based)'}
+                      [ports]{' '}
+                      {portEntries.length > 0
+                        ? portEntries.map(([k, p]) => `${k}=:${p}`).join(', ')
+                        : 'none (CLI / file-based)'}
                     </bdi>
                   </div>
                 </div>
@@ -888,9 +884,7 @@ export function ServiceDetailPanel({
             <Badge tone="info" dot={false}>
               {t('configEditor.revertDiffLines', { count: diffPreview.changedCount })}
             </Badge>
-            {configDoc?.configPath ? (
-              <MonoChip>{`${configDoc.configPath}.bak`}</MonoChip>
-            ) : null}
+            {configDoc?.configPath ? <MonoChip>{`${configDoc.configPath}.bak`}</MonoChip> : null}
           </div>
 
           <CodeWellDark title="Diff preview (.bak restore)">
@@ -899,11 +893,7 @@ export function ServiceDetailPanel({
                 diffPreview.previewLines.map((item, idx) => (
                   <div
                     key={`${item.kind}-${item.lineNo}-${idx}`}
-                    className={
-                      item.kind === 'removed'
-                        ? 'text-error-text'
-                        : 'text-running-text'
-                    }
+                    className={item.kind === 'removed' ? 'text-error-text' : 'text-running-text'}
                   >
                     <bdi dir="ltr">
                       {item.kind === 'removed' ? '-' : '+'} L{item.lineNo}: {item.text}

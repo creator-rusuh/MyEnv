@@ -32,14 +32,56 @@ interface FrameworkOption {
 }
 
 const FRAMEWORK_OPTIONS: FrameworkOption[] = [
-  { id: 'laravel', label: 'Laravel', siteType: 'php', vendor: 'laravel', usesPhp: true, usesNode: true },
-  { id: 'wordpress', label: 'WordPress', siteType: 'php', vendor: 'wordpress', usesPhp: true, usesNode: false },
+  {
+    id: 'laravel',
+    label: 'Laravel',
+    siteType: 'php',
+    vendor: 'laravel',
+    usesPhp: true,
+    usesNode: true,
+  },
+  {
+    id: 'wordpress',
+    label: 'WordPress',
+    siteType: 'php',
+    vendor: 'wordpress',
+    usesPhp: true,
+    usesNode: false,
+  },
   { id: 'vite', label: 'Vite', siteType: 'node', vendor: 'vite', usesPhp: false, usesNode: true },
-  { id: 'nextjs', label: 'Next.js', siteType: 'node', vendor: 'nextjs', usesPhp: false, usesNode: true },
-  { id: 'node', label: 'Node.js', siteType: 'node', vendor: 'nodejs', usesPhp: false, usesNode: true },
+  {
+    id: 'nextjs',
+    label: 'Next.js',
+    siteType: 'node',
+    vendor: 'nextjs',
+    usesPhp: false,
+    usesNode: true,
+  },
+  {
+    id: 'node',
+    label: 'Node.js',
+    siteType: 'node',
+    vendor: 'nodejs',
+    usesPhp: false,
+    usesNode: true,
+  },
   { id: 'php', label: 'PHP', siteType: 'php', vendor: 'php', usesPhp: true, usesNode: false },
-  { id: 'static', label: 'Static', siteType: 'static', vendor: 'nginx', usesPhp: false, usesNode: false },
-  { id: 'custom', label: 'Custom', siteType: 'proxy', vendor: 'proxy', usesPhp: true, usesNode: true },
+  {
+    id: 'static',
+    label: 'Static',
+    siteType: 'static',
+    vendor: 'nginx',
+    usesPhp: false,
+    usesNode: false,
+  },
+  {
+    id: 'custom',
+    label: 'Custom',
+    siteType: 'proxy',
+    vendor: 'proxy',
+    usesPhp: true,
+    usesNode: true,
+  },
 ];
 
 const DB_ENGINE_OPTIONS: Array<{ id: SiteDbChoice; label: string; portHint: string }> = [
@@ -79,8 +121,7 @@ export function NewSiteModal({ open, onClose, onCreated }: NewSiteModalProps) {
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
-  const selectedFw =
-    FRAMEWORK_OPTIONS.find((fw) => fw.id === framework) ?? FRAMEWORK_OPTIONS[0]!;
+  const selectedFw = FRAMEWORK_OPTIONS.find((fw) => fw.id === framework) ?? FRAMEWORK_OPTIONS[0]!;
   const hasPathSpaces = /\s/.test(rootPath.trim());
 
   const validateFields = (): boolean => {
@@ -176,11 +217,7 @@ export function NewSiteModal({ open, onClose, onCreated }: NewSiteModalProps) {
     >
       <form id={formId} onSubmit={(e) => void handleSubmit(e)} noValidate className="space-y-4">
         {submitError ? (
-          <AlertBanner
-            tone="error"
-            title={t('sites.modal.title')}
-            description={submitError}
-          />
+          <AlertBanner tone="error" title={t('sites.modal.title')} description={submitError} />
         ) : null}
 
         {/* Framework Preset Grid */}
@@ -288,7 +325,11 @@ export function NewSiteModal({ open, onClose, onCreated }: NewSiteModalProps) {
             />
             {hasPathSpaces && !fieldErrors.rootPath ? (
               <p className="mt-1.5 inline-flex items-start gap-1.5 text-xs leading-4 text-warning-text">
-                <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" strokeWidth={1.5} aria-hidden="true" />
+                <AlertTriangle
+                  className="mt-0.5 h-3.5 w-3.5 shrink-0"
+                  strokeWidth={1.5}
+                  aria-hidden="true"
+                />
                 <span>{t('sites.modal.folderSpaceWarning')}</span>
               </p>
             ) : null}
@@ -349,7 +390,11 @@ export function NewSiteModal({ open, onClose, onCreated }: NewSiteModalProps) {
         {/* Interactive Database Engine Picker (NOT static text!) */}
         <fieldset className="space-y-2">
           <legend className="flex items-center gap-1.5 text-xs leading-4 font-medium text-primary">
-            <Database className="h-3.5 w-3.5 text-brand-accent" strokeWidth={1.5} aria-hidden="true" />
+            <Database
+              className="h-3.5 w-3.5 text-brand-accent"
+              strokeWidth={1.5}
+              aria-hidden="true"
+            />
             <span>{t('sites.modal.dbEngineLabel')}</span>
           </legend>
           <div
@@ -411,9 +456,7 @@ export function NewSiteModal({ open, onClose, onCreated }: NewSiteModalProps) {
         {/* Local CA HTTPS Switch */}
         <div className="flex items-center justify-between gap-3 rounded-[var(--radius-control)] border border-border-subtle bg-surface px-3 py-2.5">
           <div className="min-w-0">
-            <p className="text-[13px] font-semibold text-primary">
-              {t('sites.modal.sslLabel')}
-            </p>
+            <p className="text-[13px] font-semibold text-primary">{t('sites.modal.sslLabel')}</p>
             <p className="text-xs text-muted">{t('sites.modal.sslDesc')}</p>
           </div>
           <Switch

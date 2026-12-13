@@ -33,10 +33,7 @@ export function Input({
   return (
     <div className={['flex flex-col', wrapperClassName].filter(Boolean).join(' ')}>
       {label ? (
-        <label
-          htmlFor={inputId}
-          className="mb-2 text-xs leading-4 font-medium text-primary"
-        >
+        <label htmlFor={inputId} className="mb-2 text-xs leading-4 font-medium text-primary">
           {label}
         </label>
       ) : null}

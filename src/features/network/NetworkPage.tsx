@@ -20,8 +20,7 @@ export function NetworkPage() {
       {
         id: 'tunnels',
         label: t('network.tabs.tunnels'),
-        badge:
-          activeTunnelsCount > 0 ? <MonoChip>{activeTunnelsCount}</MonoChip> : undefined,
+        badge: activeTunnelsCount > 0 ? <MonoChip>{activeTunnelsCount}</MonoChip> : undefined,
       },
       {
         id: 'hosts-dns',
@@ -58,9 +57,7 @@ export function NetworkPage() {
                 {t('network.activeTunnelsBadge', { count: activeTunnelsCount })}
               </Badge>
             </div>
-            <p className="max-w-[78ch] text-xs leading-4 text-muted">
-              {t('network.subtitle')}
-            </p>
+            <p className="max-w-[78ch] text-xs leading-4 text-muted">{t('network.subtitle')}</p>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">

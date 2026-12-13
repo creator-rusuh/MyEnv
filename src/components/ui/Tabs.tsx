@@ -47,8 +47,7 @@ export function Tabs({
   const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     if (enabledItems.length === 0) return;
 
-    const isRtl =
-      typeof document !== 'undefined' && document.documentElement.dir === 'rtl';
+    const isRtl = typeof document !== 'undefined' && document.documentElement.dir === 'rtl';
     const nextKey = isRtl ? 'ArrowLeft' : 'ArrowRight';
     const prevKey = isRtl ? 'ArrowRight' : 'ArrowLeft';
 
@@ -61,8 +60,7 @@ export function Tabs({
       if (next) selectAndFocus(next.id);
     } else if (event.key === prevKey) {
       event.preventDefault();
-      const prev =
-        enabledItems[(safeIndex - 1 + enabledItems.length) % enabledItems.length];
+      const prev = enabledItems[(safeIndex - 1 + enabledItems.length) % enabledItems.length];
       if (prev) selectAndFocus(prev.id);
     } else if (event.key === 'Home') {
       event.preventDefault();

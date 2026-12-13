@@ -1,0 +1,12 @@
+node_modules
+dist
+target
+src-tauri
+Cargo.lock
+bun.lock
+design/*.figcraft
+docs
+resources
+.stitch
+design
+design.md

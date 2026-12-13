@@ -1,11 +1,4 @@
-import {
-  useCallback,
-  useEffect,
-  useId,
-  useState,
-  type ChangeEvent,
-  type FormEvent,
-} from 'react';
+import { useCallback, useEffect, useId, useState, type ChangeEvent, type FormEvent } from 'react';
 import {
   Check,
   Download,
@@ -74,9 +67,7 @@ function isValidHostPair(ip: string, hostname: string): boolean {
   return IPV4_OR_IPV6_RE.test(cleanIp) && HOSTNAME_RE.test(cleanHost);
 }
 
-function validateImportedProfileJson(
-  rawJson: string,
-):
+function validateImportedProfileJson(rawJson: string):
   | {
       ok: true;
       data: {
@@ -138,8 +129,7 @@ function validateImportedProfileJson(
     typeof record.name === 'string' && record.name.trim().length > 0
       ? record.name.trim()
       : 'Imported hosts profile';
-  const description =
-    typeof record.description === 'string' ? record.description.trim() : '';
+  const description = typeof record.description === 'string' ? record.description.trim() : '';
 
   return {
     ok: true,
@@ -238,25 +228,23 @@ export function HostsDnsTab() {
   // Parallel initial fetch (zero waterfalls)
   useEffect(() => {
     let active = true;
-    void Promise.all([
-      listHostsDocument(),
-      networkListHostsProfiles(),
-      networkDnsStatus(),
-    ]).then(([hostsRes, profilesRes, dnsRes]) => {
-      if (!active) return;
-      if (hostsRes.ok) {
-        setManagedRows(toEditableRows(hostsRes.data.managedEntries));
-        setCustomRows(toEditableRows(hostsRes.data.customEntries));
-        setRawLineCount(hostsRes.data.rawLineCount);
-      }
-      if (profilesRes.ok) {
-        setProfiles(profilesRes.data);
-      }
-      if (dnsRes.ok) {
-        setDnsStatus(dnsRes.data);
-        setDnsTldDraft(dnsRes.data.tld);
-      }
-    });
+    void Promise.all([listHostsDocument(), networkListHostsProfiles(), networkDnsStatus()]).then(
+      ([hostsRes, profilesRes, dnsRes]) => {
+        if (!active) return;
+        if (hostsRes.ok) {
+          setManagedRows(toEditableRows(hostsRes.data.managedEntries));
+          setCustomRows(toEditableRows(hostsRes.data.customEntries));
+          setRawLineCount(hostsRes.data.rawLineCount);
+        }
+        if (profilesRes.ok) {
+          setProfiles(profilesRes.data);
+        }
+        if (dnsRes.ok) {
+          setDnsStatus(dnsRes.data);
+          setDnsTldDraft(dnsRes.data.tld);
+        }
+      },
+    );
 
     return () => {
       active = false;
@@ -388,10 +376,7 @@ export function HostsDnsTab() {
       return;
     }
 
-    setProfiles((prev) => [
-      res.data,
-      ...prev.filter((item) => item.id !== res.data.id),
-    ]);
+    setProfiles((prev) => [res.data, ...prev.filter((item) => item.id !== res.data.id)]);
     setProfileName('');
     setProfileDesc('');
     addToast({
@@ -664,9 +649,7 @@ export function HostsDnsTab() {
               <p className="text-[13px] font-semibold text-primary">
                 {t('network.hostsDns.writeHostsLabel')}
               </p>
-              <p className="text-xs leading-4 text-muted">
-                {t('network.hostsDns.writeHostsDesc')}
-              </p>
+              <p className="text-xs leading-4 text-muted">{t('network.hostsDns.writeHostsDesc')}</p>
             </div>
             <Switch
               accent="brand"
@@ -682,9 +665,7 @@ export function HostsDnsTab() {
               <p className="text-[13px] font-semibold text-primary">
                 {t('network.hostsDns.ipv6Label')}
               </p>
-              <p className="text-xs leading-4 text-muted">
-                {t('network.hostsDns.ipv6Desc')}
-              </p>
+              <p className="text-xs leading-4 text-muted">{t('network.hostsDns.ipv6Desc')}</p>
             </div>
             <Switch
               accent="brand"
@@ -785,9 +766,7 @@ export function HostsDnsTab() {
                                 const val = event.target.value;
                                 setManagedRows((prev) =>
                                   prev.map((item) =>
-                                    item.rowId === row.rowId
-                                      ? { ...item, hostname: val }
-                                      : item,
+                                    item.rowId === row.rowId ? { ...item, hostname: val } : item,
                                   ),
                                 );
                               }}
@@ -960,9 +939,7 @@ export function HostsDnsTab() {
                                 const val = event.target.value;
                                 setCustomRows((prev) =>
                                   prev.map((item) =>
-                                    item.rowId === row.rowId
-                                      ? { ...item, hostname: val }
-                                      : item,
+                                    item.rowId === row.rowId ? { ...item, hostname: val } : item,
                                   ),
                                 );
                               }}
@@ -1067,9 +1044,7 @@ export function HostsDnsTab() {
                 {t('network.hostsDns.profilesCountBadge', { count: profiles.length })}
               </Badge>
             </div>
-            <p className="text-xs leading-4 text-muted">
-              {t('network.hostsDns.profilesSubtitle')}
-            </p>
+            <p className="text-xs leading-4 text-muted">{t('network.hostsDns.profilesSubtitle')}</p>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
@@ -1248,9 +1223,7 @@ export function HostsDnsTab() {
               >
                 <div className="space-y-1">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <p className="text-[13px] font-semibold text-primary">
-                      {profile.name}
-                    </p>
+                    <p className="text-[13px] font-semibold text-primary">{profile.name}</p>
                     <div className="flex items-center gap-1.5">
                       <MonoChip>
                         {t('network.hostsDns.managedBlockBadge', {
@@ -1299,11 +1272,7 @@ export function HostsDnsTab() {
                         )
                       }
                     >
-                      <Download
-                        className="h-3.5 w-3.5"
-                        strokeWidth={1.5}
-                        aria-hidden="true"
-                      />
+                      <Download className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />
                       <span>{t('network.hostsDns.exportProfileBtn')}</span>
                     </Button>
                     <Button
@@ -1316,11 +1285,7 @@ export function HostsDnsTab() {
                         void handleDeleteProfile(profile);
                       }}
                     >
-                      <Trash2
-                        className="h-3.5 w-3.5"
-                        strokeWidth={1.5}
-                        aria-hidden="true"
-                      />
+                      <Trash2 className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />
                       <span>{t('network.hostsDns.deleteProfileBtn')}</span>
                     </Button>
                   </div>
@@ -1339,11 +1304,7 @@ export function HostsDnsTab() {
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="space-y-1">
             <div className="flex flex-wrap items-center gap-2">
-              <Globe
-                className="h-4 w-4 text-brand-accent"
-                strokeWidth={1.5}
-                aria-hidden="true"
-              />
+              <Globe className="h-4 w-4 text-brand-accent" strokeWidth={1.5} aria-hidden="true" />
               <h3 className="text-[15px] leading-[22px] font-semibold text-primary">
                 {t('network.hostsDns.dnsTitle')}
               </h3>
@@ -1419,11 +1380,7 @@ export function HostsDnsTab() {
         >
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex flex-wrap items-center gap-2">
-              <Network
-                className="h-4 w-4 text-brand-accent"
-                strokeWidth={1.5}
-                aria-hidden="true"
-              />
+              <Network className="h-4 w-4 text-brand-accent" strokeWidth={1.5} aria-hidden="true" />
               <p className="text-[13px] font-semibold text-primary">
                 {t('network.hostsDns.nicCardTitle')}
               </p>
@@ -1431,11 +1388,7 @@ export function HostsDnsTab() {
                 tone={dnsStatus?.nicSnapshotArmed ? 'running' : 'neutral'}
                 data-testid="dns-nic-snapshot-badge"
               >
-                <ShieldCheck
-                  className="me-1 inline h-3 w-3"
-                  strokeWidth={1.5}
-                  aria-hidden="true"
-                />
+                <ShieldCheck className="me-1 inline h-3 w-3" strokeWidth={1.5} aria-hidden="true" />
                 {dnsStatus?.nicSnapshotArmed
                   ? t('network.hostsDns.nicSnapshotArmed')
                   : t('network.hostsDns.nicSnapshotStandby')}

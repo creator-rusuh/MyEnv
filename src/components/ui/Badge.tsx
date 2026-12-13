@@ -32,13 +32,7 @@ const DEFAULT_LABELS: Record<BadgeTone, string> = {
   neutral: 'Stopped',
 };
 
-export function Badge({
-  tone = 'neutral',
-  dot,
-  className = '',
-  children,
-  ...rest
-}: BadgeProps) {
+export function Badge({ tone = 'neutral', dot, className = '', children, ...rest }: BadgeProps) {
   const showDot = dot ?? (tone === 'running' || tone === 'warning');
 
   return (

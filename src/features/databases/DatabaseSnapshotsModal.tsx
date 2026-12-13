@@ -99,10 +99,7 @@ export function DatabaseSnapshotsModal({
   const handleConfirmRestore = async () => {
     if (!pendingRestore) return;
     setRestoring(true);
-    const res = await databasesRestoreSnapshotSafe(
-      pendingRestore.id,
-      autoPreRestoreSafety,
-    );
+    const res = await databasesRestoreSnapshotSafe(pendingRestore.id, autoPreRestoreSafety);
     setRestoring(false);
     if (!res.ok) {
       addToast({ tone: 'error', title: res.error.code, description: res.error.message });
@@ -167,10 +164,7 @@ export function DatabaseSnapshotsModal({
       }
     >
       {pendingRestore ? (
-        <div
-          data-testid="snapshot-restore-confirm-panel"
-          className="space-y-4"
-        >
+        <div data-testid="snapshot-restore-confirm-panel" className="space-y-4">
           <AlertBanner
             tone="warning"
             title={t('databases.snapshotsModal.confirmTitle')}
@@ -206,9 +200,7 @@ export function DatabaseSnapshotsModal({
               >
                 {t('databases.snapshotsModal.autoSafetyLabel')}
               </label>
-              <p className="text-xs text-muted">
-                {t('databases.snapshotsModal.autoSafetyHint')}
-              </p>
+              <p className="text-xs text-muted">{t('databases.snapshotsModal.autoSafetyHint')}</p>
             </div>
           </div>
         </div>
@@ -269,7 +261,11 @@ export function DatabaseSnapshotsModal({
                 >
                   <div className="min-w-0 flex-1 space-y-1">
                     <div className="flex flex-wrap items-center gap-2">
-                      <History className="h-3.5 w-3.5 shrink-0 text-brand-accent" strokeWidth={1.5} aria-hidden="true" />
+                      <History
+                        className="h-3.5 w-3.5 shrink-0 text-brand-accent"
+                        strokeWidth={1.5}
+                        aria-hidden="true"
+                      />
                       <span className="font-semibold text-primary">{snap.label}</span>
                       {snap.isPreRestoreSafety ? (
                         <Badge tone="running" dot={false}>

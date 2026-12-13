@@ -153,13 +153,7 @@ export interface EmbeddedFtpStatus {
 // ============================================================================
 
 export type TunnelMode = 'quick' | 'named';
-export type TunnelState =
-  | 'starting'
-  | 'active'
-  | 'stopping'
-  | 'stopped'
-  | 'expired'
-  | 'error';
+export type TunnelState = 'starting' | 'active' | 'stopping' | 'stopped' | 'expired' | 'error';
 
 export interface TunnelExposureCheck {
   localUrl: string;
@@ -420,9 +414,7 @@ export const BLOCKED_DATABASE_TUNNEL_PORTS = new Set([
   5672, // RabbitMQ AMQP
 ]);
 
-const CORE_RESERVED_PORTS = new Set([
-  53, 80, 443, 1025, 3306, 3307, 5432, 6379, 7685, 8025,
-]);
+const CORE_RESERVED_PORTS = new Set([53, 80, 443, 1025, 3306, 3307, 5432, 6379, 7685, 8025]);
 
 const SHA256_HEX_RE = /^[0-9a-fA-F]{64}$/;
 
@@ -481,8 +473,7 @@ interface Phase4PreviewStore {
 const PREVIEW_ROOT_CA_PATH = 'C:\\ProgramData\\MyEnv\\certs\\ca\\MyEnv-Root-CA.crt';
 const PREVIEW_COMBINED_BUNDLE_PATH =
   'C:\\ProgramData\\MyEnv\\certs\\ca\\myenv-combined-ca-bundle.pem';
-const PREVIEW_ROOT_CA_SHA256 =
-  '4f9a2c8e1d7b6053a4f8c2e19b0d7a36c5e8f1a2b4d6c8e0f1a3b5c7d9e1f2a4';
+const PREVIEW_ROOT_CA_SHA256 = '4f9a2c8e1d7b6053a4f8c2e19b0d7a36c5e8f1a2b4d6c8e0f1a3b5c7d9e1f2a4';
 
 const PREVIEW_QUICK_SLUGS = [
   'amber-cedar',
@@ -749,8 +740,7 @@ function createInitialPhase4PreviewStore(): Phase4PreviewStore {
       resolvedPath: 'C:\\MyEnv\\tools\\adminer\\adminer.php',
       installed: true,
       archiveType: 'exe',
-      windowsNotes:
-        'Single PHP file admin UI for instant MySQL, MariaDB, and PostgreSQL access.',
+      windowsNotes: 'Single PHP file admin UI for instant MySQL, MariaDB, and PostgreSQL access.',
     },
     {
       id: 'pgadmin-ui',
@@ -1111,9 +1101,7 @@ function evaluateExposurePreview(
 // Domain A IPC Wrappers (9 Commands)
 // ============================================================================
 
-export async function servicesListBundledTools(): Promise<
-  IpcResult<BundledToolStatus[]>
-> {
+export async function servicesListBundledTools(): Promise<IpcResult<BundledToolStatus[]>> {
   return invokeCommand<BundledToolStatus[]>(
     PHASE4_IPC_COMMANDS.servicesListBundledTools,
     undefined,
@@ -1121,9 +1109,7 @@ export async function servicesListBundledTools(): Promise<
   );
 }
 
-export async function servicesListCustomModules(): Promise<
-  IpcResult<CustomModuleRecord[]>
-> {
+export async function servicesListCustomModules(): Promise<IpcResult<CustomModuleRecord[]>> {
   return invokeCommand<CustomModuleRecord[]>(
     PHASE4_IPC_COMMANDS.servicesListCustomModules,
     undefined,
@@ -1278,17 +1264,13 @@ export async function servicesUpsertCustomModule(
   );
 }
 
-export async function servicesDeleteCustomModule(
-  moduleId: string,
-): Promise<IpcResult<boolean>> {
+export async function servicesDeleteCustomModule(moduleId: string): Promise<IpcResult<boolean>> {
   return invokeCommand<boolean>(
     PHASE4_IPC_COMMANDS.servicesDeleteCustomModule,
     { moduleId },
     () => {
       const before = previewStore.customModules.length;
-      previewStore.customModules = previewStore.customModules.filter(
-        (m) => m.id !== moduleId,
-      );
+      previewStore.customModules = previewStore.customModules.filter((m) => m.id !== moduleId);
       return previewStore.customModules.length < before;
     },
   );
@@ -1304,10 +1286,7 @@ export async function servicesControlCustomModule(
     () => {
       const mod = previewStore.customModules.find((m) => m.id === moduleId);
       if (!mod) {
-        throw makeError(
-          'ERR_PROCESS_START_FAILED',
-          `Custom module "${moduleId}" was not found.`,
-        );
+        throw makeError('ERR_PROCESS_START_FAILED', `Custom module "${moduleId}" was not found.`);
       }
 
       if (action === 'stop') {
@@ -1354,9 +1333,7 @@ export async function servicesControlCustomModule(
   );
 }
 
-export async function servicesEmbeddedHttpStatus(): Promise<
-  IpcResult<EmbeddedHttpStatus>
-> {
+export async function servicesEmbeddedHttpStatus(): Promise<IpcResult<EmbeddedHttpStatus>> {
   return invokeCommand<EmbeddedHttpStatus>(
     PHASE4_IPC_COMMANDS.servicesEmbeddedHttpStatus,
     undefined,
@@ -1420,9 +1397,7 @@ export async function servicesEmbeddedHttpControl(
   );
 }
 
-export async function servicesEmbeddedFtpStatus(): Promise<
-  IpcResult<EmbeddedFtpStatus>
-> {
+export async function servicesEmbeddedFtpStatus(): Promise<IpcResult<EmbeddedFtpStatus>> {
   return invokeCommand<EmbeddedFtpStatus>(
     PHASE4_IPC_COMMANDS.servicesEmbeddedFtpStatus,
     undefined,
@@ -1486,9 +1461,7 @@ export async function servicesEmbeddedFtpControl(
 // Domain B IPC Wrappers — Cloudflared Tunnels & Print-Safe QR (8 Commands)
 // ============================================================================
 
-export async function networkListTunnels(): Promise<
-  IpcResult<TunnelSessionRecord[]>
-> {
+export async function networkListTunnels(): Promise<IpcResult<TunnelSessionRecord[]>> {
   return invokeCommand<TunnelSessionRecord[]>(
     PHASE4_IPC_COMMANDS.networkListTunnels,
     undefined,
@@ -1574,7 +1547,10 @@ export async function networkStartCloudflareTunnel(
 
       const publicUrl =
         request.mode === 'named'
-          ? `https://${(request.tokenProfileName ?? 'app').trim().toLowerCase().replace(/[^a-z0-9-]/g, '-')}.cfargotunnel.com`
+          ? `https://${(request.tokenProfileName ?? 'app')
+              .trim()
+              .toLowerCase()
+              .replace(/[^a-z0-9-]/g, '-')}.cfargotunnel.com`
           : `https://${slug}-${100 + num}.trycloudflare.com`;
 
       const initialLogs = [
@@ -1620,10 +1596,7 @@ export async function networkStopTunnel(
     () => {
       const session = previewStore.tunnels.find((t) => t.id === sessionId);
       if (!session) {
-        throw makeError(
-          'ERR_PROCESS_START_FAILED',
-          `Tunnel session "${sessionId}" was not found.`,
-        );
+        throw makeError('ERR_PROCESS_START_FAILED', `Tunnel session "${sessionId}" was not found.`);
       }
 
       const ts = nowIso();
@@ -1647,48 +1620,38 @@ export async function networkStopTunnel(
 }
 
 export async function networkStopAllTunnels(): Promise<IpcResult<number>> {
-  return invokeCommand<number>(
-    PHASE4_IPC_COMMANDS.networkStopAllTunnels,
-    undefined,
-    () => {
-      let stoppedCount = 0;
-      const ts = nowIso();
-      for (const session of previewStore.tunnels) {
-        if (session.state === 'active' || session.state === 'starting') {
-          session.state = 'stopped';
-          session.pid = null;
-          const line = `[${ts}] Global kill-switch executed: tunnel stopped cleanly.`;
-          session.recentLogs = [...session.recentLogs, line];
-          emitTunnelLogEvent(session.id, {
-            sessionId: session.id,
-            timestampUtc: ts,
-            stream: 'system',
-            line,
-            publicUrl: session.publicUrl ?? null,
-            state: 'stopped',
-          });
-          stoppedCount += 1;
-        }
+  return invokeCommand<number>(PHASE4_IPC_COMMANDS.networkStopAllTunnels, undefined, () => {
+    let stoppedCount = 0;
+    const ts = nowIso();
+    for (const session of previewStore.tunnels) {
+      if (session.state === 'active' || session.state === 'starting') {
+        session.state = 'stopped';
+        session.pid = null;
+        const line = `[${ts}] Global kill-switch executed: tunnel stopped cleanly.`;
+        session.recentLogs = [...session.recentLogs, line];
+        emitTunnelLogEvent(session.id, {
+          sessionId: session.id,
+          timestampUtc: ts,
+          stream: 'system',
+          line,
+          publicUrl: session.publicUrl ?? null,
+          state: 'stopped',
+        });
+        stoppedCount += 1;
       }
-      return stoppedCount;
-    },
-  );
+    }
+    return stoppedCount;
+  });
 }
 
-export async function networkGenerateQrSvg(
-  content: string,
-): Promise<IpcResult<QrSvgResult>> {
-  return invokeCommand<QrSvgResult>(
-    PHASE4_IPC_COMMANDS.networkGenerateQrSvg,
-    { content },
-    () => {
-      const trimmed = content.trim();
-      if (!trimmed) {
-        throw makeError('ERR_VHOST_INVALID', 'QR content cannot be empty.');
-      }
-      return buildMonochromeQrSvg(trimmed);
-    },
-  );
+export async function networkGenerateQrSvg(content: string): Promise<IpcResult<QrSvgResult>> {
+  return invokeCommand<QrSvgResult>(PHASE4_IPC_COMMANDS.networkGenerateQrSvg, { content }, () => {
+    const trimmed = content.trim();
+    if (!trimmed) {
+      throw makeError('ERR_VHOST_INVALID', 'QR content cannot be empty.');
+    }
+    return buildMonochromeQrSvg(trimmed);
+  });
 }
 
 export async function networkTunnelStreamSubscribe(
@@ -1784,10 +1747,7 @@ export async function networkSaveTunnelToken(
         );
       }
       if (!cleanToken) {
-        throw makeError(
-          'ERR_VHOST_INVALID',
-          'Cloudflare Zero Trust tunnel token cannot be empty.',
-        );
+        throw makeError('ERR_VHOST_INVALID', 'Cloudflare Zero Trust tunnel token cannot be empty.');
       }
 
       // Security invariant: store only metadata in preview store, never echo plaintext token.
@@ -1854,9 +1814,7 @@ export async function networkSaveHostsEntries(
   );
 }
 
-export async function networkListHostsProfiles(): Promise<
-  IpcResult<HostsProfileRecord[]>
-> {
+export async function networkListHostsProfiles(): Promise<IpcResult<HostsProfileRecord[]>> {
   return invokeCommand<HostsProfileRecord[]>(
     PHASE4_IPC_COMMANDS.networkListHostsProfiles,
     undefined,
@@ -1938,39 +1896,29 @@ export async function networkApplyHostsProfile(
   );
 }
 
-export async function networkDeleteHostsProfile(
-  profileId: string,
-): Promise<IpcResult<boolean>> {
+export async function networkDeleteHostsProfile(profileId: string): Promise<IpcResult<boolean>> {
   return invokeCommand<boolean>(
     PHASE4_IPC_COMMANDS.networkDeleteHostsProfile,
     { profileId },
     () => {
       const before = previewStore.hostsProfiles.length;
-      previewStore.hostsProfiles = previewStore.hostsProfiles.filter(
-        (p) => p.id !== profileId,
-      );
+      previewStore.hostsProfiles = previewStore.hostsProfiles.filter((p) => p.id !== profileId);
       return previewStore.hostsProfiles.length < before;
     },
   );
 }
 
 export async function networkFlushDns(): Promise<IpcResult<FlushDnsResult>> {
-  return invokeCommand<FlushDnsResult>(
-    PHASE4_IPC_COMMANDS.networkFlushDns,
-    undefined,
-    () => ({
-      flushed: true,
-      method: 'ipconfig /flushdns',
-      message: 'Flushed Windows DNS resolver cache cleanly.',
-    }),
-  );
+  return invokeCommand<FlushDnsResult>(PHASE4_IPC_COMMANDS.networkFlushDns, undefined, () => ({
+    flushed: true,
+    method: 'ipconfig /flushdns',
+    message: 'Flushed Windows DNS resolver cache cleanly.',
+  }));
 }
 
 export async function networkDnsStatus(): Promise<IpcResult<EmbeddedDnsStatus>> {
-  return invokeCommand<EmbeddedDnsStatus>(
-    PHASE4_IPC_COMMANDS.networkDnsStatus,
-    undefined,
-    () => clone(previewStore.dnsStatus),
+  return invokeCommand<EmbeddedDnsStatus>(PHASE4_IPC_COMMANDS.networkDnsStatus, undefined, () =>
+    clone(previewStore.dnsStatus),
   );
 }
 
@@ -2038,9 +1986,7 @@ export async function networkToggleLocalDns(
   );
 }
 
-export async function networkRestoreNicDns(): Promise<
-  IpcResult<EmbeddedDnsStatus>
-> {
+export async function networkRestoreNicDns(): Promise<IpcResult<EmbeddedDnsStatus>> {
   return invokeCommand<EmbeddedDnsStatus>(
     PHASE4_IPC_COMMANDS.networkRestoreNicDns,
     undefined,
@@ -2057,9 +2003,7 @@ export async function networkRestoreNicDns(): Promise<
 // Domain D IPC Wrappers — DPAPI Proxy & Multi-Runtime Local CA (7 Commands)
 // ============================================================================
 
-export async function networkGetProxyConfig(): Promise<
-  IpcResult<ProxyConfigView>
-> {
+export async function networkGetProxyConfig(): Promise<IpcResult<ProxyConfigView>> {
   return invokeCommand<ProxyConfigView>(
     PHASE4_IPC_COMMANDS.networkGetProxyConfig,
     undefined,
@@ -2081,10 +2025,7 @@ export async function networkSaveProxyConfig(
       const socks5ProxyUrl = request.socks5ProxyUrl.trim();
 
       if (httpProxyUrl && !/^https?:\/\//i.test(httpProxyUrl)) {
-        throw makeError(
-          'ERR_VHOST_INVALID',
-          'HTTP proxy URL must start with http:// or https://.',
-        );
+        throw makeError('ERR_VHOST_INVALID', 'HTTP proxy URL must start with http:// or https://.');
       }
       if (socks5ProxyUrl && !/^socks5h?:\/\//i.test(socks5ProxyUrl)) {
         throw makeError(
@@ -2146,9 +2087,7 @@ export async function networkTestProxyLatency(
   );
 }
 
-export async function networkListSiteCerts(): Promise<
-  IpcResult<SiteCertInventoryItem[]>
-> {
+export async function networkListSiteCerts(): Promise<IpcResult<SiteCertInventoryItem[]>> {
   return invokeCommand<SiteCertInventoryItem[]>(
     PHASE4_IPC_COMMANDS.networkListSiteCerts,
     undefined,
@@ -2164,9 +2103,7 @@ export async function networkReissueSiteCerts(
     { domains: domains ?? null },
     () => {
       const targetSet =
-        domains && domains.length > 0
-          ? new Set(domains.map((d) => d.trim().toLowerCase()))
-          : null;
+        domains && domains.length > 0 ? new Set(domains.map((d) => d.trim().toLowerCase())) : null;
       const renewedDate = new Date(Date.now() + 730 * 86_400_000).toISOString();
       let renewedCount = 0;
 
@@ -2175,9 +2112,7 @@ export async function networkReissueSiteCerts(
           cert.notAfterUtc = renewedDate;
           cert.daysRemaining = 730;
           cert.isExpiringSoon = false;
-          cert.sha256Thumbprint = deterministicHex64(
-            `cert-renewed:${cert.domain}:${renewedDate}`,
-          );
+          cert.sha256Thumbprint = deterministicHex64(`cert-renewed:${cert.domain}:${renewedDate}`);
           renewedCount += 1;
         }
       }
@@ -2214,9 +2149,7 @@ export async function networkExportRootCa(
   );
 }
 
-export async function networkRetrustAllRuntimes(): Promise<
-  IpcResult<RetrustRuntimesResult>
-> {
+export async function networkRetrustAllRuntimes(): Promise<IpcResult<RetrustRuntimesResult>> {
   return invokeCommand<RetrustRuntimesResult>(
     PHASE4_IPC_COMMANDS.networkRetrustAllRuntimes,
     undefined,

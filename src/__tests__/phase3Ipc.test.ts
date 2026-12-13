@@ -352,7 +352,7 @@ describe('Phase 3 Typed IPC Adapters, 53-Command Parity & i18n Key Parity', () =
       expect(firstPark.data.addedSites).toHaveLength(2);
       expect(firstPark.data.skippedExistingDomains).toEqual([]);
 
-      const countAfterFirst = (await sitesList());
+      const countAfterFirst = await sitesList();
       expect(countAfterFirst.ok).toBe(true);
       if (!countAfterFirst.ok) return;
 
@@ -684,9 +684,7 @@ describe('Phase 3 Typed IPC Adapters, 53-Command Parity & i18n Key Parity', () =
       if (!hooks.ok) return;
       const ps5 = hooks.data.find((h) => h.shell === 'powershell5');
       expect(ps5?.requiresPolicyConsent).toBe(true);
-      expect(ps5?.policyPreviewCommand).toBe(
-        'Set-ExecutionPolicy RemoteSigned -Scope CurrentUser',
-      );
+      expect(ps5?.policyPreviewCommand).toBe('Set-ExecutionPolicy RemoteSigned -Scope CurrentUser');
 
       const denied = await environmentInstallShellHook('powershell5', false);
       expect(denied.ok).toBe(false);
@@ -760,9 +758,7 @@ describe('Phase 3 Typed IPC Adapters, 53-Command Parity & i18n Key Parity', () =
       if (!restored.ok) return;
       expect(restored.data.safetySnapshot).not.toBeNull();
       expect(restored.data.safetySnapshot?.isPreRestoreSafety).toBe(true);
-      expect(restored.data.safetySnapshot?.filePath).toMatch(
-        /auto-pre-restore-.*\.sql\.gz$/,
-      );
+      expect(restored.data.safetySnapshot?.filePath).toMatch(/auto-pre-restore-.*\.sql\.gz$/);
 
       // 42B: Mismatch and system DBs are strictly rejected
       const mismatchDrop = await databasesDropTypedConfirm('mysql', 'shop_local', 'SHOP_LOCAL');
@@ -858,7 +854,12 @@ describe('Phase 3 Typed IPC Adapters, 53-Command Parity & i18n Key Parity', () =
 
       const mockSite = { id: 's1', domain: 'shop.test' } as SiteRecord;
       const mockProv = { site: mockSite } as SiteProvisionResult;
-      const mockPark = { directory: 'C:\\Sites', discoveredCount: 0, addedSites: [], skippedExistingDomains: [] } as ParkDirResult;
+      const mockPark = {
+        directory: 'C:\\Sites',
+        discoveredCount: 0,
+        addedSites: [],
+        skippedExistingDomains: [],
+      } as ParkDirResult;
       const mockSync = { siteId: 's1' } as SiteProjectConfigSyncResult;
       const mockEnv = { siteId: 's1', entries: [] } as unknown as SiteEnvDocument;
       const mockProc = { id: 'p1', siteId: 's1' } as SiteProcessRecord;
@@ -874,7 +875,11 @@ describe('Phase 3 Typed IPC Adapters, 53-Command Parity & i18n Key Parity', () =
       const mockTools = [] as DevToolchainSummary[];
       const mockEngine = { engine: 'mongodb' } as DbEngineStatus;
       const mockDb = { engine: 'mysql', name: 'app' } as DatabaseItem;
-      const mockDrop = { engine: 'mysql', databaseName: 'app', dropped: true } as DropDatabaseResult;
+      const mockDrop = {
+        engine: 'mysql',
+        databaseName: 'app',
+        dropped: true,
+      } as DropDatabaseResult;
       const mockSnap = { id: 'snap-1' } as DbSnapshotRecord;
       const mockRestore = { restoredSnapshotId: 'snap-1' } as RestoreSnapshotResult;
       const mockAdmin = { tool: 'dbgate', launched: true } as AdminUiLaunchResult;
@@ -914,62 +919,308 @@ describe('Phase 3 Typed IPC Adapters, 53-Command Parity & i18n Key Parity', () =
       }> = [
         // Domain A (19)
         { run: () => sitesList(), cmd: 'sites_list', args: undefined, result: [mockSite] },
-        { run: () => sitesCreate(createReq), cmd: 'sites_create', args: { request: createReq }, result: mockProv },
-        { run: () => sitesUpdate({ id: 's1', isFavorite: true }), cmd: 'sites_update', args: { request: { id: 's1', isFavorite: true } }, result: mockProv },
+        {
+          run: () => sitesCreate(createReq),
+          cmd: 'sites_create',
+          args: { request: createReq },
+          result: mockProv,
+        },
+        {
+          run: () => sitesUpdate({ id: 's1', isFavorite: true }),
+          cmd: 'sites_update',
+          args: { request: { id: 's1', isFavorite: true } },
+          result: mockProv,
+        },
         { run: () => sitesDelete('s1'), cmd: 'sites_delete', args: { siteId: 's1' }, result: true },
-        { run: () => sitesParkDir('C:\\Sites'), cmd: 'sites_park_dir', args: { directory: 'C:\\Sites' }, result: mockPark },
-        { run: () => sitesUnparkDir('C:\\Sites'), cmd: 'sites_unpark_dir', args: { directory: 'C:\\Sites' }, result: 1 },
-        { run: () => sitesSyncMyenvJson('s1', null), cmd: 'sites_sync_myenv_json', args: { siteId: 's1', teamConfig: null }, result: mockSync },
-        { run: () => sitesReadEnvMasked('s1', ['DB_PASSWORD']), cmd: 'sites_read_env_masked', args: { siteId: 's1', revealKeys: ['DB_PASSWORD'] }, result: mockEnv },
-        { run: () => sitesSaveEnvEntries('s1', []), cmd: 'sites_save_env_entries', args: { siteId: 's1', entries: [] }, result: mockEnv },
-        { run: () => sitesListProcesses('s1'), cmd: 'sites_list_processes', args: { siteId: 's1' }, result: [mockProc] },
-        { run: () => sitesUpsertProcess(procReq), cmd: 'sites_upsert_process', args: { request: procReq }, result: mockProc },
-        { run: () => sitesControlProcess('s1', 'p1', 'start'), cmd: 'sites_control_process', args: { siteId: 's1', processId: 'p1', action: 'start' }, result: mockProc },
-        { run: () => sitesGetVhost('s1', 'nginx'), cmd: 'sites_get_vhost', args: { siteId: 's1', engine: 'nginx' }, result: mockVhost },
-        { run: () => sitesSaveVhostTemplate('s1', 'nginx', 'server {}', 'laravel', true), cmd: 'sites_save_vhost_template', args: { siteId: 's1', engine: 'nginx', content: 'server {}', preset: 'laravel', ipv6Enabled: true }, result: mockVhost },
+        {
+          run: () => sitesParkDir('C:\\Sites'),
+          cmd: 'sites_park_dir',
+          args: { directory: 'C:\\Sites' },
+          result: mockPark,
+        },
+        {
+          run: () => sitesUnparkDir('C:\\Sites'),
+          cmd: 'sites_unpark_dir',
+          args: { directory: 'C:\\Sites' },
+          result: 1,
+        },
+        {
+          run: () => sitesSyncMyenvJson('s1', null),
+          cmd: 'sites_sync_myenv_json',
+          args: { siteId: 's1', teamConfig: null },
+          result: mockSync,
+        },
+        {
+          run: () => sitesReadEnvMasked('s1', ['DB_PASSWORD']),
+          cmd: 'sites_read_env_masked',
+          args: { siteId: 's1', revealKeys: ['DB_PASSWORD'] },
+          result: mockEnv,
+        },
+        {
+          run: () => sitesSaveEnvEntries('s1', []),
+          cmd: 'sites_save_env_entries',
+          args: { siteId: 's1', entries: [] },
+          result: mockEnv,
+        },
+        {
+          run: () => sitesListProcesses('s1'),
+          cmd: 'sites_list_processes',
+          args: { siteId: 's1' },
+          result: [mockProc],
+        },
+        {
+          run: () => sitesUpsertProcess(procReq),
+          cmd: 'sites_upsert_process',
+          args: { request: procReq },
+          result: mockProc,
+        },
+        {
+          run: () => sitesControlProcess('s1', 'p1', 'start'),
+          cmd: 'sites_control_process',
+          args: { siteId: 's1', processId: 'p1', action: 'start' },
+          result: mockProc,
+        },
+        {
+          run: () => sitesGetVhost('s1', 'nginx'),
+          cmd: 'sites_get_vhost',
+          args: { siteId: 's1', engine: 'nginx' },
+          result: mockVhost,
+        },
+        {
+          run: () => sitesSaveVhostTemplate('s1', 'nginx', 'server {}', 'laravel', true),
+          cmd: 'sites_save_vhost_template',
+          args: {
+            siteId: 's1',
+            engine: 'nginx',
+            content: 'server {}',
+            preset: 'laravel',
+            ipv6Enabled: true,
+          },
+          result: mockVhost,
+        },
         { run: () => gitStatus('s1'), cmd: 'git_status', args: { siteId: 's1' }, result: mockGit },
-        { run: () => gitStageToggle('s1', 'a.php', true), cmd: 'git_stage_toggle', args: { siteId: 's1', filePath: 'a.php', stage: true }, result: mockGit },
-        { run: () => gitCommit('s1', 'init'), cmd: 'git_commit', args: { siteId: 's1', message: 'init' }, result: mockGit },
-        { run: () => gitSwitchBranch('s1', 'dev', true), cmd: 'git_switch_branch', args: { siteId: 's1', branch: 'dev', create: true }, result: mockGit },
-        { run: () => gitPullPush('s1', 'fetch'), cmd: 'git_pull_push', args: { siteId: 's1', action: 'fetch' }, result: mockGit },
+        {
+          run: () => gitStageToggle('s1', 'a.php', true),
+          cmd: 'git_stage_toggle',
+          args: { siteId: 's1', filePath: 'a.php', stage: true },
+          result: mockGit,
+        },
+        {
+          run: () => gitCommit('s1', 'init'),
+          cmd: 'git_commit',
+          args: { siteId: 's1', message: 'init' },
+          result: mockGit,
+        },
+        {
+          run: () => gitSwitchBranch('s1', 'dev', true),
+          cmd: 'git_switch_branch',
+          args: { siteId: 's1', branch: 'dev', create: true },
+          result: mockGit,
+        },
+        {
+          run: () => gitPullPush('s1', 'fetch'),
+          cmd: 'git_pull_push',
+          args: { siteId: 's1', action: 'fetch' },
+          result: mockGit,
+        },
         // Domain B (11)
-        { run: () => startupGroupsList(), cmd: 'startup_groups_list', args: undefined, result: [mockGroup] },
-        { run: () => startupGroupsSave(saveGroupReq), cmd: 'startup_groups_save', args: { request: saveGroupReq }, result: mockGroup },
-        { run: () => startupGroupsDelete('g1', false), cmd: 'startup_groups_delete', args: { groupId: 'g1', forceStopIfRunning: false }, result: true },
-        { run: () => startupGroupsValidateConflicts([]), cmd: 'startup_groups_validate_conflicts', args: { items: [] }, result: mockConflict },
-        { run: () => startupGroupsStart('g1'), cmd: 'startup_groups_start', args: { groupId: 'g1' }, result: mockExec },
-        { run: () => startupGroupsStop('g1'), cmd: 'startup_groups_stop', args: { groupId: 'g1' }, result: mockExec },
-        { run: () => startupGroupsSetDefault('g1'), cmd: 'startup_groups_set_default', args: { groupId: 'g1' }, result: mockGroup },
+        {
+          run: () => startupGroupsList(),
+          cmd: 'startup_groups_list',
+          args: undefined,
+          result: [mockGroup],
+        },
+        {
+          run: () => startupGroupsSave(saveGroupReq),
+          cmd: 'startup_groups_save',
+          args: { request: saveGroupReq },
+          result: mockGroup,
+        },
+        {
+          run: () => startupGroupsDelete('g1', false),
+          cmd: 'startup_groups_delete',
+          args: { groupId: 'g1', forceStopIfRunning: false },
+          result: true,
+        },
+        {
+          run: () => startupGroupsValidateConflicts([]),
+          cmd: 'startup_groups_validate_conflicts',
+          args: { items: [] },
+          result: mockConflict,
+        },
+        {
+          run: () => startupGroupsStart('g1'),
+          cmd: 'startup_groups_start',
+          args: { groupId: 'g1' },
+          result: mockExec,
+        },
+        {
+          run: () => startupGroupsStop('g1'),
+          cmd: 'startup_groups_stop',
+          args: { groupId: 'g1' },
+          result: mockExec,
+        },
+        {
+          run: () => startupGroupsSetDefault('g1'),
+          cmd: 'startup_groups_set_default',
+          args: { groupId: 'g1' },
+          result: mockGroup,
+        },
         { run: () => trayGetState(), cmd: 'tray_get_state', args: undefined, result: mockTray },
-        { run: () => traySetStyle('modern_popover'), cmd: 'tray_set_style', args: { style: 'modern_popover' }, result: mockTray },
-        { run: () => trayShowMainWindow(), cmd: 'tray_show_main_window', args: undefined, result: undefined },
+        {
+          run: () => traySetStyle('modern_popover'),
+          cmd: 'tray_set_style',
+          args: { style: 'modern_popover' },
+          result: mockTray,
+        },
+        {
+          run: () => trayShowMainWindow(),
+          cmd: 'tray_show_main_window',
+          args: undefined,
+          result: undefined,
+        },
         { run: () => trayQuitApp(), cmd: 'tray_quit_app', args: undefined, result: undefined },
         // Domain C (9)
-        { run: () => environmentListAllowlist(), cmd: 'environment_list_allowlist', args: undefined, result: [mockAllow] },
-        { run: () => environmentTrustProjectDir('C:\\Sites\\shop'), cmd: 'environment_trust_project_dir', args: { directory: 'C:\\Sites\\shop' }, result: mockAllow },
-        { run: () => environmentRemoveAllowlistDir('C:\\Sites\\shop'), cmd: 'environment_remove_allowlist_dir', args: { directory: 'C:\\Sites\\shop' }, result: true },
-        { run: () => environmentInspectShellHooks(), cmd: 'environment_inspect_shell_hooks', args: undefined, result: [mockHook] },
-        { run: () => environmentInstallShellHook('powershell5', true), cmd: 'environment_install_shell_hook', args: { shell: 'powershell5', approveExecutionPolicy: true }, result: mockHook },
-        { run: () => environmentUninstallShellHook('powershell5'), cmd: 'environment_uninstall_shell_hook', args: { shell: 'powershell5' }, result: mockHook },
-        { run: () => environmentListPathEntries(), cmd: 'environment_list_path_entries', args: undefined, result: mockPath },
-        { run: () => environmentSaveUserPath(['C:\\MyEnv\\shims']), cmd: 'environment_save_user_path', args: { entries: ['C:\\MyEnv\\shims'] }, result: mockPath },
-        { run: () => environmentGetToolchains(), cmd: 'environment_get_toolchains', args: undefined, result: mockTools },
+        {
+          run: () => environmentListAllowlist(),
+          cmd: 'environment_list_allowlist',
+          args: undefined,
+          result: [mockAllow],
+        },
+        {
+          run: () => environmentTrustProjectDir('C:\\Sites\\shop'),
+          cmd: 'environment_trust_project_dir',
+          args: { directory: 'C:\\Sites\\shop' },
+          result: mockAllow,
+        },
+        {
+          run: () => environmentRemoveAllowlistDir('C:\\Sites\\shop'),
+          cmd: 'environment_remove_allowlist_dir',
+          args: { directory: 'C:\\Sites\\shop' },
+          result: true,
+        },
+        {
+          run: () => environmentInspectShellHooks(),
+          cmd: 'environment_inspect_shell_hooks',
+          args: undefined,
+          result: [mockHook],
+        },
+        {
+          run: () => environmentInstallShellHook('powershell5', true),
+          cmd: 'environment_install_shell_hook',
+          args: { shell: 'powershell5', approveExecutionPolicy: true },
+          result: mockHook,
+        },
+        {
+          run: () => environmentUninstallShellHook('powershell5'),
+          cmd: 'environment_uninstall_shell_hook',
+          args: { shell: 'powershell5' },
+          result: mockHook,
+        },
+        {
+          run: () => environmentListPathEntries(),
+          cmd: 'environment_list_path_entries',
+          args: undefined,
+          result: mockPath,
+        },
+        {
+          run: () => environmentSaveUserPath(['C:\\MyEnv\\shims']),
+          cmd: 'environment_save_user_path',
+          args: { entries: ['C:\\MyEnv\\shims'] },
+          result: mockPath,
+        },
+        {
+          run: () => environmentGetToolchains(),
+          cmd: 'environment_get_toolchains',
+          args: undefined,
+          result: mockTools,
+        },
         // Domain D (9)
-        { run: () => databasesListEngines(), cmd: 'databases_list_engines', args: undefined, result: [mockEngine] },
-        { run: () => databasesList('mysql'), cmd: 'databases_list', args: { engine: 'mysql' }, result: [mockDb] },
-        { run: () => databasesCreate('sqlite', 'app.sqlite', 'C:\\app.sqlite'), cmd: 'databases_create', args: { engine: 'sqlite', databaseName: 'app.sqlite', sqlitePath: 'C:\\app.sqlite' }, result: mockDb },
-        { run: () => databasesDropTypedConfirm('mysql', 'app', 'app'), cmd: 'databases_drop_typed_confirm', args: { engine: 'mysql', databaseName: 'app', typedConfirm: 'app' }, result: mockDrop },
-        { run: () => databasesListSnapshots('mysql', 'app'), cmd: 'databases_list_snapshots', args: { engine: 'mysql', databaseName: 'app' }, result: [mockSnap] },
-        { run: () => databasesCreateSnapshot('mysql', 'app', 'Pre-deploy', 's1'), cmd: 'databases_create_snapshot', args: { engine: 'mysql', databaseName: 'app', label: 'Pre-deploy', siteId: 's1' }, result: mockSnap },
-        { run: () => databasesRestoreSnapshotSafe('snap-1', true), cmd: 'databases_restore_snapshot_safe', args: { snapshotId: 'snap-1', autoPreRestoreSafety: true }, result: mockRestore },
-        { run: () => databasesToggleMongoRs0(true), cmd: 'databases_toggle_mongo_rs0', args: { enabled: true }, result: mockEngine },
-        { run: () => databasesOpenAdminUi('mysql', 'dbgate', 'app'), cmd: 'databases_open_admin_ui', args: { engine: 'mysql', tool: 'dbgate', databaseName: 'app' }, result: mockAdmin },
+        {
+          run: () => databasesListEngines(),
+          cmd: 'databases_list_engines',
+          args: undefined,
+          result: [mockEngine],
+        },
+        {
+          run: () => databasesList('mysql'),
+          cmd: 'databases_list',
+          args: { engine: 'mysql' },
+          result: [mockDb],
+        },
+        {
+          run: () => databasesCreate('sqlite', 'app.sqlite', 'C:\\app.sqlite'),
+          cmd: 'databases_create',
+          args: { engine: 'sqlite', databaseName: 'app.sqlite', sqlitePath: 'C:\\app.sqlite' },
+          result: mockDb,
+        },
+        {
+          run: () => databasesDropTypedConfirm('mysql', 'app', 'app'),
+          cmd: 'databases_drop_typed_confirm',
+          args: { engine: 'mysql', databaseName: 'app', typedConfirm: 'app' },
+          result: mockDrop,
+        },
+        {
+          run: () => databasesListSnapshots('mysql', 'app'),
+          cmd: 'databases_list_snapshots',
+          args: { engine: 'mysql', databaseName: 'app' },
+          result: [mockSnap],
+        },
+        {
+          run: () => databasesCreateSnapshot('mysql', 'app', 'Pre-deploy', 's1'),
+          cmd: 'databases_create_snapshot',
+          args: { engine: 'mysql', databaseName: 'app', label: 'Pre-deploy', siteId: 's1' },
+          result: mockSnap,
+        },
+        {
+          run: () => databasesRestoreSnapshotSafe('snap-1', true),
+          cmd: 'databases_restore_snapshot_safe',
+          args: { snapshotId: 'snap-1', autoPreRestoreSafety: true },
+          result: mockRestore,
+        },
+        {
+          run: () => databasesToggleMongoRs0(true),
+          cmd: 'databases_toggle_mongo_rs0',
+          args: { enabled: true },
+          result: mockEngine,
+        },
+        {
+          run: () => databasesOpenAdminUi('mysql', 'dbgate', 'app'),
+          cmd: 'databases_open_admin_ui',
+          args: { engine: 'mysql', tool: 'dbgate', databaseName: 'app' },
+          result: mockAdmin,
+        },
         // Domain E (5)
-        { run: () => dashboardGetTopology(), cmd: 'dashboard_get_topology', args: undefined, result: mockTopo },
-        { run: () => dashboardSwitchGlobalPhp('8.3.16'), cmd: 'dashboard_switch_global_php', args: { version: '8.3.16' }, result: mockDashAct },
-        { run: () => dashboardReapplyAll(), cmd: 'dashboard_reapply_all', args: undefined, result: mockDashAct },
-        { run: () => dashboardReloadAll(), cmd: 'dashboard_reload_all', args: undefined, result: mockDashAct },
-        { run: () => dashboardStopAll(), cmd: 'dashboard_stop_all', args: undefined, result: mockDashAct },
+        {
+          run: () => dashboardGetTopology(),
+          cmd: 'dashboard_get_topology',
+          args: undefined,
+          result: mockTopo,
+        },
+        {
+          run: () => dashboardSwitchGlobalPhp('8.3.16'),
+          cmd: 'dashboard_switch_global_php',
+          args: { version: '8.3.16' },
+          result: mockDashAct,
+        },
+        {
+          run: () => dashboardReapplyAll(),
+          cmd: 'dashboard_reapply_all',
+          args: undefined,
+          result: mockDashAct,
+        },
+        {
+          run: () => dashboardReloadAll(),
+          cmd: 'dashboard_reload_all',
+          args: undefined,
+          result: mockDashAct,
+        },
+        {
+          run: () => dashboardStopAll(),
+          cmd: 'dashboard_stop_all',
+          args: undefined,
+          result: mockDashAct,
+        },
       ];
 
       expect(invocations).toHaveLength(53);

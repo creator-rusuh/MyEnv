@@ -23,9 +23,7 @@ export interface MyEnvError {
   details?: Record<string, unknown>;
 }
 
-export type IpcResult<T> =
-  | { ok: true; data: T }
-  | { ok: false; error: MyEnvError };
+export type IpcResult<T> = { ok: true; data: T } | { ok: false; error: MyEnvError };
 
 export function isTauriRuntime(): boolean {
   return typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;

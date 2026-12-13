@@ -1,10 +1,4 @@
-import {
-  useEffect,
-  useId,
-  useRef,
-  type ReactNode,
-  type RefObject,
-} from 'react';
+import { useEffect, useId, useRef, type ReactNode, type RefObject } from 'react';
 import { X } from 'lucide-react';
 import { useI18n } from '@/lib/useI18n';
 
@@ -127,11 +121,7 @@ export function ModalBase({
         pointerDownOnScrimRef.current = event.target === scrimRef.current;
       }}
       onPointerUp={(event) => {
-        if (
-          closeOnBackdrop &&
-          pointerDownOnScrimRef.current &&
-          event.target === scrimRef.current
-        ) {
+        if (closeOnBackdrop && pointerDownOnScrimRef.current && event.target === scrimRef.current) {
           onClose?.();
         }
         pointerDownOnScrimRef.current = false;
@@ -177,9 +167,7 @@ export function ModalBase({
           </button>
         </div>
 
-        <div className="flex-1 overflow-y-auto px-5 py-4 text-[13px] leading-5">
-          {children}
-        </div>
+        <div className="flex-1 overflow-y-auto px-5 py-4 text-[13px] leading-5">{children}</div>
 
         {footer ? (
           <div className="flex items-center justify-end gap-2 border-t border-border-subtle bg-sidebar px-5 py-3">

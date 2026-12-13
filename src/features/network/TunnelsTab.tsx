@@ -1,12 +1,4 @@
-import {
-  useCallback,
-  useEffect,
-  useId,
-  useMemo,
-  useRef,
-  useState,
-  type FormEvent,
-} from 'react';
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type FormEvent } from 'react';
 import {
   Check,
   Clock,
@@ -142,11 +134,10 @@ export function TunnelsTab({ onActiveCountChange }: TunnelsTabProps) {
   const [acknowledgeAppDebug, setAcknowledgeAppDebug] = useState(false);
 
   // DPAPI Named Tunnel token profile state (never retains plaintext after save)
-  const [tokenProfiles, setTokenProfiles] = useState<SavedTunnelTokenInfo[]>(
-    () => [...DEFAULT_TOKEN_PROFILES],
-  );
-  const [selectedTokenProfile, setSelectedTokenProfile] =
-    useState<string>('staging-zero-trust');
+  const [tokenProfiles, setTokenProfiles] = useState<SavedTunnelTokenInfo[]>(() => [
+    ...DEFAULT_TOKEN_PROFILES,
+  ]);
+  const [selectedTokenProfile, setSelectedTokenProfile] = useState<string>('staging-zero-trust');
   const [newProfileName, setNewProfileName] = useState('');
   const [newTokenSecret, setNewTokenSecret] = useState('');
   const [showTokenSecret, setShowTokenSecret] = useState(false);
@@ -174,9 +165,7 @@ export function TunnelsTab({ onActiveCountChange }: TunnelsTabProps) {
   const lastCopyMessageRef = useRef<string>('');
 
   const activeTunnelsCount = useMemo(
-    () =>
-      tunnels.filter((item) => item.state === 'active' || item.state === 'starting')
-        .length,
+    () => tunnels.filter((item) => item.state === 'active' || item.state === 'starting').length,
     [tunnels],
   );
 
@@ -187,27 +176,23 @@ export function TunnelsTab({ onActiveCountChange }: TunnelsTabProps) {
   // Initial parallel load (eliminates async waterfall)
   useEffect(() => {
     let active = true;
-    void Promise.all([sitesList(), networkListTunnels()]).then(
-      ([sitesRes, tunnelsRes]) => {
-        if (!active) return;
-        if (sitesRes.ok) {
-          setSites(sitesRes.data);
-          const firstSite = sitesRes.data[0];
-          if (firstSite) {
-            setSelectedSiteId(firstSite.id);
-            setLocalUrl(`http://${firstSite.domain}`);
-          }
+    void Promise.all([sitesList(), networkListTunnels()]).then(([sitesRes, tunnelsRes]) => {
+      if (!active) return;
+      if (sitesRes.ok) {
+        setSites(sitesRes.data);
+        const firstSite = sitesRes.data[0];
+        if (firstSite) {
+          setSelectedSiteId(firstSite.id);
+          setLocalUrl(`http://${firstSite.domain}`);
         }
-        if (tunnelsRes.ok) {
-          setTunnels(tunnelsRes.data);
-          const firstActive =
-            tunnelsRes.data.find((item) => item.state === 'active') ??
-            tunnelsRes.data[0] ??
-            null;
-          setSelectedTunnelId(firstActive?.id ?? null);
-        }
-      },
-    );
+      }
+      if (tunnelsRes.ok) {
+        setTunnels(tunnelsRes.data);
+        const firstActive =
+          tunnelsRes.data.find((item) => item.state === 'active') ?? tunnelsRes.data[0] ?? null;
+        setSelectedTunnelId(firstActive?.id ?? null);
+      }
+    });
     return () => {
       active = false;
     };
@@ -368,9 +353,7 @@ export function TunnelsTab({ onActiveCountChange }: TunnelsTabProps) {
     if (!trimmedUrl) return;
 
     const selectedSite =
-      selectedSiteId === '__custom__'
-        ? null
-        : sites.find((s) => s.id === selectedSiteId) ?? null;
+      selectedSiteId === '__custom__' ? null : (sites.find((s) => s.id === selectedSiteId) ?? null);
 
     setStarting(true);
     const res = await networkStartCloudflareTunnel({
@@ -420,9 +403,7 @@ export function TunnelsTab({ onActiveCountChange }: TunnelsTabProps) {
         return;
       }
 
-      setTunnels((prev) =>
-        prev.map((item) => (item.id === session.id ? res.data : item)),
-      );
+      setTunnels((prev) => prev.map((item) => (item.id === session.id ? res.data : item)));
       addToast({
         tone: 'success',
         title: t('network.tunnels.stoppedToastTitle'),
@@ -510,9 +491,7 @@ export function TunnelsTab({ onActiveCountChange }: TunnelsTabProps) {
             <h3 className="text-[15px] leading-[22px] font-semibold text-primary">
               {t('network.tunnels.launcherTitle')}
             </h3>
-            <p className="text-xs leading-4 text-muted">
-              {t('network.tunnels.launcherSubtitle')}
-            </p>
+            <p className="text-xs leading-4 text-muted">{t('network.tunnels.launcherSubtitle')}</p>
           </div>
 
           <form
@@ -564,9 +543,7 @@ export function TunnelsTab({ onActiveCountChange }: TunnelsTabProps) {
                           : 'border-border-strong bg-surface text-muted hover:bg-hover hover:text-primary',
                       ].join(' ')}
                     >
-                      <span className="text-xs font-semibold text-primary">
-                        {opt.title}
-                      </span>
+                      <span className="text-xs font-semibold text-primary">{opt.title}</span>
                       <span className="text-xs leading-4 text-muted">{opt.desc}</span>
                     </button>
                   );
@@ -595,9 +572,7 @@ export function TunnelsTab({ onActiveCountChange }: TunnelsTabProps) {
                       {site.domain} ({site.framework})
                     </option>
                   ))}
-                  <option value="__custom__">
-                    {t('network.tunnels.customLoopbackOption')}
-                  </option>
+                  <option value="__custom__">{t('network.tunnels.customLoopbackOption')}</option>
                 </select>
               </div>
 
@@ -637,7 +612,11 @@ export function TunnelsTab({ onActiveCountChange }: TunnelsTabProps) {
             {mode === 'quick' ? (
               <fieldset className="space-y-2">
                 <legend className="flex items-center gap-1.5 text-xs leading-4 font-medium text-primary">
-                  <Clock className="h-3.5 w-3.5 text-brand-accent" strokeWidth={1.5} aria-hidden="true" />
+                  <Clock
+                    className="h-3.5 w-3.5 text-brand-accent"
+                    strokeWidth={1.5}
+                    aria-hidden="true"
+                  />
                   <span>{t('network.tunnels.expiryLabel')}</span>
                 </legend>
                 <div
@@ -874,18 +853,12 @@ export function TunnelsTab({ onActiveCountChange }: TunnelsTabProps) {
         >
           <div className="space-y-1">
             <div className="flex items-center gap-2">
-              <QrCode
-                className="h-4 w-4 text-brand-accent"
-                strokeWidth={1.5}
-                aria-hidden="true"
-              />
+              <QrCode className="h-4 w-4 text-brand-accent" strokeWidth={1.5} aria-hidden="true" />
               <h3 className="text-[15px] leading-[22px] font-semibold text-primary">
                 {t('network.tunnels.qrTitle')}
               </h3>
             </div>
-            <p className="text-xs leading-4 text-muted">
-              {t('network.tunnels.qrSubtitle')}
-            </p>
+            <p className="text-xs leading-4 text-muted">{t('network.tunnels.qrSubtitle')}</p>
           </div>
 
           <div className="flex flex-col items-center justify-center gap-3 py-2">
@@ -932,11 +905,7 @@ export function TunnelsTab({ onActiveCountChange }: TunnelsTabProps) {
       >
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-2">
-            <Radio
-              className="h-4 w-4 text-running-text"
-              strokeWidth={1.5}
-              aria-hidden="true"
-            />
+            <Radio className="h-4 w-4 text-running-text" strokeWidth={1.5} aria-hidden="true" />
             <h3 className="text-[15px] leading-[22px] font-semibold text-primary">
               {t('network.tunnels.activeListTitle')}
             </h3>
@@ -968,9 +937,7 @@ export function TunnelsTab({ onActiveCountChange }: TunnelsTabProps) {
           >
             <OctagonAlert className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />
             <span>
-              {stoppingAll
-                ? t('network.tunnels.stoppingAll')
-                : t('network.tunnels.stopAllBtn')}
+              {stoppingAll ? t('network.tunnels.stoppingAll') : t('network.tunnels.stopAllBtn')}
             </span>
           </Button>
         </div>
@@ -991,8 +958,7 @@ export function TunnelsTab({ onActiveCountChange }: TunnelsTabProps) {
           <div className="space-y-2">
             {tunnels.map((session) => {
               const isSelected = selectedTunnel?.id === session.id;
-              const isActive =
-                session.state === 'active' || session.state === 'starting';
+              const isActive = session.state === 'active' || session.state === 'starting';
               const isCopied = copiedTunnelId === session.id;
 
               return (
@@ -1012,9 +978,7 @@ export function TunnelsTab({ onActiveCountChange }: TunnelsTabProps) {
                     className="flex min-w-0 flex-1 flex-col items-start gap-1 text-start cursor-pointer"
                   >
                     <div className="flex flex-wrap items-center gap-1.5">
-                      <Badge tone={tunnelStateTone(session.state)}>
-                        {session.state}
-                      </Badge>
+                      <Badge tone={tunnelStateTone(session.state)}>{session.state}</Badge>
                       <Badge tone="info" dot={false}>
                         {session.mode === 'quick'
                           ? t('network.tunnels.modeQuick')
@@ -1033,10 +997,7 @@ export function TunnelsTab({ onActiveCountChange }: TunnelsTabProps) {
                       {session.pid ? <MonoChip>PID {session.pid}</MonoChip> : null}
                       <MonoChip>
                         {t('network.tunnels.expiresLabel')}:{' '}
-                        {formatExpiryTime(
-                          session.expiresAtUtc,
-                          t('network.tunnels.manualExpiry'),
-                        )}
+                        {formatExpiryTime(session.expiresAtUtc, t('network.tunnels.manualExpiry'))}
                       </MonoChip>
                     </div>
 
@@ -1076,11 +1037,7 @@ export function TunnelsTab({ onActiveCountChange }: TunnelsTabProps) {
                             aria-hidden="true"
                           />
                         ) : (
-                          <Copy
-                            className="h-3.5 w-3.5"
-                            strokeWidth={1.5}
-                            aria-hidden="true"
-                          />
+                          <Copy className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />
                         )}
                         <span>
                           {isCopied

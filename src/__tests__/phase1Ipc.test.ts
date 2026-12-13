@@ -1,9 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as ipcBarrel from '@/lib/ipc';
-import {
-  isTauriRuntime,
-  type MyEnvError,
-} from '@/lib/ipc';
+import { isTauriRuntime, type MyEnvError } from '@/lib/ipc';
 import {
   PHASE1_IPC_COMMANDS,
   ensureRootCa,
@@ -408,10 +405,7 @@ describe('Phase 1 Typed IPC Adapters', () => {
       mockInvoke.mockResolvedValueOnce(livePortsPayload);
       const r2 = await inspectLivePorts();
       expect(r2).toEqual({ ok: true, data: livePortsPayload });
-      expect(mockInvoke).toHaveBeenLastCalledWith(
-        'dashboard_inspect_live_ports',
-        undefined,
-      );
+      expect(mockInvoke).toHaveBeenLastCalledWith('dashboard_inspect_live_ports', undefined);
 
       const helperPayload: HelperStatus = {
         daemonRunning: true,
@@ -452,10 +446,7 @@ describe('Phase 1 Typed IPC Adapters', () => {
       mockInvoke.mockResolvedValueOnce(caMatrixPayload);
       const r5 = await getCaTrustMatrix();
       expect(r5).toEqual({ ok: true, data: caMatrixPayload });
-      expect(mockInvoke).toHaveBeenLastCalledWith(
-        'network_get_ca_trust_matrix',
-        undefined,
-      );
+      expect(mockInvoke).toHaveBeenLastCalledWith('network_get_ca_trust_matrix', undefined);
 
       const rootCaPayload: RootCaInfo = {
         certPath: 'C:\\ProgramData\\MyEnv\\certs\\ca\\MyEnv-Root-CA.crt',
@@ -514,10 +505,7 @@ describe('Phase 1 Typed IPC Adapters', () => {
       mockInvoke.mockResolvedValueOnce(processesPayload);
       const r9 = await listSupervisedProcesses();
       expect(r9).toEqual({ ok: true, data: processesPayload });
-      expect(mockInvoke).toHaveBeenLastCalledWith(
-        'supervisor_list_processes',
-        undefined,
-      );
+      expect(mockInvoke).toHaveBeenLastCalledWith('supervisor_list_processes', undefined);
 
       const checksumPayload: ChecksumReport = {
         verified: true,

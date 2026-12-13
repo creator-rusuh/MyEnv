@@ -99,17 +99,14 @@ export function resolveConflictTargetService(
 
   if (!isWebServerGroup) {
     targetSvc = catalog.find(
-      (item) =>
-        item.id === normalizedOwner &&
-        item.platformSupport.status !== 'unsupported_native',
+      (item) => item.id === normalizedOwner && item.platformSupport.status !== 'unsupported_native',
     );
   }
 
   if (!targetSvc && (isWebServerGroup || normalizedOwner?.startsWith('web_server'))) {
     const supportedWebServers = PRIMARY_WEB_SERVERS.map((id) =>
       catalog.find(
-        (item) =>
-          item.id === id && item.platformSupport.status !== 'unsupported_native',
+        (item) => item.id === id && item.platformSupport.status !== 'unsupported_native',
       ),
     ).filter((item): item is ServiceCatalogItem => item !== undefined);
 
@@ -124,7 +121,7 @@ export function resolveConflictTargetService(
     targetSvc?.id ??
     (isWebServerGroup || normalizedOwner?.startsWith('web_server')
       ? 'nginx'
-      : normalizedOwner ?? 'nginx');
+      : (normalizedOwner ?? 'nginx'));
   const version =
     targetSvc?.activeVersion ??
     targetSvc?.installedVersions[0]?.version ??
@@ -169,8 +166,7 @@ export function ServicesPage() {
   // Phase 4 state: Custom User Modules (43), Embedded HTTP/FTP, Bundled Tools (9)
   const [customModules, setCustomModules] = useState<CustomModuleRecord[]>([]);
   const [customModalOpen, setCustomModalOpen] = useState(false);
-  const [editingCustomModule, setEditingCustomModule] =
-    useState<CustomModuleRecord | null>(null);
+  const [editingCustomModule, setEditingCustomModule] = useState<CustomModuleRecord | null>(null);
   const [busyCustomId, setBusyCustomId] = useState<string | null>(null);
 
   const [bundledTools, setBundledTools] = useState<BundledToolStatus[]>([]);
@@ -190,14 +186,7 @@ export function ServicesPage() {
 
   const refreshAll = useCallback(async () => {
     setLoading(true);
-    const [
-      catalogRes,
-      conflictsRes,
-      customRes,
-      bundledRes,
-      httpRes,
-      ftpRes,
-    ] = await Promise.all([
+    const [catalogRes, conflictsRes, customRes, bundledRes, httpRes, ftpRes] = await Promise.all([
       listServicesCatalog(),
       diagnoseServiceConflicts(),
       servicesListCustomModules(),
@@ -334,10 +323,7 @@ export function ServicesPage() {
           title: t('portConflict.shiftedToastTitle'),
           description: t('portConflict.shiftedToastDesc', {
             service: targetSvc?.name ?? targetServiceId,
-            ports:
-              targetPort === 8080 || targetPort === 8443
-                ? ':8080 / :8443'
-                : `:${targetPort}`,
+            ports: targetPort === 8080 || targetPort === 8443 ? ':8080 / :8443' : `:${targetPort}`,
           }),
         });
       }
@@ -478,10 +464,7 @@ export function ServicesPage() {
     }
   }, [embeddedFtp?.running, ftpRootDraft, ftpPortDraft, ftpReadOnly, addToast, t]);
 
-  const coreCount = useMemo(
-    () => catalog.filter((svc) => svc.phase2Core).length,
-    [catalog],
-  );
+  const coreCount = useMemo(() => catalog.filter((svc) => svc.phase2Core).length, [catalog]);
   const runningCount = useMemo(
     () => catalog.filter((svc) => svc.runtimeState === 'running').length,
     [catalog],
@@ -592,9 +575,7 @@ export function ServicesPage() {
                     {t('services.summaryRunning', { count: runningCount })}
                   </Badge>
                 </div>
-                <p className="text-xs leading-4 text-muted">
-                  {t('services.subtitle')}
-                </p>
+                <p className="text-xs leading-4 text-muted">{t('services.subtitle')}</p>
               </div>
 
               <div className="flex flex-wrap shrink-0 items-center gap-2">
@@ -618,11 +599,7 @@ export function ServicesPage() {
                     void refreshAll();
                   }}
                 >
-                  <ShieldAlert
-                    className="h-3.5 w-3.5"
-                    strokeWidth={1.5}
-                    aria-hidden="true"
-                  />
+                  <ShieldAlert className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />
                   <span>{t('services.diagnosePorts')}</span>
                 </Button>
                 <Button
@@ -632,11 +609,7 @@ export function ServicesPage() {
                     void refreshAll();
                   }}
                 >
-                  <RefreshCw
-                    className="h-3.5 w-3.5"
-                    strokeWidth={1.5}
-                    aria-hidden="true"
-                  />
+                  <RefreshCw className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />
                   <span>{t('services.refresh')}</span>
                 </Button>
               </div>
@@ -707,14 +680,11 @@ export function ServicesPage() {
               data-testid="services-catalog-grid"
             >
               {filteredServices.map((svc) => {
-                const isUnsupported =
-                  svc.platformSupport.status === 'unsupported_native';
-                const isCommunity =
-                  svc.platformSupport.status === 'community_windows_build';
+                const isUnsupported = svc.platformSupport.status === 'unsupported_native';
+                const isCommunity = svc.platformSupport.status === 'community_windows_build';
                 const isRunning = svc.runtimeState === 'running';
                 const isBusy = busyServiceId === svc.id;
-                const version =
-                  svc.activeVersion ?? svc.installedVersions[0]?.version ?? null;
+                const version = svc.activeVersion ?? svc.installedVersions[0]?.version ?? null;
                 const ports = Object.entries(svc.defaultPorts);
 
                 return (
@@ -753,9 +723,7 @@ export function ServicesPage() {
                               ) : (
                                 <MonoChip>{t('services.badges.notInstalled')}</MonoChip>
                               )}
-                              {svc.runningPid ? (
-                                <MonoChip>PID {svc.runningPid}</MonoChip>
-                              ) : null}
+                              {svc.runningPid ? <MonoChip>PID {svc.runningPid}</MonoChip> : null}
                             </div>
                           </div>
                         </div>
@@ -922,9 +890,7 @@ export function ServicesPage() {
               <h3 className="text-[15px] leading-[22px] font-semibold text-primary">
                 {t('embeddedServers.sectionTitle')}
               </h3>
-              <p className="text-xs leading-4 text-muted">
-                {t('embeddedServers.sectionSubtitle')}
-              </p>
+              <p className="text-xs leading-4 text-muted">{t('embeddedServers.sectionSubtitle')}</p>
             </div>
 
             <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
@@ -1052,11 +1018,7 @@ export function ServicesPage() {
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex items-center gap-2">
                       <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[var(--radius-control)] border border-border-subtle bg-subtle text-brand-text">
-                        <FolderSync
-                          className="h-4 w-4"
-                          strokeWidth={1.5}
-                          aria-hidden="true"
-                        />
+                        <FolderSync className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
                       </span>
                       <div>
                         <p className="text-[13px] font-semibold text-primary">
@@ -1133,9 +1095,7 @@ export function ServicesPage() {
                       label={t('embeddedServers.readOnlyLabel')}
                       data-testid="embedded-ftp-readonly-switch"
                     />
-                    <span className="text-xs text-muted">
-                      {t('embeddedServers.readOnlyLabel')}
-                    </span>
+                    <span className="text-xs text-muted">{t('embeddedServers.readOnlyLabel')}</span>
                   </div>
 
                   <Button
@@ -1187,9 +1147,7 @@ export function ServicesPage() {
                     {t('customModules.nonShellBadge')}
                   </Badge>
                 </div>
-                <p className="text-xs leading-4 text-muted">
-                  {t('customModules.sectionSubtitle')}
-                </p>
+                <p className="text-xs leading-4 text-muted">{t('customModules.sectionSubtitle')}</p>
               </div>
 
               <Button
@@ -1312,11 +1270,7 @@ export function ServicesPage() {
                                   void handleControlCustomModule(mod, 'stop');
                                 }}
                               >
-                                <Square
-                                  className="h-3 w-3"
-                                  strokeWidth={1.5}
-                                  aria-hidden="true"
-                                />
+                                <Square className="h-3 w-3" strokeWidth={1.5} aria-hidden="true" />
                                 <span>{t('customModules.stop')}</span>
                               </Button>
                               <Button
@@ -1345,11 +1299,7 @@ export function ServicesPage() {
                                 void handleControlCustomModule(mod, 'start');
                               }}
                             >
-                              <Play
-                                className="h-3.5 w-3.5"
-                                strokeWidth={1.5}
-                                aria-hidden="true"
-                              />
+                              <Play className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />
                               <span>
                                 {mod.runMode === 'oneshot'
                                   ? t('customModules.runOnce')
@@ -1370,11 +1320,7 @@ export function ServicesPage() {
                               setCustomModalOpen(true);
                             }}
                           >
-                            <Pencil
-                              className="h-3.5 w-3.5"
-                              strokeWidth={1.5}
-                              aria-hidden="true"
-                            />
+                            <Pencil className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />
                             <span>{t('customModules.edit')}</span>
                           </Button>
                           <Button
@@ -1386,11 +1332,7 @@ export function ServicesPage() {
                               void handleDeleteCustomModule(mod);
                             }}
                           >
-                            <Trash2
-                              className="h-3.5 w-3.5"
-                              strokeWidth={1.5}
-                              aria-hidden="true"
-                            />
+                            <Trash2 className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />
                             <span>{t('customModules.delete')}</span>
                           </Button>
                         </div>
@@ -1422,9 +1364,7 @@ export function ServicesPage() {
                     {t('bundledTools.countBadge', { count: bundledTools.length })}
                   </Badge>
                 </div>
-                <p className="text-xs leading-4 text-muted">
-                  {t('bundledTools.sectionSubtitle')}
-                </p>
+                <p className="text-xs leading-4 text-muted">{t('bundledTools.sectionSubtitle')}</p>
               </div>
 
               <Button
@@ -1442,11 +1382,7 @@ export function ServicesPage() {
                   </>
                 ) : (
                   <>
-                    <ChevronDown
-                      className="h-3.5 w-3.5"
-                      strokeWidth={1.5}
-                      aria-hidden="true"
-                    />
+                    <ChevronDown className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />
                     <span>{t('bundledTools.toggleExpand')}</span>
                   </>
                 )}

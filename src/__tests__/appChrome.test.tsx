@@ -134,18 +134,11 @@ describe('MyEnv Phase 0 App Chrome & Accessibility Contracts', () => {
     const onUndo = vi.fn();
 
     render(
-      <Toast
-        tone="undo"
-        title="Active stack stopped"
-        onUndo={onUndo}
-        onDismiss={onDismiss}
-      />,
+      <Toast tone="undo" title="Active stack stopped" onUndo={onUndo} onDismiss={onDismiss} />,
     );
 
     const toastEl = screen.getByRole('status');
-    expect(Number(toastEl.dataset.durationMs)).toBeGreaterThanOrEqual(
-      MIN_UNDO_TOAST_DURATION_MS,
-    );
+    expect(Number(toastEl.dataset.durationMs)).toBeGreaterThanOrEqual(MIN_UNDO_TOAST_DURATION_MS);
 
     // Advance 4000ms: still visible
     act(() => {
@@ -345,9 +338,7 @@ describe('MyEnv Phase 0 App Chrome & Accessibility Contracts', () => {
         expect(useAppStore.getState().triggerLatestUndo()).toBe(true);
       });
       expect(useAppStore.getState().masterPowerOn).toBe(true);
-      expect(useAppStore.getState().activeGroup.runningCount).toBe(
-        INITIAL_GROUP.runningCount,
-      );
+      expect(useAppStore.getState().activeGroup.runningCount).toBe(INITIAL_GROUP.runningCount);
       expect(useAppStore.getState().toasts).toHaveLength(0);
 
       unmount();

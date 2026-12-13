@@ -147,9 +147,7 @@ describe('Phase 3 Frontend UI Verification: Dashboard, Sites, Startup Groups, En
     await user.type(folderInput, 'C:\\Users\\dev\\Sites\\draft-app');
     await user.click(within(dialog).getByTestId('new-site-submit-btn'));
 
-    expect(within(dialog).getByRole('alert')).toHaveTextContent(
-      /Enter a valid local domain/i,
-    );
+    expect(within(dialog).getByRole('alert')).toHaveTextContent(/Enter a valid local domain/i);
     expect(domainInput).toHaveValue('bad domain');
     expect(folderInput).toHaveValue('C:\\Users\\dev\\Sites\\draft-app');
 
@@ -215,9 +213,7 @@ describe('Phase 3 Frontend UI Verification: Dashboard, Sites, Startup Groups, En
     // Click again to mask back
     await user.click(within(dbPwRow).getByTestId('env-reveal-btn-DB_PASSWORD'));
     await waitFor(() => {
-      expect(within(dbPwRow).getByLabelText('DB_PASSWORD value')).toHaveValue(
-        MASKED_ENV_SENTINEL,
-      );
+      expect(within(dbPwRow).getByLabelText('DB_PASSWORD value')).toHaveValue(MASKED_ENV_SENTINEL);
     });
   }, 15000);
 
@@ -290,16 +286,12 @@ describe('Phase 3 Frontend UI Verification: Dashboard, Sites, Startup Groups, En
       }),
     );
     await waitFor(() => {
-      expect(
-        screen.queryByTestId(`env-allowlist-item-${newProjectDir}`),
-      ).not.toBeInTheDocument();
+      expect(screen.queryByTestId(`env-allowlist-item-${newProjectDir}`)).not.toBeInTheDocument();
     });
 
     // PowerShell 5.1 ExecutionPolicy consent guard + exact command preview
     const policyGuard = screen.getByTestId('shell-policy-guard-powershell5');
-    expect(policyGuard).toHaveTextContent(
-      'Set-ExecutionPolicy RemoteSigned -Scope CurrentUser',
-    );
+    expect(policyGuard).toHaveTextContent('Set-ExecutionPolicy RemoteSigned -Scope CurrentUser');
     const installPs5Btn = screen.getByTestId('shell-hook-install-powershell5');
     expect(installPs5Btn).toBeDisabled();
 
@@ -397,9 +389,7 @@ describe('Phase 3 Frontend UI Verification: Dashboard, Sites, Startup Groups, En
     const restoreBtn = within(snapDialog).getByRole('button', { name: 'Restore' });
     await user.click(restoreBtn);
 
-    const confirmPanel = await within(snapDialog).findByTestId(
-      'snapshot-restore-confirm-panel',
-    );
+    const confirmPanel = await within(snapDialog).findByTestId('snapshot-restore-confirm-panel');
     const safetyCheckbox = within(confirmPanel).getByTestId('auto-pre-restore-checkbox');
     expect(safetyCheckbox).toBeChecked();
     expect(confirmPanel).toHaveTextContent(/Auto-create pre-restore safety snapshot/i);

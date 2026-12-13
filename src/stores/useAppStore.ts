@@ -232,8 +232,7 @@ export const useAppStore = create<AppState>((set, get) => ({
 
   setSiteCount: (count) => set({ siteCount: count }),
 
-  bumpStackRevision: () =>
-    set((state) => ({ stackRevision: state.stackRevision + 1 })),
+  bumpStackRevision: () => set((state) => ({ stackRevision: state.stackRevision + 1 })),
 
   openSiteDetail: (siteId, domain) =>
     set({

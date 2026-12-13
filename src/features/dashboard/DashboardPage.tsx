@@ -113,10 +113,7 @@ function resolveInstalledServiceVersion(
     if (svc.installedVersions.length === 0) {
       return null;
     }
-    if (
-      isInstalledVersionString(svc.version) &&
-      svc.installedVersions.includes(svc.version)
-    ) {
+    if (isInstalledVersionString(svc.version) && svc.installedVersions.includes(svc.version)) {
       return svc.version;
     }
     const firstValid = svc.installedVersions.find((v) => isInstalledVersionString(v));
@@ -199,8 +196,8 @@ export function DashboardPage() {
   const [switchingPhp, setSwitchingPhp] = useState(false);
   const [busyServiceId, setBusyServiceId] = useState<string | null>(null);
 
-  const [selectedServiceId, setSelectedServiceId] = useState<string | null>(
-    () => (isTauriRuntime() ? null : getPreviewDashboardTopologySync().services[0]?.id ?? null),
+  const [selectedServiceId, setSelectedServiceId] = useState<string | null>(() =>
+    isTauriRuntime() ? null : (getPreviewDashboardTopologySync().services[0]?.id ?? null),
   );
   const [isNarrowLayout, setIsNarrowLayout] = useState<boolean>(
     () => typeof window !== 'undefined' && window.innerWidth < 1080,
@@ -287,16 +284,12 @@ export function DashboardPage() {
   const selectedService: DashboardServiceNode | null = useMemo(() => {
     if (!topology) return null;
     return (
-      topology.services.find((s) => s.id === selectedServiceId) ??
-      topology.services[0] ??
-      null
+      topology.services.find((s) => s.id === selectedServiceId) ?? topology.services[0] ?? null
     );
   }, [topology, selectedServiceId]);
 
   const nodeSitesCount = useMemo(
-    () =>
-      topology?.sites.filter((s) => s.siteType === 'node' || Boolean(s.devPort)).length ??
-      0,
+    () => topology?.sites.filter((s) => s.siteType === 'node' || Boolean(s.devPort)).length ?? 0,
     [topology],
   );
 
@@ -378,10 +371,7 @@ export function DashboardPage() {
     }
   };
 
-  const handleShiftPorts = async (
-    conflict: PortConflictDiagnosis,
-    targetPort: number,
-  ) => {
+  const handleShiftPorts = async (conflict: PortConflictDiagnosis, targetPort: number) => {
     const {
       serviceId,
       service: targetService,
@@ -418,10 +408,7 @@ export function DashboardPage() {
         title: t('portConflict.shiftedToastTitle'),
         description: t('portConflict.shiftedToastDesc', {
           service: targetService?.name ?? serviceId,
-          ports:
-            targetPort === 8080 || targetPort === 8443
-              ? ':8080 / :8443'
-              : `:${targetPort}`,
+          ports: targetPort === 8080 || targetPort === 8443 ? ':8080 / :8443' : `:${targetPort}`,
         }),
       });
       await Promise.all([loadConflicts(), loadTopology(true)]);
@@ -447,9 +434,7 @@ export function DashboardPage() {
 
   const renderInspectorContent = (service: DashboardServiceNode | null) => {
     if (!service) {
-      return (
-        <p className="text-xs leading-5 text-muted">{t('dashboard.inspectorEmpty')}</p>
-      );
+      return <p className="text-xs leading-5 text-muted">{t('dashboard.inspectorEmpty')}</p>;
     }
 
     const isInstalled = service.installedVersions.length > 0;
@@ -472,9 +457,7 @@ export function DashboardPage() {
               <div className="mt-1 flex flex-wrap items-center gap-1.5">
                 <MonoChip>{versionLabel}</MonoChip>
                 <Badge tone={service.running ? 'running' : 'neutral'}>
-                  {service.running
-                    ? t('dashboard.statusRunning')
-                    : t('dashboard.statusStopped')}
+                  {service.running ? t('dashboard.statusRunning') : t('dashboard.statusStopped')}
                 </Badge>
               </div>
             </div>
@@ -492,9 +475,7 @@ export function DashboardPage() {
             <dt className="text-muted">{t('dashboard.inspectorPorts')}</dt>
             <dd className="font-mono-ops mt-0.5 font-medium text-primary">
               <bdi dir="ltr">
-                {service.ports.length > 0
-                  ? service.ports.map((p) => `:${p}`).join(', ')
-                  : '—'}
+                {service.ports.length > 0 ? service.ports.map((p) => `:${p}`).join(', ') : '—'}
               </bdi>
             </dd>
           </div>
@@ -513,9 +494,7 @@ export function DashboardPage() {
         </dl>
 
         <div className="space-y-1.5">
-          <div className="text-xs font-medium text-muted">
-            {t('dashboard.inspectorConfigPath')}
-          </div>
+          <div className="text-xs font-medium text-muted">{t('dashboard.inspectorConfigPath')}</div>
           <div className="font-mono-ops break-all rounded-[var(--radius-control)] border border-border-subtle bg-subtle px-2.5 py-2 text-xs text-primary">
             <bdi dir="ltr">{service.configPath}</bdi>
           </div>
@@ -525,9 +504,7 @@ export function DashboardPage() {
           <span className="inline-flex items-center gap-1.5 font-medium text-primary">
             <ShieldCheck
               className={
-                service.dataDirProtected
-                  ? 'h-4 w-4 text-running-text'
-                  : 'h-4 w-4 text-muted'
+                service.dataDirProtected ? 'h-4 w-4 text-running-text' : 'h-4 w-4 text-muted'
               }
               strokeWidth={1.5}
               aria-hidden="true"
@@ -601,10 +578,7 @@ export function DashboardPage() {
 
   if (loading && !topology) {
     return (
-      <div
-        className="mx-auto flex w-full max-w-[1360px] flex-col gap-4 p-4"
-        aria-busy="true"
-      >
+      <div className="mx-auto flex w-full max-w-[1360px] flex-col gap-4 p-4" aria-busy="true">
         <div className="h-44 animate-pulse rounded-[var(--radius-card)] border border-border-subtle bg-surface p-4">
           <div className="h-5 w-48 rounded bg-subtle" />
           <div className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-3">
@@ -672,9 +646,7 @@ export function DashboardPage() {
                 <h2 className="text-[15px] leading-[22px] font-semibold tracking-[-0.01em] text-primary">
                   {t('dashboard.topologyTitle')}
                 </h2>
-                <p className="text-xs leading-4 text-muted">
-                  {t('dashboard.topologySubtitle')}
-                </p>
+                <p className="text-xs leading-4 text-muted">{t('dashboard.topologySubtitle')}</p>
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
@@ -707,10 +679,7 @@ export function DashboardPage() {
               <div className="flex flex-col justify-between gap-3 rounded-[var(--radius-control)] border border-border-subtle bg-surface p-3 shadow-[var(--shadow-card)]">
                 <div className="flex items-start justify-between gap-2">
                   <div className="flex min-w-0 items-center gap-2.5">
-                    <VendorTile
-                      vendor={webServerVendor(topology.activeWebServer)}
-                      size={32}
-                    />
+                    <VendorTile vendor={webServerVendor(topology.activeWebServer)} size={32} />
                     <div className="min-w-0">
                       <div className="text-xs font-medium text-muted">
                         {t('dashboard.webServerNode')}
@@ -811,9 +780,7 @@ export function DashboardPage() {
                       <div className="text-xs font-medium text-muted">
                         {t('dashboard.nodeRuntimeNode')}
                       </div>
-                      <div className="truncate text-[13px] font-semibold text-primary">
-                        Node.js
-                      </div>
+                      <div className="truncate text-[13px] font-semibold text-primary">Node.js</div>
                     </div>
                   </div>
                   <MonoChip emphasis="primary">{topology.activeNodeVersion}</MonoChip>
@@ -934,9 +901,7 @@ export function DashboardPage() {
                             <button
                               type="button"
                               aria-pressed={isSelected}
-                              onClick={(event) =>
-                                handleSelectService(svc.id, event.currentTarget)
-                              }
+                              onClick={(event) => handleSelectService(svc.id, event.currentTarget)}
                               className="flex w-full items-center gap-2.5 rounded-[var(--radius-chip)] text-start cursor-pointer"
                             >
                               <ServiceIcon
@@ -960,9 +925,7 @@ export function DashboardPage() {
                           </td>
                           <td className="px-3 py-2.5 whitespace-nowrap">
                             {svc.ports.length > 0 ? (
-                              <MonoChip>
-                                {svc.ports.map((p) => `:${p}`).join(' / ')}
-                              </MonoChip>
+                              <MonoChip>{svc.ports.map((p) => `:${p}`).join(' / ')}</MonoChip>
                             ) : (
                               <span className="text-xs text-muted">—</span>
                             )}
@@ -1019,20 +982,14 @@ export function DashboardPage() {
                                   size="sm"
                                   aria-label={`${t('services.actions.start')} ${svc.name}`}
                                   title={
-                                    !isInstalled
-                                      ? t('services.badges.notInstalled')
-                                      : undefined
+                                    !isInstalled ? t('services.badges.notInstalled') : undefined
                                   }
                                   disabled={isBusy || !isInstalled}
                                   onClick={() => {
                                     void handleServiceAction(svc, 'start');
                                   }}
                                 >
-                                  <Play
-                                    className="h-3 w-3"
-                                    strokeWidth={1.5}
-                                    aria-hidden="true"
-                                  />
+                                  <Play className="h-3 w-3" strokeWidth={1.5} aria-hidden="true" />
                                   <span>{t('services.actions.start')}</span>
                                 </Button>
                               )}
@@ -1072,11 +1029,7 @@ export function DashboardPage() {
                   </h2>
                   <Badge tone="info">{topology.sites.length} .test</Badge>
                 </div>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setActiveRoute('sites')}
-                >
+                <Button variant="outline" size="sm" onClick={() => setActiveRoute('sites')}>
                   <span>{t('dashboard.viewAllSites')}</span>
                   <ExternalLink className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />
                 </Button>
@@ -1134,7 +1087,8 @@ export function DashboardPage() {
                   </div>
                   <div>
                     <bdi dir="ltr">
-                      [06:00:12] php-cgi:{topology.globalPhpVersion} pool ready (:{topology.phpFastcgiPort} / xdebug :{topology.phpXdebugPort})
+                      [06:00:12] php-cgi:{topology.globalPhpVersion} pool ready (:
+                      {topology.phpFastcgiPort} / xdebug :{topology.phpXdebugPort})
                     </bdi>
                   </div>
                   <div>

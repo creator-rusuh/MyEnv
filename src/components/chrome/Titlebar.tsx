@@ -1,21 +1,8 @@
 import { useState } from 'react';
-import {
-  ChevronDown,
-  Copy,
-  Globe,
-  Minus,
-  Moon,
-  Square,
-  Sun,
-  X,
-} from 'lucide-react';
+import { ChevronDown, Copy, Globe, Minus, Moon, Square, Sun, X } from 'lucide-react';
 import { SidebarToggle } from '@/components/chrome/SidebarToggle';
 import { MonoChip } from '@/components/ui/MonoChip';
-import {
-  closeWindowToTray,
-  minimizeWindow,
-  toggleMaximizeWindow,
-} from '@/lib/ipc';
+import { closeWindowToTray, minimizeWindow, toggleMaximizeWindow } from '@/lib/ipc';
 import { useI18n } from '@/lib/useI18n';
 import { useAppStore, type ThemeMode } from '@/stores/useAppStore';
 
@@ -50,12 +37,7 @@ export function StackedTerminalNodeLogo() {
         strokeLinecap="round"
         strokeLinejoin="round"
       />
-      <path
-        d="M7.5 9.5H13"
-        stroke="var(--brand-accent)"
-        strokeWidth="1.6"
-        strokeLinecap="round"
-      />
+      <path d="M7.5 9.5H13" stroke="var(--brand-accent)" strokeWidth="1.6" strokeLinecap="round" />
     </svg>
   );
 }
@@ -100,10 +82,9 @@ export function Titlebar({
       {/* Left slot: Brand mark + Wordmark + persistent PanelLeft toggle */}
       <div className="flex min-w-0 items-center gap-3">
         <div
-          className={[
-            'flex items-center gap-2',
-            width === 'desktop' ? 'w-[196px]' : 'w-auto',
-          ].join(' ')}
+          className={['flex items-center gap-2', width === 'desktop' ? 'w-[196px]' : 'w-auto'].join(
+            ' ',
+          )}
         >
           <span className="inline-flex h-6 w-6 items-center justify-center rounded-[var(--radius-chip)] bg-elevated border border-border-subtle text-primary">
             <StackedTerminalNodeLogo />
@@ -117,10 +98,7 @@ export function Titlebar({
       </div>
 
       {/* Right slot: Version pill + EN/ID switcher + Moon/Sun toggle + 46x40 Win11 captions */}
-      <div
-        data-tauri-drag-region="false"
-        className="flex shrink-0 items-center gap-2"
-      >
+      <div data-tauri-drag-region="false" className="flex shrink-0 items-center gap-2">
         <MonoChip className="hidden sm:inline-flex">{t('app.version')}</MonoChip>
 
         <button
@@ -142,13 +120,9 @@ export function Titlebar({
         <button
           type="button"
           data-testid="theme-toggle"
-          aria-label={
-            isDark ? t('titlebar.switchToLight') : t('titlebar.switchToDark')
-          }
+          aria-label={isDark ? t('titlebar.switchToLight') : t('titlebar.switchToDark')}
           aria-pressed={isDark}
-          title={
-            isDark ? t('titlebar.switchToLight') : t('titlebar.switchToDark')
-          }
+          title={isDark ? t('titlebar.switchToLight') : t('titlebar.switchToDark')}
           onClick={handleThemeToggle}
           className="inline-flex h-7 w-7 items-center justify-center rounded-[var(--radius-control)] text-muted transition-colors duration-150 ease-[var(--ease-standard)] hover:bg-hover hover:text-primary cursor-pointer"
         >
@@ -160,11 +134,7 @@ export function Titlebar({
         </button>
 
         {/* Flush-right Windows 11 46x40px caption controls (padding-inline-end: 0) */}
-        <div
-          role="group"
-          aria-label="Window controls"
-          className="ms-1 flex items-center"
-        >
+        <div role="group" aria-label="Window controls" className="ms-1 flex items-center">
           <button
             type="button"
             data-caption="minimize"
@@ -179,9 +149,7 @@ export function Titlebar({
             type="button"
             data-caption="maximize"
             data-win-hit="HTMAXBUTTON"
-            aria-label={
-              isMaximized ? t('titlebar.restore') : t('titlebar.maximize')
-            }
+            aria-label={isMaximized ? t('titlebar.restore') : t('titlebar.maximize')}
             onClick={() => {
               void toggleMaximizeWindow().then((next) => setIsMaximized(next));
             }}

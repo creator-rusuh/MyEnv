@@ -1,8 +1,4 @@
-import {
-  invokeCommand,
-  type IpcResult,
-  type MyEnvError,
-} from './ipc';
+import { invokeCommand, type IpcResult, type MyEnvError } from './ipc';
 import { validateConfigSyntax } from './phase2Ipc';
 
 // ============================================================================
@@ -83,20 +79,9 @@ export const MASKED_ENV_SENTINEL = '••••••••';
 export type SiteType = 'php' | 'node' | 'static' | 'proxy' | 'parked';
 
 export type SiteFramework =
-  | 'laravel'
-  | 'wordpress'
-  | 'vite'
-  | 'nextjs'
-  | 'node'
-  | 'php'
-  | 'static'
-  | 'custom';
+  'laravel' | 'wordpress' | 'vite' | 'nextjs' | 'node' | 'php' | 'static' | 'custom';
 
-export type SiteProcessKind =
-  | 'dev_server'
-  | 'queue_worker'
-  | 'reverb'
-  | 'custom_script';
+export type SiteProcessKind = 'dev_server' | 'queue_worker' | 'reverb' | 'custom_script';
 
 export type SiteProcessStatus = 'stopped' | 'running' | 'error';
 export type VhostEngine = 'nginx' | 'apache' | 'caddy';
@@ -457,12 +442,7 @@ export interface DevToolchainSummary {
 // ============================================================================
 
 export type PortableDbEngineId =
-  | 'mysql'
-  | 'mariadb'
-  | 'postgresql'
-  | 'sqlite'
-  | 'mongodb'
-  | 'qdrant';
+  'mysql' | 'mariadb' | 'postgresql' | 'sqlite' | 'mongodb' | 'qdrant';
 
 export interface DbEngineStatus {
   engine: PortableDbEngineId;
@@ -644,7 +624,8 @@ interface Phase3PreviewStore {
   snapshots: DbSnapshotRecord[];
 }
 
-const SECRET_KEY_RE = /(secret|password|passwd|pwd|token|api_key|app_key|private|auth|dsn|credential)/i;
+const SECRET_KEY_RE =
+  /(secret|password|passwd|pwd|token|api_key|app_key|private|auth|dsn|credential)/i;
 const FORBIDDEN_SHELL_EXES = new Set([
   'cmd',
   'cmd.exe',
@@ -756,7 +737,10 @@ function sanitizeVhostProxyTarget(
 }
 
 export function generateDefaultVhostTemplate(
-  site: Pick<SiteRecord, 'domain' | 'docRoot' | 'phpVersion' | 'devPort' | 'proxyTarget' | 'sslEnabled'> & {
+  site: Pick<
+    SiteRecord,
+    'domain' | 'docRoot' | 'phpVersion' | 'devPort' | 'proxyTarget' | 'sslEnabled'
+  > & {
     httpPort?: number;
     httpsPort?: number;
   },
@@ -771,9 +755,7 @@ export function generateDefaultVhostTemplate(
   const quotedKeyPath = quoteVhostPath(`C:/MyEnv/certs/${safeDomain}.key`);
   const safeProxyTarget = sanitizeVhostProxyTarget(site.proxyTarget, site.devPort);
   const safeFastcgiPort =
-    Number.isInteger(fastcgiPort) && fastcgiPort > 0 && fastcgiPort <= 65535
-      ? fastcgiPort
-      : 9500;
+    Number.isInteger(fastcgiPort) && fastcgiPort > 0 && fastcgiPort <= 65535 ? fastcgiPort : 9500;
   const httpPort =
     typeof site.httpPort === 'number' &&
     Number.isInteger(site.httpPort) &&
@@ -1414,8 +1396,18 @@ function createInitialPhase3PreviewStore(): Phase3PreviewStore {
       clean: false,
       files: [
         { path: 'routes/web.php', indexStatus: 'M', worktreeStatus: ' ', staged: true },
-        { path: 'app/Http/Controllers/CheckoutController.php', indexStatus: ' ', worktreeStatus: 'M', staged: false },
-        { path: 'resources/views/cart.blade.php', indexStatus: '?', worktreeStatus: '?', staged: false },
+        {
+          path: 'app/Http/Controllers/CheckoutController.php',
+          indexStatus: ' ',
+          worktreeStatus: 'M',
+          staged: false,
+        },
+        {
+          path: 'resources/views/cart.blade.php',
+          indexStatus: '?',
+          worktreeStatus: '?',
+          staged: false,
+        },
       ],
       branches: ['main', 'feat/reverb-notifications', 'hotfix/tax-calc'],
       lastCommitSummary: 'feat(checkout): add idempotency key validation',
@@ -1438,7 +1430,8 @@ function createInitialPhase3PreviewStore(): Phase3PreviewStore {
     {
       id: 'grp-laravel-core',
       name: 'Laravel Core',
-      description: 'Primary PHP 8.4 + Nginx + MySQL + MariaDB + Redis + Mailpit full-stack profile.',
+      description:
+        'Primary PHP 8.4 + Nginx + MySQL + MariaDB + Redis + Mailpit full-stack profile.',
       color: '#0284C7',
       isDefault: true,
       failurePolicy: 'stop',
@@ -1580,7 +1573,8 @@ function createInitialPhase3PreviewStore(): Phase3PreviewStore {
       executionPolicy: 'RemoteSigned',
       requiresPolicyConsent: false,
       policyPreviewCommand: null,
-      hookSnippetPreview: '# MyEnv .myenv auto-switch hook\nfunction prompt { Invoke-MyEnvAutoSwitch; "PS $($executionContext.SessionState.Path.CurrentLocation)> " }',
+      hookSnippetPreview:
+        '# MyEnv .myenv auto-switch hook\nfunction prompt { Invoke-MyEnvAutoSwitch; "PS $($executionContext.SessionState.Path.CurrentLocation)> " }',
     },
     {
       shell: 'powershell5',
@@ -1591,7 +1585,8 @@ function createInitialPhase3PreviewStore(): Phase3PreviewStore {
       executionPolicy: 'Restricted',
       requiresPolicyConsent: true,
       policyPreviewCommand: 'Set-ExecutionPolicy RemoteSigned -Scope CurrentUser',
-      hookSnippetPreview: '# MyEnv .myenv auto-switch hook (PS 5.1)\nfunction prompt { Invoke-MyEnvAutoSwitch; "PS $($executionContext.SessionState.Path.CurrentLocation)> " }',
+      hookSnippetPreview:
+        '# MyEnv .myenv auto-switch hook (PS 5.1)\nfunction prompt { Invoke-MyEnvAutoSwitch; "PS $($executionContext.SessionState.Path.CurrentLocation)> " }',
     },
     {
       shell: 'git_bash',
@@ -1602,7 +1597,8 @@ function createInitialPhase3PreviewStore(): Phase3PreviewStore {
       executionPolicy: null,
       requiresPolicyConsent: false,
       policyPreviewCommand: null,
-      hookSnippetPreview: '# MyEnv .myenv Git Bash hook (cygpath-safe)\nPROMPT_COMMAND="_myenv_gitbash_hook;${PROMPT_COMMAND}"',
+      hookSnippetPreview:
+        '# MyEnv .myenv Git Bash hook (cygpath-safe)\nPROMPT_COMMAND="_myenv_gitbash_hook;${PROMPT_COMMAND}"',
     },
   ];
 
@@ -1673,7 +1669,8 @@ function createInitialPhase3PreviewStore(): Phase3PreviewStore {
       namedPipe: '\\\\.\\pipe\\MyEnvMySQL',
       dataDir: 'C:\\MyEnv\\data\\mysql\\8.4.3',
       dataDirLocked: true,
-      dataDirGuardReason: 'Non-destructive DataDir guard prevents overwriting existing InnoDB ibdata1 files.',
+      dataDirGuardReason:
+        'Non-destructive DataDir guard prevents overwriting existing InnoDB ibdata1 files.',
       mongoReplicaSetRs0: false,
       databaseCount: 3,
       dsnExample: 'mysql://root@127.0.0.1:3306/shop_local',
@@ -1762,27 +1759,126 @@ function createInitialPhase3PreviewStore(): Phase3PreviewStore {
 
   const databases: Record<PortableDbEngineId, DatabaseItem[]> = {
     mysql: [
-      { engine: 'mysql', name: 'shop_local', sizeBytes: 42_500_000, tablesOrCollections: 28, filePath: null, charset: 'utf8mb4', snapshotCount: 2, isSystemDb: false },
-      { engine: 'mysql', name: 'billing_dev', sizeBytes: 18_200_000, tablesOrCollections: 14, filePath: null, charset: 'utf8mb4', snapshotCount: 0, isSystemDb: false },
-      { engine: 'mysql', name: 'mysql', sizeBytes: 4_100_000, tablesOrCollections: 37, filePath: null, charset: 'utf8mb4', snapshotCount: 0, isSystemDb: true },
+      {
+        engine: 'mysql',
+        name: 'shop_local',
+        sizeBytes: 42_500_000,
+        tablesOrCollections: 28,
+        filePath: null,
+        charset: 'utf8mb4',
+        snapshotCount: 2,
+        isSystemDb: false,
+      },
+      {
+        engine: 'mysql',
+        name: 'billing_dev',
+        sizeBytes: 18_200_000,
+        tablesOrCollections: 14,
+        filePath: null,
+        charset: 'utf8mb4',
+        snapshotCount: 0,
+        isSystemDb: false,
+      },
+      {
+        engine: 'mysql',
+        name: 'mysql',
+        sizeBytes: 4_100_000,
+        tablesOrCollections: 37,
+        filePath: null,
+        charset: 'utf8mb4',
+        snapshotCount: 0,
+        isSystemDb: true,
+      },
     ],
     mariadb: [
-      { engine: 'mariadb', name: 'portal_wp', sizeBytes: 24_800_000, tablesOrCollections: 16, filePath: null, charset: 'utf8mb4', snapshotCount: 1, isSystemDb: false },
-      { engine: 'mariadb', name: 'mysql', sizeBytes: 3_200_000, tablesOrCollections: 30, filePath: null, charset: 'utf8mb4', snapshotCount: 0, isSystemDb: true },
+      {
+        engine: 'mariadb',
+        name: 'portal_wp',
+        sizeBytes: 24_800_000,
+        tablesOrCollections: 16,
+        filePath: null,
+        charset: 'utf8mb4',
+        snapshotCount: 1,
+        isSystemDb: false,
+      },
+      {
+        engine: 'mariadb',
+        name: 'mysql',
+        sizeBytes: 3_200_000,
+        tablesOrCollections: 30,
+        filePath: null,
+        charset: 'utf8mb4',
+        snapshotCount: 0,
+        isSystemDb: true,
+      },
     ],
     postgresql: [
-      { engine: 'postgresql', name: 'analytics_dev', sizeBytes: 31_400_000, tablesOrCollections: 19, filePath: null, charset: 'UTF8', snapshotCount: 1, isSystemDb: false },
-      { engine: 'postgresql', name: 'postgres', sizeBytes: 7_900_000, tablesOrCollections: 0, filePath: null, charset: 'UTF8', snapshotCount: 0, isSystemDb: true },
+      {
+        engine: 'postgresql',
+        name: 'analytics_dev',
+        sizeBytes: 31_400_000,
+        tablesOrCollections: 19,
+        filePath: null,
+        charset: 'UTF8',
+        snapshotCount: 1,
+        isSystemDb: false,
+      },
+      {
+        engine: 'postgresql',
+        name: 'postgres',
+        sizeBytes: 7_900_000,
+        tablesOrCollections: 0,
+        filePath: null,
+        charset: 'UTF8',
+        snapshotCount: 0,
+        isSystemDb: true,
+      },
     ],
     sqlite: [
-      { engine: 'sqlite', name: 'shop_testing.sqlite', sizeBytes: 2_450_000, tablesOrCollections: 28, filePath: 'C:\\Users\\dev\\Sites\\shop\\database\\database.sqlite', charset: 'UTF-8', snapshotCount: 0, isSystemDb: false },
-      { engine: 'sqlite', name: 'scratch.sqlite', sizeBytes: 512_000, tablesOrCollections: 4, filePath: 'C:\\MyEnv\\data\\sqlite\\scratch.sqlite', charset: 'UTF-8', snapshotCount: 0, isSystemDb: false },
+      {
+        engine: 'sqlite',
+        name: 'shop_testing.sqlite',
+        sizeBytes: 2_450_000,
+        tablesOrCollections: 28,
+        filePath: 'C:\\Users\\dev\\Sites\\shop\\database\\database.sqlite',
+        charset: 'UTF-8',
+        snapshotCount: 0,
+        isSystemDb: false,
+      },
+      {
+        engine: 'sqlite',
+        name: 'scratch.sqlite',
+        sizeBytes: 512_000,
+        tablesOrCollections: 4,
+        filePath: 'C:\\MyEnv\\data\\sqlite\\scratch.sqlite',
+        charset: 'UTF-8',
+        snapshotCount: 0,
+        isSystemDb: false,
+      },
     ],
     mongodb: [
-      { engine: 'mongodb', name: 'telemetry_local', sizeBytes: 12_100_000, tablesOrCollections: 6, filePath: null, charset: null, snapshotCount: 0, isSystemDb: false },
+      {
+        engine: 'mongodb',
+        name: 'telemetry_local',
+        sizeBytes: 12_100_000,
+        tablesOrCollections: 6,
+        filePath: null,
+        charset: null,
+        snapshotCount: 0,
+        isSystemDb: false,
+      },
     ],
     qdrant: [
-      { engine: 'qdrant', name: 'docs_embeddings', sizeBytes: 56_800_000, tablesOrCollections: 1, filePath: null, charset: null, snapshotCount: 0, isSystemDb: false },
+      {
+        engine: 'qdrant',
+        name: 'docs_embeddings',
+        sizeBytes: 56_800_000,
+        tablesOrCollections: 1,
+        filePath: null,
+        charset: null,
+        snapshotCount: 0,
+        isSystemDb: false,
+      },
     ],
   };
 
@@ -1875,10 +1971,7 @@ export function resetPhase3PreviewState(): void {
 }
 
 function getDefaultGroup(): StartupGroupRecord {
-  return (
-    previewStore.startupGroups.find((g) => g.isDefault) ??
-    previewStore.startupGroups[0]!
-  );
+  return previewStore.startupGroups.find((g) => g.isDefault) ?? previewStore.startupGroups[0]!;
 }
 
 function recomputeGroupCounts(): void {
@@ -1888,7 +1981,9 @@ function recomputeGroupCounts(): void {
       if (item.itemType === 'service_version') {
         const svc = previewStore.services.find((s) => s.id === item.targetId);
         item.runtimeState = svc?.running ? 'running' : 'stopped';
-        item.resolvedPorts = svc ? [...svc.ports] : [...(SERVICE_DEFAULT_PORTS[item.targetId] ?? [])];
+        item.resolvedPorts = svc
+          ? [...svc.ports]
+          : [...(SERVICE_DEFAULT_PORTS[item.targetId] ?? [])];
       } else {
         const site = previewStore.sites.find((s) => s.id === item.targetId);
         item.runtimeState = site?.enabled ? 'running' : 'stopped';
@@ -1991,7 +2086,8 @@ function buildPathSnapshot(): WindowsPathSnapshot {
     const norm = rawPath.trim().toLowerCase().replace(/\\+$/, '');
     const isDuplicate = seen.has(norm);
     seen.add(norm);
-    const existsOnDisk = !norm.includes('oldlaragon') && !norm.includes('missing') && !norm.includes('stale');
+    const existsOnDisk =
+      !norm.includes('oldlaragon') && !norm.includes('missing') && !norm.includes('stale');
     if (!existsOnDisk) staleCount += 1;
     if (isDuplicate) duplicateCount += 1;
     return {
@@ -2004,14 +2100,16 @@ function buildPathSnapshot(): WindowsPathSnapshot {
     };
   });
 
-  const systemEntries: WindowsPathEntry[] = previewStore.systemPathRawList.map((rawPath, index) => ({
-    index,
-    rawPath,
-    scope: 'system',
-    existsOnDisk: true,
-    isDuplicate: false,
-    isMyenvManaged: false,
-  }));
+  const systemEntries: WindowsPathEntry[] = previewStore.systemPathRawList.map(
+    (rawPath, index) => ({
+      index,
+      rawPath,
+      scope: 'system',
+      existsOnDisk: true,
+      isDuplicate: false,
+      isMyenvManaged: false,
+    }),
+  );
 
   return {
     userEntries,
@@ -2168,8 +2266,8 @@ export function syncPreviewDashboardServiceState(
   if (patch.ports && patch.ports.length > 0) {
     svc.ports = [...patch.ports];
   }
-  svc.memoryBytes = patch.running ? (svc.memoryBytes || 24_117_248) : 0;
-  svc.cpuPercent = patch.running ? (svc.cpuPercent || 0.2) : 0;
+  svc.memoryBytes = patch.running ? svc.memoryBytes || 24_117_248 : 0;
+  svc.cpuPercent = patch.running ? svc.cpuPercent || 0.2 : 0;
   if (patch.running && (serviceId === 'nginx' || serviceId === 'apache' || serviceId === 'caddy')) {
     previewStore.activeWebServer = serviceId;
     for (const other of previewStore.services) {
@@ -2189,352 +2287,324 @@ export function syncPreviewDashboardServiceState(
 // ============================================================================
 
 export async function sitesList(): Promise<IpcResult<SiteRecord[]>> {
-  return invokeCommand<SiteRecord[]>(
-    PHASE3_IPC_COMMANDS.sitesList,
-    undefined,
-    () => clone(previewStore.sites),
+  return invokeCommand<SiteRecord[]>(PHASE3_IPC_COMMANDS.sitesList, undefined, () =>
+    clone(previewStore.sites),
   );
 }
 
 export async function sitesCreate(
   request: CreateSiteRequest,
 ): Promise<IpcResult<SiteProvisionResult>> {
-  return invokeCommand<SiteProvisionResult>(
-    PHASE3_IPC_COMMANDS.sitesCreate,
-    { request },
-    () => {
-      const domain = request.domain.trim().toLowerCase();
-      const rootPath = request.rootPath.trim();
-      if (!domain || !/^[a-z0-9][a-z0-9.-]*\.[a-z]{2,}$/.test(domain)) {
-        throw makeError(
-          'ERR_VHOST_INVALID',
-          'Domain must be a valid local hostname such as shop.test.',
-          'Use lowercase letters, numbers, and hyphens ending in .test.',
-        );
+  return invokeCommand<SiteProvisionResult>(PHASE3_IPC_COMMANDS.sitesCreate, { request }, () => {
+    const domain = request.domain.trim().toLowerCase();
+    const rootPath = request.rootPath.trim();
+    if (!domain || !/^[a-z0-9][a-z0-9.-]*\.[a-z]{2,}$/.test(domain)) {
+      throw makeError(
+        'ERR_VHOST_INVALID',
+        'Domain must be a valid local hostname such as shop.test.',
+        'Use lowercase letters, numbers, and hyphens ending in .test.',
+      );
+    }
+    if (!rootPath) {
+      throw makeError(
+        'ERR_PATH_OUTSIDE_ALLOWLIST',
+        'Project folder path is required.',
+        'Provide an absolute local folder path such as C:\\Users\\dev\\Sites\\app.',
+      );
+    }
+    if (previewStore.sites.some((s) => s.domain.toLowerCase() === domain)) {
+      throw makeError(
+        'ERR_VHOST_INVALID',
+        `A site with domain "${domain}" already exists.`,
+        'Choose a unique domain name.',
+      );
+    }
+
+    const warnings: string[] = [];
+    if (/\s/.test(rootPath)) {
+      warnings.push(
+        'Folder path contains spaces; MyEnv quotes paths automatically in Nginx/Apache configs.',
+      );
+    }
+
+    const defaultDocRoot =
+      request.docRoot?.trim() ||
+      (request.framework === 'laravel' || request.framework === 'php'
+        ? `${rootPath.replace(/[\\/]+$/, '')}\\public`
+        : rootPath);
+
+    const now = nowIso();
+    const id = `site-${domain.replace(/[^a-z0-9]+/g, '-')}-${Date.now().toString(36)}`;
+    const newSite: SiteRecord = {
+      id,
+      domain,
+      rootPath,
+      docRoot: defaultDocRoot,
+      framework: request.framework,
+      siteType: request.siteType,
+      phpVersion:
+        request.siteType === 'php'
+          ? (request.phpVersion ?? previewStore.globalPhpVersion)
+          : (request.phpVersion ?? null),
+      nodeVersion:
+        request.siteType === 'node'
+          ? (request.nodeVersion ?? previewStore.activeNodeVersion)
+          : (request.nodeVersion ?? null),
+      devExecutable: request.devExecutable ?? null,
+      devArgs: request.devArgs ? [...request.devArgs] : [],
+      devPort: request.devPort ?? (request.siteType === 'node' ? 5175 : null),
+      proxyTarget: request.proxyTarget ?? null,
+      httpPort: 80,
+      httpsPort: 443,
+      sslEnabled: request.sslEnabled,
+      autoPrependDumps: request.framework === 'laravel',
+      enabled: true,
+      isFavorite: false,
+      parkedFromDir: null,
+      gitBranch: 'main',
+      memoryBytes: request.siteType === 'static' ? 0 : 28_311_552,
+      cpuPercent: request.siteType === 'static' ? 0 : 0.1,
+      activeProcessCount: 0,
+      createdAt: now,
+      updatedAt: now,
+    };
+
+    previewStore.sites.unshift(newSite);
+    previewStore.siteEnvs[id] = [
+      { key: 'APP_NAME', value: domain.replace(/\.test$/, '') },
+      { key: 'APP_ENV', value: 'local' },
+      { key: 'APP_DEBUG', value: 'true' },
+      { key: 'APP_URL', value: `${request.sslEnabled ? 'https' : 'http'}://${domain}` },
+    ];
+
+    if (request.dbEngine && request.dbEngine !== 'none') {
+      const dbName =
+        request.createDatabaseName?.trim() || `${domain.replace(/[^a-z0-9]+/g, '_')}_local`;
+      const engineId = request.dbEngine as PortableDbEngineId;
+      const list = previewStore.databases[engineId];
+      if (list && !list.some((d) => d.name === dbName)) {
+        list.unshift({
+          engine: engineId,
+          name: dbName,
+          sizeBytes: 65_536,
+          tablesOrCollections: 0,
+          filePath:
+            engineId === 'sqlite'
+              ? `${rootPath.replace(/[\\/]+$/, '')}\\database\\${dbName}.sqlite`
+              : null,
+          charset: engineId === 'postgresql' ? 'UTF8' : 'utf8mb4',
+          snapshotCount: 0,
+          isSystemDb: false,
+        });
+        refreshDatabaseCounts();
       }
-      if (!rootPath) {
-        throw makeError(
-          'ERR_PATH_OUTSIDE_ALLOWLIST',
-          'Project folder path is required.',
-          'Provide an absolute local folder path such as C:\\Users\\dev\\Sites\\app.',
-        );
-      }
-      if (previewStore.sites.some((s) => s.domain.toLowerCase() === domain)) {
-        throw makeError(
-          'ERR_VHOST_INVALID',
-          `A site with domain "${domain}" already exists.`,
-          'Choose a unique domain name.',
-        );
-      }
+      previewStore.siteEnvs[id].push(
+        { key: 'DB_CONNECTION', value: request.dbEngine },
+        { key: 'DB_DATABASE', value: dbName },
+      );
+    }
 
-      const warnings: string[] = [];
-      if (/\s/.test(rootPath)) {
-        warnings.push(
-          'Folder path contains spaces; MyEnv quotes paths automatically in Nginx/Apache configs.',
-        );
-      }
+    const preset: VhostRewritePreset =
+      request.framework === 'laravel'
+        ? 'laravel'
+        : request.framework === 'wordpress'
+          ? 'wordpress'
+          : request.siteType === 'node' || request.siteType === 'proxy'
+            ? 'proxy'
+            : 'spa';
+    const vhostPath = `C:\\MyEnv\\vhosts\\${previewStore.activeWebServer}\\${domain}.conf`;
+    previewStore.siteVhosts[id] = {
+      siteId: id,
+      domain,
+      engine: previewStore.activeWebServer,
+      vhostPath,
+      content: generateDefaultVhostTemplate(newSite, previewStore.activeWebServer, preset, false),
+      preset,
+      ipv6Enabled: false,
+      syntaxValid: true,
+      syntaxMessage: `${previewStore.activeWebServer} syntax test passed.`,
+      variablesUsed: ['DOMAIN', 'DOCROOT'],
+    };
 
-      const defaultDocRoot =
-        request.docRoot?.trim() ||
-        (request.framework === 'laravel' || request.framework === 'php'
-          ? `${rootPath.replace(/[\\/]+$/, '')}\\public`
-          : rootPath);
+    previewStore.siteGit[id] = {
+      siteId: id,
+      isGitRepo: true,
+      gitBinaryFound: true,
+      branch: 'main',
+      ahead: 0,
+      behind: 0,
+      clean: true,
+      files: [],
+      branches: ['main'],
+      lastCommitSummary: 'Initial commit',
+    };
 
-      const now = nowIso();
-      const id = `site-${domain.replace(/[^a-z0-9]+/g, '-')}-${Date.now().toString(36)}`;
-      const newSite: SiteRecord = {
-        id,
-        domain,
-        rootPath,
-        docRoot: defaultDocRoot,
-        framework: request.framework,
-        siteType: request.siteType,
-        phpVersion:
-          request.siteType === 'php'
-            ? (request.phpVersion ?? previewStore.globalPhpVersion)
-            : (request.phpVersion ?? null),
-        nodeVersion:
-          request.siteType === 'node'
-            ? (request.nodeVersion ?? previewStore.activeNodeVersion)
-            : (request.nodeVersion ?? null),
-        devExecutable: request.devExecutable ?? null,
-        devArgs: request.devArgs ? [...request.devArgs] : [],
-        devPort: request.devPort ?? (request.siteType === 'node' ? 5175 : null),
-        proxyTarget: request.proxyTarget ?? null,
-        httpPort: 80,
-        httpsPort: 443,
-        sslEnabled: request.sslEnabled,
-        autoPrependDumps: request.framework === 'laravel',
-        enabled: true,
-        isFavorite: false,
-        parkedFromDir: null,
-        gitBranch: 'main',
-        memoryBytes: request.siteType === 'static' ? 0 : 28_311_552,
-        cpuPercent: request.siteType === 'static' ? 0 : 0.1,
-        activeProcessCount: 0,
-        createdAt: now,
-        updatedAt: now,
-      };
-
-      previewStore.sites.unshift(newSite);
-      previewStore.siteEnvs[id] = [
-        { key: 'APP_NAME', value: domain.replace(/\.test$/, '') },
-        { key: 'APP_ENV', value: 'local' },
-        { key: 'APP_DEBUG', value: 'true' },
-        { key: 'APP_URL', value: `${request.sslEnabled ? 'https' : 'http'}://${domain}` },
-      ];
-
-      if (request.dbEngine && request.dbEngine !== 'none') {
-        const dbName =
-          request.createDatabaseName?.trim() ||
-          `${domain.replace(/[^a-z0-9]+/g, '_')}_local`;
-        const engineId = request.dbEngine as PortableDbEngineId;
-        const list = previewStore.databases[engineId];
-        if (list && !list.some((d) => d.name === dbName)) {
-          list.unshift({
-            engine: engineId,
-            name: dbName,
-            sizeBytes: 65_536,
-            tablesOrCollections: 0,
-            filePath:
-              engineId === 'sqlite'
-                ? `${rootPath.replace(/[\\/]+$/, '')}\\database\\${dbName}.sqlite`
-                : null,
-            charset: engineId === 'postgresql' ? 'UTF8' : 'utf8mb4',
-            snapshotCount: 0,
-            isSystemDb: false,
-          });
-          refreshDatabaseCounts();
-        }
-        previewStore.siteEnvs[id].push(
-          { key: 'DB_CONNECTION', value: request.dbEngine },
-          { key: 'DB_DATABASE', value: dbName },
-        );
-      }
-
-      const preset: VhostRewritePreset =
-        request.framework === 'laravel'
-          ? 'laravel'
-          : request.framework === 'wordpress'
-            ? 'wordpress'
-            : request.siteType === 'node' || request.siteType === 'proxy'
-              ? 'proxy'
-              : 'spa';
-      const vhostPath = `C:\\MyEnv\\vhosts\\${previewStore.activeWebServer}\\${domain}.conf`;
-      previewStore.siteVhosts[id] = {
-        siteId: id,
-        domain,
-        engine: previewStore.activeWebServer,
-        vhostPath,
-        content: generateDefaultVhostTemplate(
-          newSite,
-          previewStore.activeWebServer,
-          preset,
-          false,
-        ),
-        preset,
-        ipv6Enabled: false,
-        syntaxValid: true,
-        syntaxMessage: `${previewStore.activeWebServer} syntax test passed.`,
-        variablesUsed: ['DOMAIN', 'DOCROOT'],
-      };
-
-      previewStore.siteGit[id] = {
-        siteId: id,
-        isGitRepo: true,
-        gitBinaryFound: true,
-        branch: 'main',
-        ahead: 0,
-        behind: 0,
-        clean: true,
-        files: [],
-        branches: ['main'],
-        lastCommitSummary: 'Initial commit',
-      };
-
-      return {
-        site: clone(newSite),
-        vhostPath,
-        vhostEngine: previewStore.activeWebServer,
-        certIssued: request.sslEnabled,
-        hostsPendingElevation: false,
-        warnings,
-      };
-    },
-  );
+    return {
+      site: clone(newSite),
+      vhostPath,
+      vhostEngine: previewStore.activeWebServer,
+      certIssued: request.sslEnabled,
+      hostsPendingElevation: false,
+      warnings,
+    };
+  });
 }
 
 export async function sitesUpdate(
   request: UpdateSiteRequest,
 ): Promise<IpcResult<SiteProvisionResult>> {
-  return invokeCommand<SiteProvisionResult>(
-    PHASE3_IPC_COMMANDS.sitesUpdate,
-    { request },
-    () => {
-      const idx = previewStore.sites.findIndex((s) => s.id === request.id);
-      if (idx === -1) {
-        throw makeError('ERR_INTERNAL', `Site "${request.id}" not found.`);
-      }
-      const current = previewStore.sites[idx]!;
-      const updatedSite: SiteRecord = {
-        ...current,
-        domain: request.domain !== undefined ? request.domain.trim() : current.domain,
-        docRoot: request.docRoot !== undefined ? request.docRoot : current.docRoot,
-        framework: request.framework !== undefined ? request.framework : current.framework,
-        siteType: request.siteType !== undefined ? request.siteType : current.siteType,
-        phpVersion: request.phpVersion !== undefined ? request.phpVersion : current.phpVersion,
-        nodeVersion: request.nodeVersion !== undefined ? request.nodeVersion : current.nodeVersion,
-        devExecutable:
-          request.devExecutable !== undefined ? request.devExecutable : current.devExecutable,
-        devArgs: request.devArgs !== undefined ? [...request.devArgs] : current.devArgs,
-        devPort: request.devPort !== undefined ? request.devPort : current.devPort,
-        proxyTarget: request.proxyTarget !== undefined ? request.proxyTarget : current.proxyTarget,
-        sslEnabled: request.sslEnabled !== undefined ? request.sslEnabled : current.sslEnabled,
-        autoPrependDumps:
-          request.autoPrependDumps !== undefined
-            ? request.autoPrependDumps
-            : current.autoPrependDumps,
-        enabled: request.enabled !== undefined ? request.enabled : current.enabled,
-        isFavorite: request.isFavorite !== undefined ? request.isFavorite : current.isFavorite,
-        updatedAt: nowIso(),
-      };
-      previewStore.sites[idx] = updatedSite;
+  return invokeCommand<SiteProvisionResult>(PHASE3_IPC_COMMANDS.sitesUpdate, { request }, () => {
+    const idx = previewStore.sites.findIndex((s) => s.id === request.id);
+    if (idx === -1) {
+      throw makeError('ERR_INTERNAL', `Site "${request.id}" not found.`);
+    }
+    const current = previewStore.sites[idx]!;
+    const updatedSite: SiteRecord = {
+      ...current,
+      domain: request.domain !== undefined ? request.domain.trim() : current.domain,
+      docRoot: request.docRoot !== undefined ? request.docRoot : current.docRoot,
+      framework: request.framework !== undefined ? request.framework : current.framework,
+      siteType: request.siteType !== undefined ? request.siteType : current.siteType,
+      phpVersion: request.phpVersion !== undefined ? request.phpVersion : current.phpVersion,
+      nodeVersion: request.nodeVersion !== undefined ? request.nodeVersion : current.nodeVersion,
+      devExecutable:
+        request.devExecutable !== undefined ? request.devExecutable : current.devExecutable,
+      devArgs: request.devArgs !== undefined ? [...request.devArgs] : current.devArgs,
+      devPort: request.devPort !== undefined ? request.devPort : current.devPort,
+      proxyTarget: request.proxyTarget !== undefined ? request.proxyTarget : current.proxyTarget,
+      sslEnabled: request.sslEnabled !== undefined ? request.sslEnabled : current.sslEnabled,
+      autoPrependDumps:
+        request.autoPrependDumps !== undefined
+          ? request.autoPrependDumps
+          : current.autoPrependDumps,
+      enabled: request.enabled !== undefined ? request.enabled : current.enabled,
+      isFavorite: request.isFavorite !== undefined ? request.isFavorite : current.isFavorite,
+      updatedAt: nowIso(),
+    };
+    previewStore.sites[idx] = updatedSite;
 
-      const vhostPath =
-        previewStore.siteVhosts[updatedSite.id]?.vhostPath ??
-        `C:\\MyEnv\\vhosts\\${previewStore.activeWebServer}\\${updatedSite.domain}.conf`;
+    const vhostPath =
+      previewStore.siteVhosts[updatedSite.id]?.vhostPath ??
+      `C:\\MyEnv\\vhosts\\${previewStore.activeWebServer}\\${updatedSite.domain}.conf`;
 
-      return {
-        site: clone(updatedSite),
-        vhostPath,
-        vhostEngine: previewStore.activeWebServer,
-        certIssued: updatedSite.sslEnabled,
-        hostsPendingElevation: false,
-        warnings: [],
-      };
-    },
-  );
+    return {
+      site: clone(updatedSite),
+      vhostPath,
+      vhostEngine: previewStore.activeWebServer,
+      certIssued: updatedSite.sslEnabled,
+      hostsPendingElevation: false,
+      warnings: [],
+    };
+  });
 }
 
 export async function sitesDelete(siteId: string): Promise<IpcResult<boolean>> {
-  return invokeCommand<boolean>(
-    PHASE3_IPC_COMMANDS.sitesDelete,
-    { siteId },
-    () => {
-      const before = previewStore.sites.length;
-      previewStore.sites = previewStore.sites.filter((s) => s.id !== siteId);
-      delete previewStore.siteProcesses[siteId];
-      delete previewStore.siteEnvs[siteId];
-      delete previewStore.siteProjectConfigs[siteId];
-      delete previewStore.siteVhosts[siteId];
-      delete previewStore.siteGit[siteId];
-      return previewStore.sites.length < before;
-    },
-  );
+  return invokeCommand<boolean>(PHASE3_IPC_COMMANDS.sitesDelete, { siteId }, () => {
+    const before = previewStore.sites.length;
+    previewStore.sites = previewStore.sites.filter((s) => s.id !== siteId);
+    delete previewStore.siteProcesses[siteId];
+    delete previewStore.siteEnvs[siteId];
+    delete previewStore.siteProjectConfigs[siteId];
+    delete previewStore.siteVhosts[siteId];
+    delete previewStore.siteGit[siteId];
+    return previewStore.sites.length < before;
+  });
 }
 
 export async function sitesParkDir(directory: string): Promise<IpcResult<ParkDirResult>> {
-  return invokeCommand<ParkDirResult>(
-    PHASE3_IPC_COMMANDS.sitesParkDir,
-    { directory },
-    () => {
-      const cleanDir = directory.trim().replace(/[\\/]+$/, '');
-      if (!cleanDir) {
-        throw makeError(
-          'ERR_PATH_OUTSIDE_ALLOWLIST',
-          'Parked folder path cannot be empty.',
-          'Provide a valid local folder such as C:\\Users\\dev\\Clients.',
-        );
+  return invokeCommand<ParkDirResult>(PHASE3_IPC_COMMANDS.sitesParkDir, { directory }, () => {
+    const cleanDir = directory.trim().replace(/[\\/]+$/, '');
+    if (!cleanDir) {
+      throw makeError(
+        'ERR_PATH_OUTSIDE_ALLOWLIST',
+        'Parked folder path cannot be empty.',
+        'Provide a valid local folder such as C:\\Users\\dev\\Clients.',
+      );
+    }
+    if (!previewStore.parkedDirs.includes(cleanDir)) {
+      previewStore.parkedDirs.push(cleanDir);
+    }
+
+    const folderTag =
+      cleanDir
+        .split(/[\\/]/)
+        .filter(Boolean)
+        .pop()
+        ?.toLowerCase()
+        .replace(/[^a-z0-9]+/g, '-') || 'workspace';
+
+    const candidates = [
+      { slug: `${folderTag}-app`, framework: 'laravel' as const, siteType: 'php' as const },
+      { slug: `${folderTag}-web`, framework: 'vite' as const, siteType: 'node' as const },
+    ];
+
+    const addedSites: SiteRecord[] = [];
+    const skippedExistingDomains: string[] = [];
+    const now = nowIso();
+
+    for (const candidate of candidates) {
+      const domain = `${candidate.slug}.test`;
+      if (previewStore.sites.some((s) => s.domain.toLowerCase() === domain)) {
+        skippedExistingDomains.push(domain);
+        continue;
       }
-      if (!previewStore.parkedDirs.includes(cleanDir)) {
-        previewStore.parkedDirs.push(cleanDir);
-      }
-
-      const folderTag =
-        cleanDir
-          .split(/[\\/]/)
-          .filter(Boolean)
-          .pop()
-          ?.toLowerCase()
-          .replace(/[^a-z0-9]+/g, '-') || 'workspace';
-
-      const candidates = [
-        { slug: `${folderTag}-app`, framework: 'laravel' as const, siteType: 'php' as const },
-        { slug: `${folderTag}-web`, framework: 'vite' as const, siteType: 'node' as const },
-      ];
-
-      const addedSites: SiteRecord[] = [];
-      const skippedExistingDomains: string[] = [];
-      const now = nowIso();
-
-      for (const candidate of candidates) {
-        const domain = `${candidate.slug}.test`;
-        if (previewStore.sites.some((s) => s.domain.toLowerCase() === domain)) {
-          skippedExistingDomains.push(domain);
-          continue;
-        }
-        const rootPath = `${cleanDir}\\${candidate.slug}`;
-        const site: SiteRecord = {
-          id: `site-parked-${candidate.slug}-${Date.now().toString(36)}`,
-          domain,
-          rootPath,
-          docRoot: candidate.siteType === 'php' ? `${rootPath}\\public` : rootPath,
-          framework: candidate.framework,
-          siteType: candidate.siteType,
-          phpVersion: candidate.siteType === 'php' ? previewStore.globalPhpVersion : null,
-          nodeVersion: candidate.siteType === 'node' ? previewStore.activeNodeVersion : null,
-          devExecutable: null,
-          devArgs: [],
-          devPort: candidate.siteType === 'node' ? 5180 : null,
-          proxyTarget: null,
-          httpPort: 80,
-          httpsPort: 443,
-          sslEnabled: true,
-          autoPrependDumps: false,
-          enabled: true,
-          isFavorite: false,
-          parkedFromDir: cleanDir,
-          gitBranch: 'main',
-          memoryBytes: 22_020_096,
-          cpuPercent: 0.1,
-          activeProcessCount: 0,
-          createdAt: now,
-          updatedAt: now,
-        };
-        previewStore.sites.push(site);
-        addedSites.push(clone(site));
-      }
-
-      return {
-        directory: cleanDir,
-        discoveredCount: addedSites.length + skippedExistingDomains.length,
-        addedSites,
-        skippedExistingDomains,
+      const rootPath = `${cleanDir}\\${candidate.slug}`;
+      const site: SiteRecord = {
+        id: `site-parked-${candidate.slug}-${Date.now().toString(36)}`,
+        domain,
+        rootPath,
+        docRoot: candidate.siteType === 'php' ? `${rootPath}\\public` : rootPath,
+        framework: candidate.framework,
+        siteType: candidate.siteType,
+        phpVersion: candidate.siteType === 'php' ? previewStore.globalPhpVersion : null,
+        nodeVersion: candidate.siteType === 'node' ? previewStore.activeNodeVersion : null,
+        devExecutable: null,
+        devArgs: [],
+        devPort: candidate.siteType === 'node' ? 5180 : null,
+        proxyTarget: null,
+        httpPort: 80,
+        httpsPort: 443,
+        sslEnabled: true,
+        autoPrependDumps: false,
+        enabled: true,
+        isFavorite: false,
+        parkedFromDir: cleanDir,
+        gitBranch: 'main',
+        memoryBytes: 22_020_096,
+        cpuPercent: 0.1,
+        activeProcessCount: 0,
+        createdAt: now,
+        updatedAt: now,
       };
-    },
-  );
+      previewStore.sites.push(site);
+      addedSites.push(clone(site));
+    }
+
+    return {
+      directory: cleanDir,
+      discoveredCount: addedSites.length + skippedExistingDomains.length,
+      addedSites,
+      skippedExistingDomains,
+    };
+  });
 }
 
 export async function sitesUnparkDir(directory: string): Promise<IpcResult<number>> {
-  return invokeCommand<number>(
-    PHASE3_IPC_COMMANDS.sitesUnparkDir,
-    { directory },
-    () => {
-      const cleanDir = directory.trim().replace(/[\\/]+$/, '');
-      previewStore.parkedDirs = previewStore.parkedDirs.filter(
-        (d) => d.toLowerCase() !== cleanDir.toLowerCase(),
-      );
-      let unlinked = 0;
-      previewStore.sites = previewStore.sites.map((site) => {
-        if (site.parkedFromDir?.toLowerCase() === cleanDir.toLowerCase()) {
-          unlinked += 1;
-          return { ...site, parkedFromDir: null };
-        }
-        return site;
-      });
-      return unlinked;
-    },
-  );
+  return invokeCommand<number>(PHASE3_IPC_COMMANDS.sitesUnparkDir, { directory }, () => {
+    const cleanDir = directory.trim().replace(/[\\/]+$/, '');
+    previewStore.parkedDirs = previewStore.parkedDirs.filter(
+      (d) => d.toLowerCase() !== cleanDir.toLowerCase(),
+    );
+    let unlinked = 0;
+    previewStore.sites = previewStore.sites.map((site) => {
+      if (site.parkedFromDir?.toLowerCase() === cleanDir.toLowerCase()) {
+        unlinked += 1;
+        return { ...site, parkedFromDir: null };
+      }
+      return site;
+    });
+    return unlinked;
+  });
 }
 
 export async function sitesSyncMyenvJson(
@@ -2550,11 +2620,13 @@ export async function sitesSyncMyenvJson(
         teamConfig: {
           schemaVersion: 1,
           php: site?.phpVersion
-            ? { version: site.phpVersion, extensions: ['intl', 'mbstring'], ini: { memory_limit: '512M' } }
+            ? {
+                version: site.phpVersion,
+                extensions: ['intl', 'mbstring'],
+                ini: { memory_limit: '512M' },
+              }
             : null,
-          node: site?.nodeVersion
-            ? { version: site.nodeVersion, packageManager: 'bun' }
-            : null,
+          node: site?.nodeVersion ? { version: site.nodeVersion, packageManager: 'bun' } : null,
           services: ['nginx', 'mysql'],
           scripts: { dev: 'vite' },
         },
@@ -2689,9 +2761,7 @@ export async function sitesSaveEnvEntries(
   );
 }
 
-export async function sitesListProcesses(
-  siteId: string,
-): Promise<IpcResult<SiteProcessRecord[]>> {
+export async function sitesListProcesses(siteId: string): Promise<IpcResult<SiteProcessRecord[]>> {
   return invokeCommand<SiteProcessRecord[]>(
     PHASE3_IPC_COMMANDS.sitesListProcesses,
     { siteId },
@@ -2720,9 +2790,7 @@ export async function sitesUpsertProcess(
       }
 
       const list = previewStore.siteProcesses[request.siteId] ?? [];
-      const existingIdx = request.id
-        ? list.findIndex((p) => p.id === request.id)
-        : -1;
+      const existingIdx = request.id ? list.findIndex((p) => p.id === request.id) : -1;
 
       if (existingIdx !== -1) {
         const updated: SiteProcessRecord = {
@@ -2818,65 +2886,61 @@ export async function sitesGetVhost(
     ipcArgs.ipv6Enabled = ipv6Enabled;
   }
 
-  return invokeCommand<SiteVhostDocument>(
-    PHASE3_IPC_COMMANDS.sitesGetVhost,
-    ipcArgs,
-    () => {
-      const site = previewStore.sites.find((s) => s.id === siteId);
-      if (!site) {
-        throw makeError('ERR_INTERNAL', `Site "${siteId}" not found.`);
-      }
-      const existing = previewStore.siteVhosts[siteId];
-      const targetEngine = engine ?? existing?.engine ?? previewStore.activeWebServer;
-      const hasExplicitRenderParams =
-        (preset !== undefined && preset !== null) ||
-        (ipv6Enabled !== undefined && ipv6Enabled !== null);
+  return invokeCommand<SiteVhostDocument>(PHASE3_IPC_COMMANDS.sitesGetVhost, ipcArgs, () => {
+    const site = previewStore.sites.find((s) => s.id === siteId);
+    if (!site) {
+      throw makeError('ERR_INTERNAL', `Site "${siteId}" not found.`);
+    }
+    const existing = previewStore.siteVhosts[siteId];
+    const targetEngine = engine ?? existing?.engine ?? previewStore.activeWebServer;
+    const hasExplicitRenderParams =
+      (preset !== undefined && preset !== null) ||
+      (ipv6Enabled !== undefined && ipv6Enabled !== null);
 
-      if (existing && existing.engine === targetEngine && !hasExplicitRenderParams) {
-        return clone(existing);
-      }
+    if (existing && existing.engine === targetEngine && !hasExplicitRenderParams) {
+      return clone(existing);
+    }
 
-      const resolvedPreset: VhostRewritePreset =
-        preset ??
-        existing?.preset ??
-        (site.framework === 'laravel'
-          ? 'laravel'
-          : site.framework === 'wordpress'
-            ? 'wordpress'
-            : site.siteType === 'node' || site.siteType === 'proxy'
-              ? 'proxy'
-              : 'spa');
-      const resolvedIpv6 = ipv6Enabled ?? existing?.ipv6Enabled ?? false;
-      const phpBand = PHP_PORT_BANDS[site.phpVersion ?? previewStore.globalPhpVersion] ?? {
-        fastcgi: 9500,
-        xdebug: 9600,
-      };
-      const content = generateDefaultVhostTemplate(
-        site,
-        targetEngine,
-        resolvedPreset,
-        resolvedIpv6,
-        phpBand.fastcgi,
-      );
-      const ext = targetEngine === 'caddy' ? 'caddy' : 'conf';
-      const doc: SiteVhostDocument = {
-        siteId,
-        domain: site.domain,
-        engine: targetEngine,
-        vhostPath: `C:\\MyEnv\\vhosts\\${targetEngine}\\${site.domain}.${ext}`,
-        content,
-        preset: resolvedPreset,
-        ipv6Enabled: resolvedIpv6,
-        syntaxValid: true,
-        syntaxMessage: `${targetEngine} syntax check passed.`,
-        variablesUsed: ['DOMAIN', 'DOCROOT'],
-      };
-      if (!hasExplicitRenderParams) {
-        previewStore.siteVhosts[siteId] = doc;
-      }
-      return clone(doc);
-    },
-  );
+    const resolvedPreset: VhostRewritePreset =
+      preset ??
+      existing?.preset ??
+      (site.framework === 'laravel'
+        ? 'laravel'
+        : site.framework === 'wordpress'
+          ? 'wordpress'
+          : site.siteType === 'node' || site.siteType === 'proxy'
+            ? 'proxy'
+            : 'spa');
+    const resolvedIpv6 = ipv6Enabled ?? existing?.ipv6Enabled ?? false;
+    const phpBand = PHP_PORT_BANDS[site.phpVersion ?? previewStore.globalPhpVersion] ?? {
+      fastcgi: 9500,
+      xdebug: 9600,
+    };
+    const content = generateDefaultVhostTemplate(
+      site,
+      targetEngine,
+      resolvedPreset,
+      resolvedIpv6,
+      phpBand.fastcgi,
+    );
+    const ext = targetEngine === 'caddy' ? 'caddy' : 'conf';
+    const doc: SiteVhostDocument = {
+      siteId,
+      domain: site.domain,
+      engine: targetEngine,
+      vhostPath: `C:\\MyEnv\\vhosts\\${targetEngine}\\${site.domain}.${ext}`,
+      content,
+      preset: resolvedPreset,
+      ipv6Enabled: resolvedIpv6,
+      syntaxValid: true,
+      syntaxMessage: `${targetEngine} syntax check passed.`,
+      variablesUsed: ['DOMAIN', 'DOCROOT'],
+    };
+    if (!hasExplicitRenderParams) {
+      previewStore.siteVhosts[siteId] = doc;
+    }
+    return clone(doc);
+  });
 }
 
 export async function sitesSaveVhostTemplate(
@@ -2920,9 +2984,7 @@ export async function sitesSaveVhostTemplate(
         ipv6Enabled: ipv6Enabled ?? prev?.ipv6Enabled ?? false,
         syntaxValid: true,
         syntaxMessage: validation.message,
-        variablesUsed: Array.from(content.matchAll(/\{\{([A-Z0-9_]+)\}\}/g)).map(
-          (m) => m[1] ?? '',
-        ),
+        variablesUsed: Array.from(content.matchAll(/\{\{([A-Z0-9_]+)\}\}/g)).map((m) => m[1] ?? ''),
       };
       previewStore.siteVhosts[siteId] = nextDoc;
       return clone(nextDoc);
@@ -2931,31 +2993,27 @@ export async function sitesSaveVhostTemplate(
 }
 
 export async function gitStatus(siteId: string): Promise<IpcResult<GitStatusReport>> {
-  return invokeCommand<GitStatusReport>(
-    PHASE3_IPC_COMMANDS.gitStatus,
-    { siteId },
-    () => {
-      const existing = previewStore.siteGit[siteId];
-      if (existing) {
-        return clone(existing);
-      }
-      const site = previewStore.sites.find((s) => s.id === siteId);
-      const report: GitStatusReport = {
-        siteId,
-        isGitRepo: true,
-        gitBinaryFound: true,
-        branch: site?.gitBranch ?? 'main',
-        ahead: 0,
-        behind: 0,
-        clean: true,
-        files: [],
-        branches: [site?.gitBranch ?? 'main'],
-        lastCommitSummary: 'Initial repository setup',
-      };
-      previewStore.siteGit[siteId] = report;
-      return clone(report);
-    },
-  );
+  return invokeCommand<GitStatusReport>(PHASE3_IPC_COMMANDS.gitStatus, { siteId }, () => {
+    const existing = previewStore.siteGit[siteId];
+    if (existing) {
+      return clone(existing);
+    }
+    const site = previewStore.sites.find((s) => s.id === siteId);
+    const report: GitStatusReport = {
+      siteId,
+      isGitRepo: true,
+      gitBinaryFound: true,
+      branch: site?.gitBranch ?? 'main',
+      ahead: 0,
+      behind: 0,
+      clean: true,
+      files: [],
+      branches: [site?.gitBranch ?? 'main'],
+      lastCommitSummary: 'Initial repository setup',
+    };
+    previewStore.siteGit[siteId] = report;
+    return clone(report);
+  });
 }
 
 export async function gitStageToggle(
@@ -2986,33 +3044,29 @@ export async function gitCommit(
   siteId: string,
   message: string,
 ): Promise<IpcResult<GitStatusReport>> {
-  return invokeCommand<GitStatusReport>(
-    PHASE3_IPC_COMMANDS.gitCommit,
-    { siteId, message },
-    () => {
-      const trimmed = message.trim();
-      if (!trimmed) {
-        throw makeError('ERR_INTERNAL', 'Commit message cannot be empty.');
-      }
-      const report = previewStore.siteGit[siteId];
-      if (!report) {
-        throw makeError('ERR_INTERNAL', `Git repository state missing for "${siteId}".`);
-      }
-      const stagedCount = report.files.filter((f) => f.staged).length;
-      if (stagedCount === 0) {
-        throw makeError(
-          'ERR_INTERNAL',
-          'No staged files to commit.',
-          'Stage at least one changed file before committing.',
-        );
-      }
-      report.files = report.files.filter((f) => !f.staged);
-      report.clean = report.files.length === 0;
-      report.ahead += 1;
-      report.lastCommitSummary = trimmed;
-      return clone(report);
-    },
-  );
+  return invokeCommand<GitStatusReport>(PHASE3_IPC_COMMANDS.gitCommit, { siteId, message }, () => {
+    const trimmed = message.trim();
+    if (!trimmed) {
+      throw makeError('ERR_INTERNAL', 'Commit message cannot be empty.');
+    }
+    const report = previewStore.siteGit[siteId];
+    if (!report) {
+      throw makeError('ERR_INTERNAL', `Git repository state missing for "${siteId}".`);
+    }
+    const stagedCount = report.files.filter((f) => f.staged).length;
+    if (stagedCount === 0) {
+      throw makeError(
+        'ERR_INTERNAL',
+        'No staged files to commit.',
+        'Stage at least one changed file before committing.',
+      );
+    }
+    report.files = report.files.filter((f) => !f.staged);
+    report.clean = report.files.length === 0;
+    report.ahead += 1;
+    report.lastCommitSummary = trimmed;
+    return clone(report);
+  });
 }
 
 export async function gitSwitchBranch(
@@ -3047,22 +3101,18 @@ export async function gitPullPush(
   siteId: string,
   action: GitPullPushAction,
 ): Promise<IpcResult<GitStatusReport>> {
-  return invokeCommand<GitStatusReport>(
-    PHASE3_IPC_COMMANDS.gitPullPush,
-    { siteId, action },
-    () => {
-      const report = previewStore.siteGit[siteId];
-      if (!report) {
-        throw makeError('ERR_INTERNAL', `Git repository state missing for "${siteId}".`);
-      }
-      if (action === 'pull') {
-        report.behind = 0;
-      } else if (action === 'push') {
-        report.ahead = 0;
-      }
-      return clone(report);
-    },
-  );
+  return invokeCommand<GitStatusReport>(PHASE3_IPC_COMMANDS.gitPullPush, { siteId, action }, () => {
+    const report = previewStore.siteGit[siteId];
+    if (!report) {
+      throw makeError('ERR_INTERNAL', `Git repository state missing for "${siteId}".`);
+    }
+    if (action === 'pull') {
+      report.behind = 0;
+    } else if (action === 'push') {
+      report.ahead = 0;
+    }
+    return clone(report);
+  });
 }
 
 // ============================================================================
@@ -3120,7 +3170,8 @@ export async function startupGroupsSave(
           groupId,
           itemType: item.itemType,
           targetId: item.targetId,
-          versionTag: item.versionTag ?? svc?.version ?? site?.phpVersion ?? site?.nodeVersion ?? null,
+          versionTag:
+            item.versionTag ?? svc?.version ?? site?.phpVersion ?? site?.nodeVersion ?? null,
           sortOrder: idx,
           resolvedPorts: svc
             ? [...svc.ports]
@@ -3146,9 +3197,7 @@ export async function startupGroupsSave(
         totalCount: items.length,
         items,
         createdAt:
-          existingIdx !== -1
-            ? previewStore.startupGroups[existingIdx]!.createdAt
-            : nowIso(),
+          existingIdx !== -1 ? previewStore.startupGroups[existingIdx]!.createdAt : nowIso(),
       };
 
       if (existingIdx !== -1) {
@@ -3384,49 +3433,31 @@ export async function startupGroupsSetDefault(
 }
 
 export async function trayGetState(): Promise<IpcResult<TrayStateSnapshot>> {
-  return invokeCommand<TrayStateSnapshot>(
-    PHASE3_IPC_COMMANDS.trayGetState,
-    undefined,
-    () => buildTraySnapshot(),
+  return invokeCommand<TrayStateSnapshot>(PHASE3_IPC_COMMANDS.trayGetState, undefined, () =>
+    buildTraySnapshot(),
   );
 }
 
-export async function traySetStyle(
-  style: TrayStyleMode,
-): Promise<IpcResult<TrayStateSnapshot>> {
-  return invokeCommand<TrayStateSnapshot>(
-    PHASE3_IPC_COMMANDS.traySetStyle,
-    { style },
-    () => {
-      previewStore.trayStyle = style;
-      return buildTraySnapshot();
-    },
-  );
+export async function traySetStyle(style: TrayStyleMode): Promise<IpcResult<TrayStateSnapshot>> {
+  return invokeCommand<TrayStateSnapshot>(PHASE3_IPC_COMMANDS.traySetStyle, { style }, () => {
+    previewStore.trayStyle = style;
+    return buildTraySnapshot();
+  });
 }
 
 export async function trayShowMainWindow(): Promise<IpcResult<void>> {
-  return invokeCommand<void>(
-    PHASE3_IPC_COMMANDS.trayShowMainWindow,
-    undefined,
-    () => undefined,
-  );
+  return invokeCommand<void>(PHASE3_IPC_COMMANDS.trayShowMainWindow, undefined, () => undefined);
 }
 
 export async function trayQuitApp(): Promise<IpcResult<void>> {
-  return invokeCommand<void>(
-    PHASE3_IPC_COMMANDS.trayQuitApp,
-    undefined,
-    () => undefined,
-  );
+  return invokeCommand<void>(PHASE3_IPC_COMMANDS.trayQuitApp, undefined, () => undefined);
 }
 
 // ============================================================================
 // Domain C IPC Wrappers — Environment (.myenv CLI Auto-Switch & Windows PATH)
 // ============================================================================
 
-export async function environmentListAllowlist(): Promise<
-  IpcResult<MyEnvAllowlistEntry[]>
-> {
+export async function environmentListAllowlist(): Promise<IpcResult<MyEnvAllowlistEntry[]>> {
   return invokeCommand<MyEnvAllowlistEntry[]>(
     PHASE3_IPC_COMMANDS.environmentListAllowlist,
     undefined,
@@ -3473,19 +3504,18 @@ export async function environmentRemoveAllowlistDir(
     PHASE3_IPC_COMMANDS.environmentRemoveAllowlistDir,
     { directory },
     () => {
-      const clean = directory.trim().replace(/[\\/]+$/, '').toLowerCase();
+      const clean = directory
+        .trim()
+        .replace(/[\\/]+$/, '')
+        .toLowerCase();
       const before = previewStore.allowlist.length;
-      previewStore.allowlist = previewStore.allowlist.filter(
-        (e) => e.path.toLowerCase() !== clean,
-      );
+      previewStore.allowlist = previewStore.allowlist.filter((e) => e.path.toLowerCase() !== clean);
       return previewStore.allowlist.length < before;
     },
   );
 }
 
-export async function environmentInspectShellHooks(): Promise<
-  IpcResult<ShellHookStatus[]>
-> {
+export async function environmentInspectShellHooks(): Promise<IpcResult<ShellHookStatus[]>> {
   return invokeCommand<ShellHookStatus[]>(
     PHASE3_IPC_COMMANDS.environmentInspectShellHooks,
     undefined,
@@ -3540,9 +3570,7 @@ export async function environmentUninstallShellHook(
   );
 }
 
-export async function environmentListPathEntries(): Promise<
-  IpcResult<WindowsPathSnapshot>
-> {
+export async function environmentListPathEntries(): Promise<IpcResult<WindowsPathSnapshot>> {
   return invokeCommand<WindowsPathSnapshot>(
     PHASE3_IPC_COMMANDS.environmentListPathEntries,
     undefined,
@@ -3558,17 +3586,13 @@ export async function environmentSaveUserPath(
     { entries },
     () => {
       previewStore.previousUserPathRaw = previewStore.userPathRawList.join(';');
-      previewStore.userPathRawList = entries
-        .map((e) => e.trim())
-        .filter((e) => e.length > 0);
+      previewStore.userPathRawList = entries.map((e) => e.trim()).filter((e) => e.length > 0);
       return buildPathSnapshot();
     },
   );
 }
 
-export async function environmentGetToolchains(): Promise<
-  IpcResult<DevToolchainSummary[]>
-> {
+export async function environmentGetToolchains(): Promise<IpcResult<DevToolchainSummary[]>> {
   return invokeCommand<DevToolchainSummary[]>(
     PHASE3_IPC_COMMANDS.environmentGetToolchains,
     undefined,
@@ -3580,9 +3604,7 @@ export async function environmentGetToolchains(): Promise<
 // Domain D IPC Wrappers — 6 Portable Native Databases (12, 42A, 42B)
 // ============================================================================
 
-export async function databasesListEngines(): Promise<
-  IpcResult<DbEngineStatus[]>
-> {
+export async function databasesListEngines(): Promise<IpcResult<DbEngineStatus[]>> {
   return invokeCommand<DbEngineStatus[]>(
     PHASE3_IPC_COMMANDS.databasesListEngines,
     undefined,
@@ -3596,14 +3618,10 @@ export async function databasesListEngines(): Promise<
 export async function databasesList(
   engine: PortableDbEngineId,
 ): Promise<IpcResult<DatabaseItem[]>> {
-  return invokeCommand<DatabaseItem[]>(
-    PHASE3_IPC_COMMANDS.databasesList,
-    { engine },
-    () => {
-      refreshDatabaseCounts();
-      return clone(previewStore.databases[engine] ?? []);
-    },
-  );
+  return invokeCommand<DatabaseItem[]>(PHASE3_IPC_COMMANDS.databasesList, { engine }, () => {
+    refreshDatabaseCounts();
+    return clone(previewStore.databases[engine] ?? []);
+  });
 }
 
 export async function databasesCreate(
@@ -3634,9 +3652,14 @@ export async function databasesCreate(
         tablesOrCollections: 0,
         filePath:
           engine === 'sqlite'
-            ? (sqlitePath?.trim() || `C:\\MyEnv\\data\\sqlite\\${cleanName}`)
+            ? sqlitePath?.trim() || `C:\\MyEnv\\data\\sqlite\\${cleanName}`
             : null,
-        charset: engine === 'postgresql' ? 'UTF8' : engine === 'mysql' || engine === 'mariadb' ? 'utf8mb4' : null,
+        charset:
+          engine === 'postgresql'
+            ? 'UTF8'
+            : engine === 'mysql' || engine === 'mariadb'
+              ? 'utf8mb4'
+              : null,
         snapshotCount: 0,
         isSystemDb: false,
       };
@@ -3721,7 +3744,10 @@ export async function databasesCreateSnapshot(
     PHASE3_IPC_COMMANDS.databasesCreateSnapshot,
     { engine, databaseName, label, siteId: siteId ?? null },
     () => {
-      const ts = new Date().toISOString().replace(/[-:T.Z]/g, '').slice(0, 14);
+      const ts = new Date()
+        .toISOString()
+        .replace(/[-:T.Z]/g, '')
+        .slice(0, 14);
       const record: DbSnapshotRecord = {
         id: `snap-${Date.now().toString(36)}`,
         siteId: siteId ?? null,
@@ -3755,7 +3781,10 @@ export async function databasesRestoreSnapshotSafe(
 
       let safetySnapshot: DbSnapshotRecord | null = null;
       if (autoPreRestoreSafety) {
-        const ts = new Date().toISOString().replace(/[-:T.Z]/g, '').slice(0, 14);
+        const ts = new Date()
+          .toISOString()
+          .replace(/[-:T.Z]/g, '')
+          .slice(0, 14);
         safetySnapshot = {
           id: `snap-safety-${Date.now().toString(36)}`,
           siteId: target.siteId ?? null,
@@ -3846,9 +3875,7 @@ export async function databasesOpenAdminUi(
 // Domain E IPC Wrappers — Live Dashboard Topology & Global Controls (01-04, 46)
 // ============================================================================
 
-export async function dashboardGetTopology(): Promise<
-  IpcResult<DashboardTopologySnapshot>
-> {
+export async function dashboardGetTopology(): Promise<IpcResult<DashboardTopologySnapshot>> {
   return invokeCommand<DashboardTopologySnapshot>(
     PHASE3_IPC_COMMANDS.dashboardGetTopology,
     undefined,
@@ -3910,9 +3937,7 @@ export async function dashboardSwitchGlobalPhp(
   );
 }
 
-export async function dashboardReapplyAll(): Promise<
-  IpcResult<DashboardActionResult>
-> {
+export async function dashboardReapplyAll(): Promise<IpcResult<DashboardActionResult>> {
   return invokeCommand<DashboardActionResult>(
     PHASE3_IPC_COMMANDS.dashboardReapplyAll,
     undefined,
@@ -3929,9 +3954,7 @@ export async function dashboardReapplyAll(): Promise<
   );
 }
 
-export async function dashboardReloadAll(): Promise<
-  IpcResult<DashboardActionResult>
-> {
+export async function dashboardReloadAll(): Promise<IpcResult<DashboardActionResult>> {
   return invokeCommand<DashboardActionResult>(
     PHASE3_IPC_COMMANDS.dashboardReloadAll,
     undefined,
@@ -3948,9 +3971,7 @@ export async function dashboardReloadAll(): Promise<
   );
 }
 
-export async function dashboardStopAll(): Promise<
-  IpcResult<DashboardActionResult>
-> {
+export async function dashboardStopAll(): Promise<IpcResult<DashboardActionResult>> {
   return invokeCommand<DashboardActionResult>(
     PHASE3_IPC_COMMANDS.dashboardStopAll,
     undefined,

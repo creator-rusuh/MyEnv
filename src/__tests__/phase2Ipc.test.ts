@@ -66,10 +66,7 @@ function setTauriDesktopRuntime(enabled: boolean): void {
   }
 }
 
-function collectLeafKeys(
-  obj: Record<string, unknown>,
-  prefix = '',
-): Record<string, string> {
+function collectLeafKeys(obj: Record<string, unknown>, prefix = ''): Record<string, string> {
   const out: Record<string, string> = {};
   for (const [key, value] of Object.entries(obj)) {
     const fullKey = prefix ? `${prefix}.${key}` : key;
@@ -186,13 +183,10 @@ describe('Phase 2 Typed IPC Adapters & i18n Parity', () => {
       );
 
       // Direct unit test for lossless patch helper
-      const directPatch = patchIniLossless(
-        '; header\r\nmemory_limit = 256M ; keep me\r\n',
-        [{ key: 'memory_limit', value: '512M' }],
-      );
-      expect(directPatch.patchedContent).toBe(
-        '; header\r\nmemory_limit = 512M ; keep me\r\n',
-      );
+      const directPatch = patchIniLossless('; header\r\nmemory_limit = 256M ; keep me\r\n', [
+        { key: 'memory_limit', value: '512M' },
+      ]);
+      expect(directPatch.patchedContent).toBe('; header\r\nmemory_limit = 512M ; keep me\r\n');
 
       // Broken syntax refuses save with native-aligned ERR_CONFIG_SYNTAX_INVALID
       const brokenSave = await validateAndSaveConfig({
@@ -206,9 +200,7 @@ describe('Phase 2 Typed IPC Adapters & i18n Parity', () => {
       expect(brokenSave.error.code).toBe('ERR_CONFIG_SYNTAX_INVALID');
       expect(brokenSave.error.message).toMatch(/Refusing to save/i);
       expect(Array.isArray(brokenSave.error.details?.diagnostics)).toBe(true);
-      expect(
-        (brokenSave.error.details?.diagnostics as unknown[]).length,
-      ).toBeGreaterThan(0);
+      expect((brokenSave.error.details?.diagnostics as unknown[]).length).toBeGreaterThan(0);
 
       // Revert restores clean config
       const reverted = await revertLastValidConfig({ serviceId: 'php', version: '8.4.5' });

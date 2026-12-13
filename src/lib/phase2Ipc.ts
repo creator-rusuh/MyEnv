@@ -44,13 +44,7 @@ export type PlatformSupport =
   | { status: 'planned_v2' };
 
 export type ServiceRuntimeState =
-  | 'running'
-  | 'stopped'
-  | 'starting'
-  | 'restarting'
-  | 'error'
-  | 'degraded'
-  | 'unsupported';
+  'running' | 'stopped' | 'starting' | 'restarting' | 'error' | 'degraded' | 'unsupported';
 
 export interface InstalledVersion {
   serviceId: string;
@@ -208,8 +202,7 @@ export interface PhpExtensionToggleResult {
 }
 
 export type PtyOutputEvent =
-  | { event: 'output'; data: string }
-  | { event: 'exit'; exitCode: number | null };
+  { event: 'output'; data: string } | { event: 'exit'; exitCode: number | null };
 
 export interface PtySessionInfo {
   sessionId: string;
@@ -326,10 +319,7 @@ const INT_KEYS = new Set([
   'max_connections',
 ]);
 
-export function validateConfigSyntax(
-  format: ConfigFormat,
-  rawContent: string,
-): ConfigDiagnostic[] {
+export function validateConfigSyntax(format: ConfigFormat, rawContent: string): ConfigDiagnostic[] {
   const diagnostics: ConfigDiagnostic[] = [];
   const lines = rawContent.split(/\r?\n/);
 
@@ -420,10 +410,7 @@ export function validateConfigSyntax(
       // Strip inline comment outside quotes
       const valueWithoutComment = stripInlineIniComment(rawValueSegment).trim();
       if (BYTE_SIZE_KEYS.has(key.toLowerCase())) {
-        if (
-          valueWithoutComment !== '-1' &&
-          !/^\d+[KMGkmg]?$/.test(valueWithoutComment)
-        ) {
+        if (valueWithoutComment !== '-1' && !/^\d+[KMGkmg]?$/.test(valueWithoutComment)) {
           diagnostics.push({
             line: lineNumber,
             column: eqIndex + 2,
@@ -575,7 +562,12 @@ export function patchIniLossless(
     for (let i = 0; i < lines.length; i += 1) {
       const line = lines[i] ?? '';
       const trimmed = line.trim();
-      if (!trimmed || trimmed.startsWith(';') || trimmed.startsWith('#') || trimmed.startsWith('[')) {
+      if (
+        !trimmed ||
+        trimmed.startsWith(';') ||
+        trimmed.startsWith('#') ||
+        trimmed.startsWith('[')
+      ) {
         continue;
       }
 
@@ -1039,7 +1031,8 @@ function createInitialCatalog(): ServiceCatalogItem[] {
       activeVersion: null,
       runtimeState: 'stopped',
       runningPid: null,
-      windowsNotes: 'Portable stable/nightly rustc and cargo toolchain integrated with Code Playground.',
+      windowsNotes:
+        'Portable stable/nightly rustc and cargo toolchain integrated with Code Playground.',
       dataDirProtected: false,
     },
     {
@@ -1178,7 +1171,8 @@ function createInitialCatalog(): ServiceCatalogItem[] {
       activeVersion: '3.48.0',
       runtimeState: 'stopped',
       runningPid: null,
-      windowsNotes: 'Zero-daemon file-based tracker for .sqlite/.db files with WAL snapshot support.',
+      windowsNotes:
+        'Zero-daemon file-based tracker for .sqlite/.db files with WAL snapshot support.',
       dataDirProtected: true,
     },
     {
@@ -1951,9 +1945,7 @@ export function resetPhase2PreviewState(): void {
   previewState = createInitialPreviewState();
 }
 
-export function getPreviewPortConflictsSync(
-  serviceId?: string,
-): PortConflictDiagnosis[] {
+export function getPreviewPortConflictsSync(serviceId?: string): PortConflictDiagnosis[] {
   const filtered = serviceId
     ? previewState.conflicts.filter((c) => c.expectedOwnerId === serviceId)
     : previewState.conflicts;
@@ -2049,8 +2041,7 @@ export async function listServicesCatalog(): Promise<IpcResult<ServiceCatalogIte
 export async function listInstalledVersions(
   args: ListInstalledArgs = {},
 ): Promise<IpcResult<InstalledVersion[]>> {
-  const invokeArgs =
-    args.serviceId !== undefined ? { serviceId: args.serviceId } : undefined;
+  const invokeArgs = args.serviceId !== undefined ? { serviceId: args.serviceId } : undefined;
   return invokeCommand<InstalledVersion[]>(
     PHASE2_IPC_COMMANDS.servicesListInstalled,
     invokeArgs,
@@ -2058,9 +2049,7 @@ export async function listInstalledVersions(
       const matching = args.serviceId
         ? previewState.catalog.filter((svc) => svc.id === args.serviceId)
         : previewState.catalog;
-      return matching.flatMap((svc) =>
-        svc.installedVersions.map((ver) => ({ ...ver })),
-      );
+      return matching.flatMap((svc) => svc.installedVersions.map((ver) => ({ ...ver })));
     },
   );
 }
@@ -2133,8 +2122,7 @@ export async function startService(
             c.expectedOwnerId !== svc.id &&
             !(
               svc.category === 'web_server' &&
-              (c.expectedOwnerId === 'web_server' ||
-                c.expectedOwnerId === 'web_server_primary')
+              (c.expectedOwnerId === 'web_server' || c.expectedOwnerId === 'web_server_primary')
             ),
         );
       }
@@ -2168,36 +2156,32 @@ export async function stopService(
     invokeArgs.version = args.version;
   }
 
-  return invokeCommand<ServiceLifecycleResult>(
-    PHASE2_IPC_COMMANDS.servicesStop,
-    invokeArgs,
-    () => {
-      const svc = previewState.catalog.find((item) => item.id === args.serviceId);
-      if (!svc) {
-        const err: MyEnvError = {
-          code: 'ERR_INTERNAL',
-          message: `Unknown service "${args.serviceId}".`,
-        };
-        throw err;
-      }
-
-      const resolvedVersion = args.version ?? svc.activeVersion ?? 'default';
-      svc.runtimeState = 'stopped';
-      svc.runningPid = null;
-
-      return {
-        serviceId: svc.id,
-        version: resolvedVersion,
-        runtimeState: 'stopped',
-        pid: null,
-        boundPorts: [],
-        phpFastcgiPort: null,
-        phpXdebugPort: null,
-        rolledBackToBackup: false,
-        message: `${svc.name} stopped cleanly.`,
+  return invokeCommand<ServiceLifecycleResult>(PHASE2_IPC_COMMANDS.servicesStop, invokeArgs, () => {
+    const svc = previewState.catalog.find((item) => item.id === args.serviceId);
+    if (!svc) {
+      const err: MyEnvError = {
+        code: 'ERR_INTERNAL',
+        message: `Unknown service "${args.serviceId}".`,
       };
-    },
-  );
+      throw err;
+    }
+
+    const resolvedVersion = args.version ?? svc.activeVersion ?? 'default';
+    svc.runtimeState = 'stopped';
+    svc.runningPid = null;
+
+    return {
+      serviceId: svc.id,
+      version: resolvedVersion,
+      runtimeState: 'stopped',
+      pid: null,
+      boundPorts: [],
+      phpFastcgiPort: null,
+      phpXdebugPort: null,
+      rolledBackToBackup: false,
+      message: `${svc.name} stopped cleanly.`,
+    };
+  });
 }
 
 export async function restartService(
@@ -2228,8 +2212,7 @@ export async function restartService(
 export async function diagnoseServiceConflicts(
   args: DiagnoseConflictsArgs = {},
 ): Promise<IpcResult<PortConflictDiagnosis[]>> {
-  const invokeArgs =
-    args.serviceId !== undefined ? { serviceId: args.serviceId } : undefined;
+  const invokeArgs = args.serviceId !== undefined ? { serviceId: args.serviceId } : undefined;
   return invokeCommand<PortConflictDiagnosis[]>(
     PHASE2_IPC_COMMANDS.servicesDiagnoseConflicts,
     invokeArgs,
@@ -2304,10 +2287,7 @@ export async function patchVisualConfig(
         record.format === 'nginx'
           ? patchNginxLossless(args.rawContent, args.patches)
           : patchIniLossless(args.rawContent, args.patches);
-      const postDiagnostics = validateConfigSyntax(
-        record.format,
-        patchOutcome.patchedContent,
-      );
+      const postDiagnostics = validateConfigSyntax(record.format, patchOutcome.patchedContent);
       return {
         patchedContent: patchOutcome.patchedContent,
         diagnostics: postDiagnostics,
@@ -2427,11 +2407,7 @@ export async function listPhpExtensions(
       const arch: PhpArch = args.arch ?? 'x64';
       const enabledSet =
         previewState.enabledExtensions[args.version] ??
-        new Set(
-          PHP_EXTENSION_BLUEPRINTS.filter((ext) => ext.defaultEnabled).map(
-            (ext) => ext.id,
-          ),
-        );
+        new Set(PHP_EXTENSION_BLUEPRINTS.filter((ext) => ext.defaultEnabled).map((ext) => ext.id));
       previewState.enabledExtensions[args.version] = enabledSet;
 
       const extensions: PhpExtensionEntry[] = PHP_EXTENSION_BLUEPRINTS.map((bp) => {
@@ -2451,13 +2427,9 @@ export async function listPhpExtensions(
 
         const compatible = incompatibilityReason === null;
         const installed =
-          bp.bundled ||
-          Boolean(bp.previewInstalledUnverified) ||
-          enabledSet.has(bp.id);
+          bp.bundled || Boolean(bp.previewInstalledUnverified) || enabledSet.has(bp.id);
         const sha256Verified =
-          installed &&
-          !bp.previewInstalledUnverified &&
-          (bp.bundled || enabledSet.has(bp.id));
+          installed && !bp.previewInstalledUnverified && (bp.bundled || enabledSet.has(bp.id));
         const sha256 = installed
           ? makePreviewSha(`${bp.dllName}-${majorMinor}-${threadSafety}-${compiler}`)
           : '';
@@ -2520,9 +2492,7 @@ export async function togglePhpExtension(
         throw catalogRes.error;
       }
 
-      const entry = catalogRes.data.extensions.find(
-        (ext) => ext.id === args.extensionId,
-      );
+      const entry = catalogRes.data.extensions.find((ext) => ext.id === args.extensionId);
       if (!entry) {
         const err: MyEnvError = {
           code: 'ERR_INTERNAL',
@@ -2572,9 +2542,7 @@ export async function togglePhpExtension(
   );
 }
 
-export async function ptySpawn(
-  args: PtySpawnArgs,
-): Promise<IpcResult<PtySessionInfo>> {
+export async function ptySpawn(args: PtySpawnArgs): Promise<IpcResult<PtySessionInfo>> {
   if (!isTauriRuntime()) {
     const sessionId = `preview-pty-${++previewState.ptyCounter}`;
     const shell = (args.shell ?? 'pwsh').trim().toLowerCase();
@@ -2629,10 +2597,7 @@ export async function ptySpawn(
     if (args.cwd !== undefined) invokeArgs.cwd = args.cwd;
     if (args.shell !== undefined) invokeArgs.shell = args.shell;
 
-    const data = await invoke<PtySessionInfo>(
-      PHASE2_IPC_COMMANDS.ptySpawn,
-      invokeArgs,
-    );
+    const data = await invoke<PtySessionInfo>(PHASE2_IPC_COMMANDS.ptySpawn, invokeArgs);
     return { ok: true, data };
   } catch (err) {
     return { ok: false, error: normalizeMyEnvError(err) };
@@ -2663,8 +2628,7 @@ export async function ptyWrite(args: PtyWriteArgs): Promise<IpcResult<void>> {
           session.buffer = '';
           let response = '';
           if (cmd === 'php -v') {
-            response =
-              'PHP 8.4.5 (cli) (NTS Visual C++ 2022 x64) · MyEnv shim active';
+            response = 'PHP 8.4.5 (cli) (NTS Visual C++ 2022 x64) · MyEnv shim active';
           } else if (cmd === 'myenv status') {
             response =
               'Laravel Core: Nginx :80, PHP 8.4 (:9500), MySQL :3306, MariaDB :3307, Redis :6379, Mailpit :8025';

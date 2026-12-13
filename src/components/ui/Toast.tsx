@@ -191,12 +191,8 @@ export function Toast({
       />
 
       <div className="min-w-0 flex-1 space-y-1">
-        <p className="text-[13px] leading-5 font-semibold text-primary">
-          {title ?? defaultTitle}
-        </p>
-        {description ? (
-          <p className="text-xs leading-4 text-muted">{description}</p>
-        ) : null}
+        <p className="text-[13px] leading-5 font-semibold text-primary">{title ?? defaultTitle}</p>
+        {description ? <p className="text-xs leading-4 text-muted">{description}</p> : null}
 
         {tone === 'undo' && onUndo ? (
           <div className="flex items-center gap-2 pt-1">

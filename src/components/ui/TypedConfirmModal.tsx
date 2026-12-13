@@ -62,11 +62,7 @@ export function TypedConfirmModal({
           <Button ref={cancelBtnRef} variant="outline" onClick={onClose}>
             {cancelLabel ?? t('modal.cancel')}
           </Button>
-          <Button
-            variant="destructive"
-            disabled={!isExactMatch}
-            onClick={handleSubmit}
-          >
+          <Button variant="destructive" disabled={!isExactMatch} onClick={handleSubmit}>
             {confirmLabel ?? t('modal.confirm')}
           </Button>
         </>

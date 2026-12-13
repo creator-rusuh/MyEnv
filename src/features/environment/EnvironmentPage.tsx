@@ -102,9 +102,7 @@ export function EnvironmentPage() {
     }
     setTrustInput('');
     setAllowlist((prev) => {
-      const exists = prev.some(
-        (item) => item.path.toLowerCase() === res.data.path.toLowerCase(),
-      );
+      const exists = prev.some((item) => item.path.toLowerCase() === res.data.path.toLowerCase());
       return exists ? prev : [res.data, ...prev];
     });
     addToast({
@@ -133,9 +131,7 @@ export function EnvironmentPage() {
   };
 
   const handleInstallHook = async (hook: ShellHookStatus) => {
-    const approved = hook.requiresPolicyConsent
-      ? Boolean(policyConsents[hook.shell])
-      : true;
+    const approved = hook.requiresPolicyConsent ? Boolean(policyConsents[hook.shell]) : true;
     setBusyShell(hook.shell);
     const res = await environmentInstallShellHook(hook.shell, approved);
     setBusyShell(null);
@@ -305,7 +301,11 @@ export function EnvironmentPage() {
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="space-y-1">
             <div className="flex items-center gap-2">
-              <FolderCheck className="h-4 w-4 text-brand-accent" strokeWidth={1.5} aria-hidden="true" />
+              <FolderCheck
+                className="h-4 w-4 text-brand-accent"
+                strokeWidth={1.5}
+                aria-hidden="true"
+              />
               <h3 className="text-[14px] font-semibold text-primary">
                 {t('environment.allowlistTitle')}
               </h3>
@@ -389,7 +389,11 @@ export function EnvironmentPage() {
                     void handleRemoveAllowlist(entry.path);
                   }}
                 >
-                  <Trash2 className="h-3.5 w-3.5 text-error-text" strokeWidth={1.5} aria-hidden="true" />
+                  <Trash2
+                    className="h-3.5 w-3.5 text-error-text"
+                    strokeWidth={1.5}
+                    aria-hidden="true"
+                  />
                 </Button>
               </li>
             ))}
@@ -429,17 +433,9 @@ export function EnvironmentPage() {
               >
                 <div className="space-y-2.5">
                   <div className="flex items-start justify-between gap-2">
-                    <h4 className="text-[13px] font-semibold text-primary">
-                      {hook.displayName}
-                    </h4>
+                    <h4 className="text-[13px] font-semibold text-primary">{hook.displayName}</h4>
                     <Badge
-                      tone={
-                        !hook.available
-                          ? 'neutral'
-                          : hook.installed
-                            ? 'running'
-                            : 'warning'
-                      }
+                      tone={!hook.available ? 'neutral' : hook.installed ? 'running' : 'warning'}
                     >
                       {!hook.available
                         ? t('environment.hookUnavailable')
@@ -474,7 +470,11 @@ export function EnvironmentPage() {
                       className="space-y-2 rounded-[var(--radius-control)] border border-warning-border bg-warning-bg p-2.5 text-xs"
                     >
                       <div className="flex items-start gap-1.5 font-semibold text-warning-text">
-                        <ShieldAlert className="mt-0.5 h-3.5 w-3.5 shrink-0" strokeWidth={1.5} aria-hidden="true" />
+                        <ShieldAlert
+                          className="mt-0.5 h-3.5 w-3.5 shrink-0"
+                          strokeWidth={1.5}
+                          aria-hidden="true"
+                        />
                         <span>{t('environment.hookPolicyWarningTitle')}</span>
                       </div>
                       <p className="text-primary">
@@ -596,9 +596,7 @@ export function EnvironmentPage() {
       >
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="space-y-1">
-            <h3 className="text-[14px] font-semibold text-primary">
-              {t('environment.pathTitle')}
-            </h3>
+            <h3 className="text-[14px] font-semibold text-primary">{t('environment.pathTitle')}</h3>
             <p className="text-xs text-muted">{t('environment.pathSubtitle')}</p>
           </div>
 
@@ -728,7 +726,11 @@ export function EnvironmentPage() {
                         void handleDeleteUserPath(idx);
                       }}
                     >
-                      <Trash2 className="h-3.5 w-3.5 text-error-text" strokeWidth={1.5} aria-hidden="true" />
+                      <Trash2
+                        className="h-3.5 w-3.5 text-error-text"
+                        strokeWidth={1.5}
+                        aria-hidden="true"
+                      />
                     </Button>
                   </div>
                 </li>
@@ -788,9 +790,7 @@ export function EnvironmentPage() {
                   <p className="mt-1 text-xs text-muted">{tool.note}</p>
                 </div>
                 <Badge
-                  tone={
-                    !tool.installed ? 'neutral' : tool.enabled ? 'running' : 'warning'
-                  }
+                  tone={!tool.installed ? 'neutral' : tool.enabled ? 'running' : 'warning'}
                   dot={false}
                 >
                   <span className="inline-flex items-center gap-1">

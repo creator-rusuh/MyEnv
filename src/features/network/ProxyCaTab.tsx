@@ -1,12 +1,4 @@
-import {
-  useCallback,
-  useEffect,
-  useId,
-  useMemo,
-  useRef,
-  useState,
-  type FormEvent,
-} from 'react';
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type FormEvent } from 'react';
 import {
   Activity,
   Check,
@@ -28,11 +20,7 @@ import { Button } from '@/components/ui/Button';
 import { CodeWellDark } from '@/components/ui/CodeWellDark';
 import { MonoChip } from '@/components/ui/MonoChip';
 import { Switch } from '@/components/ui/Switch';
-import {
-  ensureRootCa,
-  getCaTrustMatrix,
-  type CaTrustState,
-} from '@/lib/phase1Ipc';
+import { ensureRootCa, getCaTrustMatrix, type CaTrustState } from '@/lib/phase1Ipc';
 import {
   networkExportRootCa,
   networkGetProxyConfig,
@@ -170,28 +158,26 @@ export function ProxyCaTab() {
   // Parallel initial fetch (zero waterfalls)
   useEffect(() => {
     let active = true;
-    void Promise.all([
-      networkGetProxyConfig(),
-      getCaTrustMatrix(),
-      networkListSiteCerts(),
-    ]).then(([proxyRes, caRes, certsRes]) => {
-      if (!active) return;
-      if (proxyRes.ok) {
-        hydrateProxyState(proxyRes.data);
-      }
-      if (caRes.ok) {
-        setCaMatrix({
-          rootCaExists: caRes.data.rootCaExists,
-          rootCaPath: caRes.data.rootCaPath,
-          rootCaSha256: caRes.data.rootCaSha256 ?? null,
-          checkedAtUtc: caRes.data.checkedAtUtc,
-          runtimes: caRes.data.runtimes,
-        });
-      }
-      if (certsRes.ok) {
-        setSiteCerts(certsRes.data);
-      }
-    });
+    void Promise.all([networkGetProxyConfig(), getCaTrustMatrix(), networkListSiteCerts()]).then(
+      ([proxyRes, caRes, certsRes]) => {
+        if (!active) return;
+        if (proxyRes.ok) {
+          hydrateProxyState(proxyRes.data);
+        }
+        if (caRes.ok) {
+          setCaMatrix({
+            rootCaExists: caRes.data.rootCaExists,
+            rootCaPath: caRes.data.rootCaPath,
+            rootCaSha256: caRes.data.rootCaSha256 ?? null,
+            checkedAtUtc: caRes.data.checkedAtUtc,
+            runtimes: caRes.data.runtimes,
+          });
+        }
+        if (certsRes.ok) {
+          setSiteCerts(certsRes.data);
+        }
+      },
+    );
 
     return () => {
       active = false;
@@ -281,15 +267,7 @@ export function ProxyCaTab() {
       title: t('network.proxyCa.credsClearedTitle'),
       description: t('network.proxyCa.credsClearedDesc'),
     });
-  }, [
-    httpProxyUrl,
-    socks5ProxyUrl,
-    noProxy,
-    proxyAuthEnabled,
-    hydrateProxyState,
-    addToast,
-    t,
-  ]);
+  }, [httpProxyUrl, socks5ProxyUrl, noProxy, proxyAuthEnabled, hydrateProxyState, addToast, t]);
 
   const handleTestLatency = useCallback(async () => {
     setTestingLatency(true);
@@ -311,8 +289,7 @@ export function ProxyCaTab() {
   const displayPsSnippet = useMemo(
     () =>
       sanitizePowershellSnippet(
-        proxyView?.powershellSnippet ??
-          '# Direct connection active (no global proxy configured)',
+        proxyView?.powershellSnippet ?? '# Direct connection active (no global proxy configured)',
       ),
     [proxyView?.powershellSnippet],
   );
@@ -498,11 +475,7 @@ export function ProxyCaTab() {
               </Badge>
               {proxyView?.hasStoredCredentials || proxyView?.storedViaDpapi ? (
                 <Badge tone="info" dot={false} data-testid="proxy-dpapi-badge">
-                  <Lock
-                    className="me-1 inline h-3 w-3"
-                    strokeWidth={1.5}
-                    aria-hidden="true"
-                  />
+                  <Lock className="me-1 inline h-3 w-3" strokeWidth={1.5} aria-hidden="true" />
                   {t('network.proxyCa.dpapiBadge')}
                 </Badge>
               ) : null}
@@ -760,9 +733,7 @@ export function ProxyCaTab() {
             >
               <Save className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />
               <span>
-                {savingProxy
-                  ? t('network.proxyCa.savingProxy')
-                  : t('network.proxyCa.saveProxyBtn')}
+                {savingProxy ? t('network.proxyCa.savingProxy') : t('network.proxyCa.saveProxyBtn')}
               </span>
             </Button>
           </div>
@@ -833,9 +804,7 @@ export function ProxyCaTab() {
                   <Copy className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />
                 )}
                 <span>
-                  {copiedPs
-                    ? t('network.proxyCa.copiedFeedback')
-                    : t('network.proxyCa.copyPsBtn')}
+                  {copiedPs ? t('network.proxyCa.copiedFeedback') : t('network.proxyCa.copyPsBtn')}
                 </span>
               </Button>
             </div>
@@ -916,9 +885,7 @@ export function ProxyCaTab() {
             >
               <RefreshCw className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />
               <span>
-                {retrusting
-                  ? t('network.proxyCa.retrusting')
-                  : t('network.proxyCa.retrustAllBtn')}
+                {retrusting ? t('network.proxyCa.retrusting') : t('network.proxyCa.retrustAllBtn')}
               </span>
             </Button>
           </div>
@@ -938,16 +905,12 @@ export function ProxyCaTab() {
             </div>
             {caMatrix?.rootCaSha256 ? (
               <div className="min-w-0">
-                <span className="text-muted">
-                  {t('network.proxyCa.caThumbprintLabel')}:{' '}
-                </span>
+                <span className="text-muted">{t('network.proxyCa.caThumbprintLabel')}: </span>
                 <MonoChip>{caMatrix.rootCaSha256.slice(0, 24)}…</MonoChip>
               </div>
             ) : null}
           </div>
-          <p className="text-xs leading-4 text-muted">
-            {t('network.proxyCa.caKeySafetyNote')}
-          </p>
+          <p className="text-xs leading-4 text-muted">{t('network.proxyCa.caKeySafetyNote')}</p>
           {lastExportPath ? (
             <p className="text-xs font-medium text-running-text">
               {t('network.proxyCa.caExportedDesc', { path: lastExportPath })}
@@ -1033,9 +996,7 @@ export function ProxyCaTab() {
                 </Badge>
               ) : null}
             </div>
-            <p className="text-xs leading-4 text-muted">
-              {t('network.proxyCa.certsSubtitle')}
-            </p>
+            <p className="text-xs leading-4 text-muted">{t('network.proxyCa.certsSubtitle')}</p>
           </div>
 
           <Button
@@ -1050,9 +1011,7 @@ export function ProxyCaTab() {
           >
             <RefreshCw className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />
             <span>
-              {renewingAll
-                ? t('network.proxyCa.renewingCerts')
-                : t('network.proxyCa.renewAllBtn')}
+              {renewingAll ? t('network.proxyCa.renewingCerts') : t('network.proxyCa.renewAllBtn')}
             </span>
           </Button>
         </div>
@@ -1097,10 +1056,7 @@ export function ProxyCaTab() {
                 siteCerts.map((cert) => {
                   const busy = renewingAll || renewingDomain === cert.domain;
                   return (
-                    <tr
-                      key={cert.domain}
-                      data-testid={`site-cert-row-${cert.domain}`}
-                    >
+                    <tr key={cert.domain} data-testid={`site-cert-row-${cert.domain}`}>
                       <th scope="row" className="px-3 py-2.5 text-start">
                         <p className="font-mono-ops font-semibold text-primary">
                           <bdi dir="ltr">{cert.domain}</bdi>
@@ -1142,11 +1098,7 @@ export function ProxyCaTab() {
                             void handleRenewSingleCert(cert.domain);
                           }}
                         >
-                          <RefreshCw
-                            className="h-3.5 w-3.5"
-                            strokeWidth={1.5}
-                            aria-hidden="true"
-                          />
+                          <RefreshCw className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />
                           <span>{t('network.proxyCa.renewSingleBtn')}</span>
                         </Button>
                       </td>

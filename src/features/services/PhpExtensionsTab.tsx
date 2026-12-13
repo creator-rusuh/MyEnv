@@ -41,9 +41,7 @@ export function PhpExtensionsTab({
 
   const [selectedVersion, setSelectedVersion] = useState(version);
   const [threadSafety, setThreadSafety] = useState<PhpThreadSafety>('NTS');
-  const [compiler, setCompiler] = useState<PhpCompiler>(() =>
-    defaultCompilerForVersion(version),
-  );
+  const [compiler, setCompiler] = useState<PhpCompiler>(() => defaultCompilerForVersion(version));
   const [arch] = useState<PhpArch>('x64');
   const [searchQuery, setSearchQuery] = useState('');
   const [catalog, setCatalog] = useState<PhpExtensionCatalogResponse | null>(null);
@@ -108,9 +106,7 @@ export function PhpExtensionsTab({
           ? {
               ...prev,
               extensions: prev.extensions.map((item) =>
-                item.id === ext.id
-                  ? { ...item, enabled: res.data.enabled, installed: true }
-                  : item,
+                item.id === ext.id ? { ...item, enabled: res.data.enabled, installed: true } : item,
               ),
             }
           : prev,
@@ -140,9 +136,7 @@ export function PhpExtensionsTab({
           <h3 className="text-[14px] leading-5 font-semibold text-primary">
             {t('phpExtensions.title')}
           </h3>
-          <p className="max-w-[68ch] text-xs leading-4 text-muted">
-            {t('phpExtensions.subtitle')}
-          </p>
+          <p className="max-w-[68ch] text-xs leading-4 text-muted">{t('phpExtensions.subtitle')}</p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
@@ -158,10 +152,7 @@ export function PhpExtensionsTab({
       {/* Strict Compatibility Filter Bar */}
       <div className="grid grid-cols-1 gap-3 rounded-[var(--radius-control)] border border-border-subtle bg-subtle p-3 md:grid-cols-12">
         <div className="flex flex-col gap-1 md:col-span-3">
-          <label
-            htmlFor={versionSelectId}
-            className="text-xs leading-4 font-medium text-primary"
-          >
+          <label htmlFor={versionSelectId} className="text-xs leading-4 font-medium text-primary">
             {t('phpExtensions.filterVersion')}
           </label>
           <select
@@ -196,11 +187,7 @@ export function PhpExtensionsTab({
                 size="sm"
                 aria-pressed={threadSafety === mode}
                 data-testid={`php-ext-ts-${mode.toLowerCase()}`}
-                title={
-                  mode === 'NTS'
-                    ? t('phpExtensions.ntsHint')
-                    : t('phpExtensions.tsHint')
-                }
+                title={mode === 'NTS' ? t('phpExtensions.ntsHint') : t('phpExtensions.tsHint')}
                 onClick={() => setThreadSafety(mode)}
               >
                 {mode}
@@ -238,9 +225,7 @@ export function PhpExtensionsTab({
               {arch}
             </MonoChip>
             <span className="text-xs text-muted">
-              {threadSafety === 'NTS'
-                ? t('phpExtensions.ntsHint')
-                : t('phpExtensions.tsHint')}
+              {threadSafety === 'NTS' ? t('phpExtensions.ntsHint') : t('phpExtensions.tsHint')}
             </span>
           </div>
         </div>
@@ -332,14 +317,10 @@ export function PhpExtensionsTab({
                       <div className="flex flex-wrap items-center gap-1.5">
                         <span className="font-semibold text-primary">{ext.name}</span>
                         <Badge tone="neutral" dot={false}>
-                          {ext.bundled
-                            ? t('phpExtensions.bundledTag')
-                            : t('phpExtensions.peclTag')}
+                          {ext.bundled ? t('phpExtensions.bundledTag') : t('phpExtensions.peclTag')}
                         </Badge>
                       </div>
-                      <p className="mt-0.5 text-xs leading-4 text-muted">
-                        {ext.description}
-                      </p>
+                      <p className="mt-0.5 text-xs leading-4 text-muted">{ext.description}</p>
                     </th>
 
                     <td className="px-3 py-2.5 align-top">
@@ -392,9 +373,7 @@ export function PhpExtensionsTab({
                           </Badge>
                         )}
                         {ext.sha256 ? (
-                          <MonoChip title={ext.sha256}>
-                            {ext.sha256.slice(0, 12)}
-                          </MonoChip>
+                          <MonoChip title={ext.sha256}>{ext.sha256.slice(0, 12)}</MonoChip>
                         ) : null}
                       </div>
                     </td>

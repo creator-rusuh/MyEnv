@@ -10,19 +10,13 @@ export interface SidebarToggleProps {
   className?: string;
 }
 
-export function SidebarToggle({
-  state,
-  onClick,
-  className = '',
-}: SidebarToggleProps) {
+export function SidebarToggle({ state, onClick, className = '' }: SidebarToggleProps) {
   const { t } = useI18n();
   const sidebarCollapsed = useAppStore((s) => s.sidebarCollapsed);
   const toggleSidebar = useAppStore((s) => s.toggleSidebar);
 
   const isCollapsed = state ? state === 'expand' : sidebarCollapsed;
-  const label = isCollapsed
-    ? t('titlebar.expandSidebar')
-    : t('titlebar.collapseSidebar');
+  const label = isCollapsed ? t('titlebar.expandSidebar') : t('titlebar.collapseSidebar');
 
   return (
     <button

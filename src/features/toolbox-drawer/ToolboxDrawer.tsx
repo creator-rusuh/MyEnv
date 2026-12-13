@@ -45,15 +45,13 @@ function computePreview(tool: ToolboxToolId, input: string): string {
         : `UTC:   ${parsed.toUTCString()}\nEpoch: ${Math.floor(parsed.getTime() / 1000)}`;
     }
     case 'regex':
-      return `Pattern: /${input}/\nSample "shop.test": ${
-        (() => {
-          try {
-            return new RegExp(input).test('shop.test') ? 'MATCH' : 'NO MATCH';
-          } catch {
-            return 'INVALID REGEX';
-          }
-        })()
-      }`;
+      return `Pattern: /${input}/\nSample "shop.test": ${(() => {
+        try {
+          return new RegExp(input).test('shop.test') ? 'MATCH' : 'NO MATCH';
+        } catch {
+          return 'INVALID REGEX';
+        }
+      })()}`;
     case 'ports':
       return `Tracked ports: ${input}\nPID 4 (HTTP.sys): protected (kill blocked)`;
     case 'chmodCron':
@@ -118,9 +116,7 @@ export function ToolboxDrawer() {
   const filteredTools = useMemo(() => {
     const q = toolboxState.searchQuery.trim().toLowerCase();
     if (!q) return LEAN_TOOLS;
-    return LEAN_TOOLS.filter((tool) =>
-      t(tool.labelKey).toLowerCase().includes(q),
-    );
+    return LEAN_TOOLS.filter((tool) => t(tool.labelKey).toLowerCase().includes(q));
   }, [toolboxState.searchQuery, t]);
 
   // NFR Contract: Unmount DOM completely when closed; state stays in Zustand!
@@ -156,11 +152,7 @@ export function ToolboxDrawer() {
         <div className="flex items-start justify-between gap-3 border-b border-border-subtle px-4 py-3">
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-2">
-              <Wrench
-                className="h-4 w-4 text-brand-accent"
-                strokeWidth={1.5}
-                aria-hidden="true"
-              />
+              <Wrench className="h-4 w-4 text-brand-accent" strokeWidth={1.5} aria-hidden="true" />
               <h2 className="text-[15px] leading-[22px] font-semibold text-primary">
                 {t('toolbox.title')}
               </h2>
@@ -205,11 +197,7 @@ export function ToolboxDrawer() {
             {filteredTools.length === 0 ? (
               <div className="space-y-2 p-2 text-xs text-muted">
                 <p>{t('toolbox.emptySearch')}</p>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={() => setToolboxSearchQuery('')}
-                >
+                <Button size="sm" variant="outline" onClick={() => setToolboxSearchQuery('')}>
                   {t('toolbox.resetFilter')}
                 </Button>
               </div>
@@ -239,19 +227,14 @@ export function ToolboxDrawer() {
 
           <div className="flex min-w-0 flex-1 flex-col gap-3 overflow-y-auto p-4">
             <div className="flex flex-col gap-1.5">
-              <label
-                htmlFor="toolbox-tool-input"
-                className="text-xs font-medium text-primary"
-              >
+              <label htmlFor="toolbox-tool-input" className="text-xs font-medium text-primary">
                 {t('toolbox.inputLabel')}
               </label>
               <textarea
                 id="toolbox-tool-input"
                 rows={5}
                 value={currentInput}
-                onChange={(event) =>
-                  setToolboxInput(toolboxState.activeTool, event.target.value)
-                }
+                onChange={(event) => setToolboxInput(toolboxState.activeTool, event.target.value)}
                 spellCheck={false}
                 className="font-mono-ops w-full rounded-[var(--radius-control)] border border-border-strong bg-surface p-2.5 text-xs text-primary focus:border-brand-accent"
               />
@@ -259,9 +242,7 @@ export function ToolboxDrawer() {
 
             {toolboxState.activeTool === 'qr' ? (
               <div className="flex flex-col items-start gap-2">
-                <span className="text-xs font-medium text-primary">
-                  {t('toolbox.outputLabel')}
-                </span>
+                <span className="text-xs font-medium text-primary">{t('toolbox.outputLabel')}</span>
                 <div className="myenv-qr-frame" data-testid="qr-invariant-frame">
                   <svg
                     width="96"

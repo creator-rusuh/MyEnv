@@ -168,10 +168,7 @@ function canMountRealCodeMirror(): boolean {
   if (typeof navigator !== 'undefined' && /jsdom/i.test(navigator.userAgent)) {
     return false;
   }
-  if (
-    typeof Range === 'undefined' ||
-    typeof Range.prototype.getClientRects !== 'function'
-  ) {
+  if (typeof Range === 'undefined' || typeof Range.prototype.getClientRects !== 'function') {
     return false;
   }
   return true;
@@ -201,12 +198,7 @@ export function CodeMirrorConfigEditor({
   const resolvedAriaLabel = ariaLabel ?? t('configEditor.editorLabel');
 
   const errorLines = useMemo(
-    () =>
-      new Set(
-        diagnostics
-          .filter((d) => d.severity === 'error')
-          .map((d) => d.line),
-      ),
+    () => new Set(diagnostics.filter((d) => d.severity === 'error').map((d) => d.line)),
     [diagnostics],
   );
 
@@ -305,10 +297,7 @@ export function CodeMirrorConfigEditor({
               const lineNo = idx + 1;
               const isErr = errorLines.has(lineNo);
               return (
-                <div
-                  key={lineNo}
-                  className={isErr ? 'font-semibold text-error-text' : ''}
-                >
+                <div key={lineNo} className={isErr ? 'font-semibold text-error-text' : ''}>
                   {lineNo}
                 </div>
               );

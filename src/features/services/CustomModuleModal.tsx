@@ -1,10 +1,4 @@
-import {
-  useEffect,
-  useId,
-  useRef,
-  useState,
-  type FormEvent,
-} from 'react';
+import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { Plus, ShieldCheck, Terminal, Trash2 } from 'lucide-react';
 import { AlertBanner } from '@/components/ui/AlertBanner';
 import { Button } from '@/components/ui/Button';
@@ -101,9 +95,7 @@ export function CustomModuleModal({
   const [isTray, setIsTray] = useState(true);
 
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
-  const [submitError, setSubmitError] = useState<{ code: string; message: string } | null>(
-    null,
-  );
+  const [submitError, setSubmitError] = useState<{ code: string; message: string } | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
@@ -120,9 +112,7 @@ export function CustomModuleModal({
           : [makeArgRow('')],
       );
       setWorkingDir(editingModule.workingDir ?? '');
-      setDeclaredPortText(
-        editingModule.declaredPort ? String(editingModule.declaredPort) : '',
-      );
+      setDeclaredPortText(editingModule.declaredPort ? String(editingModule.declaredPort) : '');
       setHealthcheckUrl(editingModule.healthcheckUrl ?? '');
       setSha256Expected(editingModule.sha256Expected ?? '');
       setIsTray(editingModule.isTray);
@@ -251,9 +241,7 @@ export function CustomModuleModal({
       return;
     }
 
-    const cleanedArgs = argRows
-      .map((row) => row.value.trim())
-      .filter((arg) => arg.length > 0);
+    const cleanedArgs = argRows.map((row) => row.value.trim()).filter((arg) => arg.length > 0);
     const parsedPort = declaredPortText.trim()
       ? Number.parseInt(declaredPortText.trim(), 10)
       : null;
@@ -293,20 +281,14 @@ export function CustomModuleModal({
     onClose();
   };
 
-  const nonEmptyArgs = argRows
-    .map((row) => row.value.trim())
-    .filter((arg) => arg.length > 0);
+  const nonEmptyArgs = argRows.map((row) => row.value.trim()).filter((arg) => arg.length > 0);
   const isEditing = Boolean(editingModule);
 
   return (
     <ModalBase
       open={open}
       onClose={onClose}
-      title={
-        isEditing
-          ? t('customModules.modal.editTitle')
-          : t('customModules.modal.createTitle')
-      }
+      title={isEditing ? t('customModules.modal.editTitle') : t('customModules.modal.createTitle')}
       description={t('customModules.modal.description')}
       size="lg"
       initialFocusRef={labelInputRef}
@@ -352,9 +334,7 @@ export function CustomModuleModal({
             tone="error"
             code={submitError.code}
             title={
-              isEditing
-                ? t('customModules.modal.editTitle')
-                : t('customModules.modal.createTitle')
+              isEditing ? t('customModules.modal.editTitle') : t('customModules.modal.createTitle')
             }
             description={submitError.message}
             data-testid="custom-module-submit-error"
@@ -540,13 +520,15 @@ export function CustomModuleModal({
           data-testid="custom-module-args-builder"
         >
           <legend className="flex items-center gap-1.5 px-1 text-xs leading-4 font-semibold text-primary">
-            <Terminal className="h-3.5 w-3.5 text-brand-accent" strokeWidth={1.5} aria-hidden="true" />
+            <Terminal
+              className="h-3.5 w-3.5 text-brand-accent"
+              strokeWidth={1.5}
+              aria-hidden="true"
+            />
             <span>{t('customModules.modal.argsLegend')}</span>
           </legend>
 
-          <p className="text-xs leading-4 text-muted">
-            {t('customModules.modal.argsHelper')}
-          </p>
+          <p className="text-xs leading-4 text-muted">{t('customModules.modal.argsHelper')}</p>
 
           <div className="space-y-2">
             {argRows.map((row, index) => (
@@ -596,9 +578,7 @@ export function CustomModuleModal({
             {executable.trim() ? (
               <div className="flex flex-wrap items-center gap-1 text-xs text-muted">
                 <span>{t('customModules.modal.argvPreviewTitle')}:</span>
-                <MonoChip emphasis="primary">
-                  {extractExecutableBasename(executable)}
-                </MonoChip>
+                <MonoChip emphasis="primary">{extractExecutableBasename(executable)}</MonoChip>
                 {nonEmptyArgs.map((arg, idx) => (
                   <MonoChip key={`${idx}-${arg}`}>{arg}</MonoChip>
                 ))}

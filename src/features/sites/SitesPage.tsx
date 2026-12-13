@@ -133,7 +133,7 @@ export function SitesPage() {
   }, [loadSites]);
 
   const selectedSite = useMemo(
-    () => (selectedSiteId ? sites.find((s) => s.id === selectedSiteId) ?? null : null),
+    () => (selectedSiteId ? (sites.find((s) => s.id === selectedSiteId) ?? null) : null),
     [sites, selectedSiteId],
   );
 
@@ -169,9 +169,7 @@ export function SitesPage() {
     );
     const res = await sitesUpdate({ id: site.id, isFavorite: nextFav });
     if (res.ok) {
-      setSites((prev) =>
-        prev.map((item) => (item.id === site.id ? res.data.site : item)),
-      );
+      setSites((prev) => prev.map((item) => (item.id === site.id ? res.data.site : item)));
     } else {
       setSites((prev) =>
         prev.map((item) => (item.id === site.id ? { ...item, isFavorite: !nextFav } : item)),
@@ -277,10 +275,7 @@ export function SitesPage() {
   }
 
   return (
-    <div
-      data-testid="sites-page"
-      className="mx-auto flex w-full max-w-[1360px] flex-col gap-4 p-4"
-    >
+    <div data-testid="sites-page" className="mx-auto flex w-full max-w-[1360px] flex-col gap-4 p-4">
       {/* Header Toolbar */}
       <section className="rounded-[var(--radius-card)] border border-border-subtle bg-surface p-4 shadow-[var(--shadow-card)]">
         <div className="flex flex-wrap items-start justify-between gap-3">
@@ -665,7 +660,11 @@ export function SitesPage() {
                     data-testid={`site-detail-btn-${site.id}`}
                     onClick={() => openSiteDetail(site.id, site.domain)}
                   >
-                    <SlidersHorizontal className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />
+                    <SlidersHorizontal
+                      className="h-3.5 w-3.5"
+                      strokeWidth={1.5}
+                      aria-hidden="true"
+                    />
                     <span>{t('sites.detail')}</span>
                   </Button>
                   <Button
@@ -684,7 +683,11 @@ export function SitesPage() {
                     title={t('sites.delete')}
                     onClick={() => setSitePendingDelete(site)}
                   >
-                    <Trash2 className="h-3.5 w-3.5 text-error-text" strokeWidth={1.5} aria-hidden="true" />
+                    <Trash2
+                      className="h-3.5 w-3.5 text-error-text"
+                      strokeWidth={1.5}
+                      aria-hidden="true"
+                    />
                   </Button>
                 </div>
               </div>
@@ -791,7 +794,11 @@ export function SitesPage() {
                         aria-label={`${t('sites.openSite')} ${site.domain}`}
                         onClick={() => handleOpenBrowser(site)}
                       >
-                        <ExternalLink className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />
+                        <ExternalLink
+                          className="h-3.5 w-3.5"
+                          strokeWidth={1.5}
+                          aria-hidden="true"
+                        />
                       </Button>
                       <Button
                         variant="outline"
@@ -814,7 +821,11 @@ export function SitesPage() {
                         aria-label={`${t('sites.delete')} ${site.domain}`}
                         onClick={() => setSitePendingDelete(site)}
                       >
-                        <Trash2 className="h-3.5 w-3.5 text-error-text" strokeWidth={1.5} aria-hidden="true" />
+                        <Trash2
+                          className="h-3.5 w-3.5 text-error-text"
+                          strokeWidth={1.5}
+                          aria-hidden="true"
+                        />
                       </Button>
                     </div>
                   </div>

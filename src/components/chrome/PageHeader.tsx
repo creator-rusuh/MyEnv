@@ -55,12 +55,7 @@ const ROUTE_TITLE_KEYS: Record<AppRoute, string> = {
   settings: 'nav.settings',
 };
 
-export function PageHeader({
-  sidebar,
-  title,
-  breadcrumbs,
-  className = '',
-}: PageHeaderProps) {
+export function PageHeader({ sidebar, title, breadcrumbs, className = '' }: PageHeaderProps) {
   const { t } = useI18n();
   const activeRoute = useAppStore((s) => s.activeRoute);
   const setActiveRoute = useAppStore((s) => s.setActiveRoute);
@@ -134,9 +129,7 @@ export function PageHeader({
       });
     }
 
-    const opPromise = next
-      ? startupGroupsStart(targetGroupId)
-      : startupGroupsStop(targetGroupId);
+    const opPromise = next ? startupGroupsStart(targetGroupId) : startupGroupsStop(targetGroupId);
 
     void opPromise.then(async (res) => {
       if (!isLatestStackOperationSeq(seq)) return;
@@ -330,19 +323,14 @@ export function PageHeader({
               <span className="hidden lg:inline">{t('header.reload')}</span>
             </Button>
 
-            <span
-              aria-hidden="true"
-              className="mx-0.5 h-4 w-px shrink-0 bg-border-subtle"
-            />
+            <span aria-hidden="true" className="mx-0.5 h-4 w-px shrink-0 bg-border-subtle" />
 
             <Button
               variant="outline"
               size="sm"
               aria-pressed={activeDrawer === 'terminal'}
               onClick={() => toggleDrawer('terminal')}
-              className={
-                activeDrawer === 'terminal' ? 'border-brand-accent bg-brand-wash' : ''
-              }
+              className={activeDrawer === 'terminal' ? 'border-brand-accent bg-brand-wash' : ''}
             >
               <Terminal className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />
               <span>{t('header.terminal')}</span>
@@ -356,9 +344,7 @@ export function PageHeader({
               size="sm"
               aria-pressed={activeDrawer === 'toolbox'}
               onClick={() => toggleDrawer('toolbox')}
-              className={
-                activeDrawer === 'toolbox' ? 'border-brand-accent bg-brand-wash' : ''
-              }
+              className={activeDrawer === 'toolbox' ? 'border-brand-accent bg-brand-wash' : ''}
             >
               <Wrench className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />
               <span>{t('header.toolbox')}</span>

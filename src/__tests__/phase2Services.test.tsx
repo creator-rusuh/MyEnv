@@ -4,14 +4,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '@/App';
 import { createConfigEditorExtensions } from '@/features/services/CodeMirrorConfigEditor';
 import { PhpExtensionsTab } from '@/features/services/PhpExtensionsTab';
-import {
-  PortConflictBanner,
-  computeSafeShiftPort,
-} from '@/features/services/PortConflictBanner';
-import {
-  ServicesPage,
-  resolveConflictTargetService,
-} from '@/features/services/ServicesPage';
+import { PortConflictBanner, computeSafeShiftPort } from '@/features/services/PortConflictBanner';
+import { ServicesPage, resolveConflictTargetService } from '@/features/services/ServicesPage';
 import {
   listPhpExtensions,
   listServicesCatalog,
@@ -198,10 +192,7 @@ describe('Phase 2 Frontend: Services (11), CodeMirror 6 + CST (22/44), PHP .dll 
 
     fireEvent.click(redisSwitch);
     await waitFor(() => {
-      expect(screen.getByTestId('php-ext-switch-redis')).toHaveAttribute(
-        'aria-checked',
-        'true',
-      );
+      expect(screen.getByTestId('php-ext-switch-redis')).toHaveAttribute('aria-checked', 'true');
     });
     expect(onConfigPatched).toHaveBeenCalledTimes(1);
 
@@ -212,9 +203,7 @@ describe('Phase 2 Frontend: Services (11), CodeMirror 6 + CST (22/44), PHP .dll 
     });
     const redisRowTs = screen.getByTestId('php-ext-row-redis');
     expect(within(redisRowTs).getByText('Locked')).toBeInTheDocument();
-    expect(
-      within(redisRowTs).getByText(/Thread safety mismatch/i),
-    ).toBeInTheDocument();
+    expect(within(redisRowTs).getByText(/Thread safety mismatch/i)).toBeInTheDocument();
 
     // Switch back to NTS, then switch Compiler to VS16 on PHP 8.4 -> compiler ABI lock on xdebug
     fireEvent.click(screen.getByTestId('php-ext-ts-nts'));
@@ -369,12 +358,7 @@ describe('Phase 2 Frontend: Services (11), CodeMirror 6 + CST (22/44), PHP .dll 
     expect(catalogRes.ok).toBe(true);
     if (!catalogRes.ok) return;
 
-    render(
-      <PhpExtensionsTab
-        version="8.4.5"
-        availableVersions={['8.4.5', '8.3.16']}
-      />,
-    );
+    render(<PhpExtensionsTab version="8.4.5" availableVersions={['8.4.5', '8.3.16']} />);
 
     await waitFor(() => {
       expect(screen.getByTestId('php-ext-row-igbinary')).toBeInTheDocument();

@@ -1,11 +1,12 @@
-@import "tailwindcss";
-@import "../../design/tokens.css";
-@import "@xterm/xterm/css/xterm.css";
+@import 'tailwindcss';
+@import '../../design/tokens.css';
+@import '@xterm/xterm/css/xterm.css';
 
 /* Ensure self-hosted @fontsource-variable packages resolve seamlessly offline */
 :root {
-  --font-ui: "Geist Variable", "Geist", "Segoe UI", system-ui, -apple-system, sans-serif;
-  --font-code: "JetBrains Mono Variable", "JetBrains Mono", "Cascadia Code", Consolas, ui-monospace, monospace;
+  --font-ui: 'Geist Variable', 'Geist', 'Segoe UI', system-ui, -apple-system, sans-serif;
+  --font-code:
+    'JetBrains Mono Variable', 'JetBrains Mono', 'Cascadia Code', Consolas, ui-monospace, monospace;
 }
 
 @layer components {

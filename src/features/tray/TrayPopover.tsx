@@ -1,11 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import {
-  ExternalLink,
-  Power,
-  ShieldAlert,
-  ShieldCheck,
-  Square,
-} from 'lucide-react';
+import { ExternalLink, Power, ShieldAlert, ShieldCheck, Square } from 'lucide-react';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { MonoChip } from '@/components/ui/MonoChip';
@@ -98,9 +92,7 @@ export function TrayPopover() {
               </bdi>
             </span>
             <span aria-hidden="true">·</span>
-            <span>
-              {t('tray.activeSites', { count: snapshot?.activeSitesCount ?? 0 })}
-            </span>
+            <span>{t('tray.activeSites', { count: snapshot?.activeSitesCount ?? 0 })}</span>
           </div>
         </div>
 
@@ -119,9 +111,17 @@ export function TrayPopover() {
       <div className="flex items-center justify-between gap-2 border-b border-border-subtle bg-subtle px-3.5 py-2 text-xs text-muted">
         <span className="inline-flex items-center gap-1.5">
           {helperDegraded ? (
-            <ShieldAlert className="h-3.5 w-3.5 text-error-text" strokeWidth={1.5} aria-hidden="true" />
+            <ShieldAlert
+              className="h-3.5 w-3.5 text-error-text"
+              strokeWidth={1.5}
+              aria-hidden="true"
+            />
           ) : (
-            <ShieldCheck className="h-3.5 w-3.5 text-running-text" strokeWidth={1.5} aria-hidden="true" />
+            <ShieldCheck
+              className="h-3.5 w-3.5 text-running-text"
+              strokeWidth={1.5}
+              aria-hidden="true"
+            />
           )}
           <span>
             {snapshot?.helperStatus === 'uac_mode'
@@ -179,10 +179,7 @@ export function TrayPopover() {
           <span>{t('tray.openDashboard')}</span>
         </Button>
 
-        <div
-          data-testid="tray-footer-actions"
-          className="flex items-center justify-between gap-4"
-        >
+        <div data-testid="tray-footer-actions" className="flex items-center justify-between gap-4">
           <Button
             variant="destructive"
             size="md"

@@ -2,8 +2,10 @@ import type { ButtonHTMLAttributes } from 'react';
 
 export type SwitchVisualState = 'on' | 'off' | 'disabled';
 
-export interface SwitchProps
-  extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'onChange' | 'role'> {
+export interface SwitchProps extends Omit<
+  ButtonHTMLAttributes<HTMLButtonElement>,
+  'onChange' | 'role'
+> {
   checked?: boolean;
   onCheckedChange?: (checked: boolean) => void;
   /** FigCraft Code Connect state shortcut */

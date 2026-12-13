@@ -121,8 +121,8 @@ export function StartupGroupsPage() {
   const [sites, setSites] = useState<SiteRecord[]>(() =>
     isTauriRuntime() ? [] : getPreviewSitesSync(),
   );
-  const [selectedGroupId, setSelectedGroupId] = useState<string | null>(
-    () => (isTauriRuntime() ? null : getPreviewStartupGroupsSync()[0]?.id ?? null),
+  const [selectedGroupId, setSelectedGroupId] = useState<string | null>(() =>
+    isTauriRuntime() ? null : (getPreviewStartupGroupsSync()[0]?.id ?? null),
   );
   const [draft, setDraft] = useState<DraftState>(() => {
     const initial = isTauriRuntime() ? undefined : getPreviewStartupGroupsSync()[0];
@@ -147,23 +147,22 @@ export function StartupGroupsPage() {
   const [saving, setSaving] = useState(false);
   const [busyGroupId, setBusyGroupId] = useState<string | null>(null);
 
-  const refreshData = useCallback(async (keepSelectedId?: string | null) => {
-    const [groupsRes, sitesRes] = await Promise.all([
-      startupGroupsList(),
-      sitesList(),
-    ]);
-    if (sitesRes.ok) setSites(sitesRes.data);
-    if (groupsRes.ok) {
-      setGroups(groupsRes.data);
-      const targetId = keepSelectedId ?? selectedGroupId;
-      const found =
-        groupsRes.data.find((g) => g.id === targetId) ?? groupsRes.data[0] ?? null;
-      if (found) {
-        setSelectedGroupId(found.id);
-        setDraft(recordToDraft(found));
+  const refreshData = useCallback(
+    async (keepSelectedId?: string | null) => {
+      const [groupsRes, sitesRes] = await Promise.all([startupGroupsList(), sitesList()]);
+      if (sitesRes.ok) setSites(sitesRes.data);
+      if (groupsRes.ok) {
+        setGroups(groupsRes.data);
+        const targetId = keepSelectedId ?? selectedGroupId;
+        const found = groupsRes.data.find((g) => g.id === targetId) ?? groupsRes.data[0] ?? null;
+        if (found) {
+          setSelectedGroupId(found.id);
+          setDraft(recordToDraft(found));
+        }
       }
-    }
-  }, [selectedGroupId]);
+    },
+    [selectedGroupId],
+  );
 
   useEffect(() => {
     if (!isTauriRuntime()) return;
@@ -318,9 +317,7 @@ export function StartupGroupsPage() {
   const handleRunGroup = async (group: StartupGroupRecord, action: 'start' | 'stop') => {
     setBusyGroupId(group.id);
     const res =
-      action === 'start'
-        ? await startupGroupsStart(group.id)
-        : await startupGroupsStop(group.id);
+      action === 'start' ? await startupGroupsStart(group.id) : await startupGroupsStop(group.id);
     setBusyGroupId(null);
 
     if (!res.ok) {
@@ -336,8 +333,7 @@ export function StartupGroupsPage() {
         action === 'start'
           ? t('startupGroups.startedToastTitle')
           : t('startupGroups.stoppedToastTitle'),
-      description:
-        res.data.steps[0]?.message ?? `${group.name} (${action})`,
+      description: res.data.steps[0]?.message ?? `${group.name} (${action})`,
     });
   };
 
@@ -403,10 +399,7 @@ export function StartupGroupsPage() {
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
         {/* Master Group List */}
-        <section
-          aria-label={t('startupGroups.title')}
-          className="space-y-3 lg:col-span-5"
-        >
+        <section aria-label={t('startupGroups.title')} className="space-y-3 lg:col-span-5">
           {groups.map((group) => {
             const isSelected = selectedGroupId === group.id;
             const isRunning = group.runningCount > 0;
@@ -445,9 +438,7 @@ export function StartupGroupsPage() {
                         ) : null}
                       </div>
                       {group.description ? (
-                        <p className="mt-1 text-xs leading-4 text-muted">
-                          {group.description}
-                        </p>
+                        <p className="mt-1 text-xs leading-4 text-muted">{group.description}</p>
                       ) : null}
                     </div>
                   </button>
@@ -530,9 +521,7 @@ export function StartupGroupsPage() {
                 }}
               >
                 <Save className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />
-                <span>
-                  {saving ? t('startupGroups.saving') : t('startupGroups.saveChanges')}
-                </span>
+                <span>{saving ? t('startupGroups.saving') : t('startupGroups.saveChanges')}</span>
               </Button>
             </div>
           </div>
@@ -549,9 +538,7 @@ export function StartupGroupsPage() {
               label={t('startupGroups.descriptionLabel')}
               value={draft.description}
               placeholder={t('startupGroups.descriptionPlaceholder')}
-              onChange={(e) =>
-                setDraft((prev) => ({ ...prev, description: e.target.value }))
-              }
+              onChange={(e) => setDraft((prev) => ({ ...prev, description: e.target.value }))}
             />
           </div>
 
@@ -599,9 +586,7 @@ export function StartupGroupsPage() {
                       key={policy}
                       type="button"
                       aria-pressed={active}
-                      onClick={() =>
-                        setDraft((prev) => ({ ...prev, failurePolicy: policy }))
-                      }
+                      onClick={() => setDraft((prev) => ({ ...prev, failurePolicy: policy }))}
                       className={[
                         'rounded-[var(--radius-control)] border px-3 py-1.5 text-xs font-medium cursor-pointer',
                         active
@@ -673,9 +658,7 @@ export function StartupGroupsPage() {
                       <div className="flex min-w-0 items-center gap-2.5">
                         <MonoChip>{idx + 1}</MonoChip>
                         <div className="min-w-0">
-                          <div className="truncate font-semibold text-primary">
-                            {display.name}
-                          </div>
+                          <div className="truncate font-semibold text-primary">{display.name}</div>
                           {display.meta ? (
                             <div className="font-mono-ops text-xs text-muted">
                               <bdi dir="ltr">{display.meta}</bdi>
@@ -709,7 +692,11 @@ export function StartupGroupsPage() {
                           aria-label={t('startupGroups.removeItem', { name: display.name })}
                           onClick={() => handleRemoveItem(idx)}
                         >
-                          <Trash2 className="h-3.5 w-3.5 text-error-text" strokeWidth={1.5} aria-hidden="true" />
+                          <Trash2
+                            className="h-3.5 w-3.5 text-error-text"
+                            strokeWidth={1.5}
+                            aria-hidden="true"
+                          />
                         </Button>
                       </div>
                     </li>
@@ -721,10 +708,7 @@ export function StartupGroupsPage() {
             {/* Add Service / Site Picker */}
             <div className="flex flex-wrap items-end gap-2 pt-2">
               <div className="flex flex-1 flex-col min-w-[220px]">
-                <label
-                  htmlFor={addItemSelectId}
-                  className="mb-1.5 text-xs font-medium text-muted"
-                >
+                <label htmlFor={addItemSelectId} className="mb-1.5 text-xs font-medium text-muted">
                   {t('startupGroups.addItemLabel')}
                 </label>
                 <select
@@ -736,10 +720,7 @@ export function StartupGroupsPage() {
                 >
                   <optgroup label={t('startupGroups.addServiceGroup')}>
                     {AVAILABLE_SERVICES.map((svc) => (
-                      <option
-                        key={svc.id}
-                        value={`service_version::${svc.id}::${svc.version}`}
-                      >
+                      <option key={svc.id} value={`service_version::${svc.id}::${svc.version}`}>
                         {svc.label} ({svc.version} · {svc.ports})
                       </option>
                     ))}
@@ -777,7 +758,11 @@ export function StartupGroupsPage() {
                     id={deleteGuardReasonId}
                     className="inline-flex items-start gap-1.5 text-xs leading-4 text-warning-text"
                   >
-                    <ShieldAlert className="mt-0.5 h-3.5 w-3.5 shrink-0" strokeWidth={1.5} aria-hidden="true" />
+                    <ShieldAlert
+                      className="mt-0.5 h-3.5 w-3.5 shrink-0"
+                      strokeWidth={1.5}
+                      aria-hidden="true"
+                    />
                     <span>{t('startupGroups.deleteBlockedReason')}</span>
                   </p>
                 ) : null}

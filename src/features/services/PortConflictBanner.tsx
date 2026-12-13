@@ -47,10 +47,7 @@ export function computeSafeShiftPort(port: number): number {
     preferredStarts.push(Math.max(MIN_UNPRIVILEGED_PORT, normalized + 1000));
   }
 
-  if (
-    normalized - 1000 >= MIN_UNPRIVILEGED_PORT &&
-    normalized - 1000 <= MAX_TCP_PORT
-  ) {
+  if (normalized - 1000 >= MIN_UNPRIVILEGED_PORT && normalized - 1000 <= MAX_TCP_PORT) {
     preferredStarts.push(normalized - 1000);
   }
 
@@ -126,20 +123,13 @@ export function PortConflictBanner({
             <h2 className="text-[14px] leading-5 font-semibold text-primary">
               {t('portConflict.bannerTitle', { count: conflicts.length })}
             </h2>
-            <p className="text-xs leading-4 text-muted">
-              {t('portConflict.bannerSubtitle')}
-            </p>
+            <p className="text-xs leading-4 text-muted">{t('portConflict.bannerSubtitle')}</p>
           </div>
         </div>
 
         <div className="flex shrink-0 items-center gap-1.5">
           {onRefresh ? (
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={onRefresh}
-              disabled={isBusy}
-            >
+            <Button variant="outline" size="sm" onClick={onRefresh} disabled={isBusy}>
               <RefreshCw className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />
               <span>{t('portConflict.recheck')}</span>
             </Button>
@@ -186,9 +176,7 @@ export function PortConflictBanner({
                         ERR_PID4_SYSTEM_PROTECTED
                       </Badge>
                     ) : (
-                      <Badge tone="warning">
-                        {t('portConflict.userProcessTitle')}
-                      </Badge>
+                      <Badge tone="warning">{t('portConflict.userProcessTitle')}</Badge>
                     )}
                   </div>
 
@@ -228,7 +216,9 @@ export function PortConflictBanner({
                   ) : (
                     <dl className="grid grid-cols-1 gap-x-4 gap-y-1 text-xs sm:grid-cols-2">
                       <div className="flex items-center gap-1.5">
-                        <dt className="font-medium text-muted">{t('portConflict.processLabel')}:</dt>
+                        <dt className="font-medium text-muted">
+                          {t('portConflict.processLabel')}:
+                        </dt>
                         <dd className="font-mono-ops text-primary">
                           <bdi dir="ltr">{conflict.liveOwner.processName}</bdi>
                         </dd>

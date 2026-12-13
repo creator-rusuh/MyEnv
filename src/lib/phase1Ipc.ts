@@ -145,8 +145,7 @@ export interface ChecksumReport {
 const PREVIEW_UPDATED_AT_UTC = '2026-12-09T08:00:00Z';
 const PREVIEW_ROOT_CA_PATH = 'C:\\ProgramData\\MyEnv\\certs\\ca\\MyEnv-Root-CA.crt';
 const PREVIEW_ROOT_CA_KEY_PATH = 'C:\\ProgramData\\MyEnv\\certs\\ca\\MyEnv-Root-CA.key';
-const PREVIEW_ROOT_CA_SHA256 =
-  '4f9a2c8e1d7b6053a4f8c2e19b0d7a36c5e8f1a2b4d6c8e0f1a3b5c7d9e1f2a4';
+const PREVIEW_ROOT_CA_SHA256 = '4f9a2c8e1d7b6053a4f8c2e19b0d7a36c5e8f1a2b4d6c8e0f1a3b5c7d9e1f2a4';
 const SHA256_HEX_REGEX = /^[0-9a-f]{64}$/;
 
 const PREVIEW_PORT_REGISTRY: readonly PortAllocation[] = [
@@ -463,34 +462,26 @@ export async function inspectLivePorts(): Promise<IpcResult<LivePortOwner[]>> {
 }
 
 export async function getHelperStatus(): Promise<IpcResult<HelperStatus>> {
-  return invokeCommand<HelperStatus>(
-    PHASE1_IPC_COMMANDS.helperGetStatus,
-    undefined,
-    () => ({
-      daemonRunning: true,
-      pipeName: '\\\\.\\pipe\\myenv-helper-v1',
-      currentSid: 'S-1-5-21-0000000000-0000000000-0000000000-1001',
-      secretConfigured: true,
-      modeSummary: 'Browser preview fallback (helper daemon simulated)',
-    }),
-  );
+  return invokeCommand<HelperStatus>(PHASE1_IPC_COMMANDS.helperGetStatus, undefined, () => ({
+    daemonRunning: true,
+    pipeName: '\\\\.\\pipe\\myenv-helper-v1',
+    currentSid: 'S-1-5-21-0000000000-0000000000-0000000000-1001',
+    secretConfigured: true,
+    modeSummary: 'Browser preview fallback (helper daemon simulated)',
+  }));
 }
 
 export async function listHostsDocument(): Promise<IpcResult<HostsDocument>> {
-  return invokeCommand<HostsDocument>(
-    PHASE1_IPC_COMMANDS.networkListHosts,
-    undefined,
-    () => ({
-      managedEntries: [
-        { ip: '127.0.0.1', hostname: 'shop.test' },
-        { ip: '127.0.0.1', hostname: 'docs.test' },
-        { ip: '127.0.0.1', hostname: 'storefront.test' },
-        { ip: '127.0.0.1', hostname: 'portal.test' },
-      ],
-      customEntries: [{ ip: '127.0.0.1', hostname: 'localhost' }],
-      rawLineCount: 24,
-    }),
-  );
+  return invokeCommand<HostsDocument>(PHASE1_IPC_COMMANDS.networkListHosts, undefined, () => ({
+    managedEntries: [
+      { ip: '127.0.0.1', hostname: 'shop.test' },
+      { ip: '127.0.0.1', hostname: 'docs.test' },
+      { ip: '127.0.0.1', hostname: 'storefront.test' },
+      { ip: '127.0.0.1', hostname: 'portal.test' },
+    ],
+    customEntries: [{ ip: '127.0.0.1', hostname: 'localhost' }],
+    rawLineCount: 24,
+  }));
 }
 
 export async function getCaTrustMatrix(): Promise<IpcResult<CaTrustMatrix>> {
@@ -508,84 +499,68 @@ export async function getCaTrustMatrix(): Promise<IpcResult<CaTrustMatrix>> {
 }
 
 export async function ensureRootCa(): Promise<IpcResult<RootCaInfo>> {
-  return invokeCommand<RootCaInfo>(
-    PHASE1_IPC_COMMANDS.networkEnsureRootCa,
-    undefined,
-    () => ({
-      certPath: PREVIEW_ROOT_CA_PATH,
-      keyPath: PREVIEW_ROOT_CA_KEY_PATH,
-      sha256Thumbprint: PREVIEW_ROOT_CA_SHA256,
-      subjectCn: 'MyEnv Local Development Root CA',
-      notAfterUtc: '2036-12-09T08:00:00Z',
-    }),
-  );
+  return invokeCommand<RootCaInfo>(PHASE1_IPC_COMMANDS.networkEnsureRootCa, undefined, () => ({
+    certPath: PREVIEW_ROOT_CA_PATH,
+    keyPath: PREVIEW_ROOT_CA_KEY_PATH,
+    sha256Thumbprint: PREVIEW_ROOT_CA_SHA256,
+    subjectCn: 'MyEnv Local Development Root CA',
+    notAfterUtc: '2036-12-09T08:00:00Z',
+  }));
 }
 
-export async function issueSiteCert(
-  args: IssueSiteCertArgs,
-): Promise<IpcResult<SiteCertInfo>> {
+export async function issueSiteCert(args: IssueSiteCertArgs): Promise<IpcResult<SiteCertInfo>> {
   const invokeArgs: Record<string, unknown> =
     args.extraSans !== undefined
       ? { domain: args.domain, extraSans: args.extraSans }
       : { domain: args.domain };
 
-  return invokeCommand<SiteCertInfo>(
-    PHASE1_IPC_COMMANDS.networkIssueSiteCert,
-    invokeArgs,
-    () => {
-      const normalizedDomain = args.domain.trim().toLowerCase();
-      if (!normalizedDomain) {
-        const err: MyEnvError = {
-          code: 'ERR_VHOST_INVALID',
-          message: 'Site domain cannot be empty when issuing a local TLS certificate.',
-          remediation_hint: 'Provide a valid local hostname such as shop.test.',
-        };
-        throw err;
-      }
-
-      const isIpLiteral =
-        /^(?:\d{1,3}\.){3}\d{1,3}$/.test(normalizedDomain) ||
-        normalizedDomain.includes(':');
-      const candidateSans: string[] = [normalizedDomain];
-      if (!isIpLiteral && !normalizedDomain.startsWith('*.')) {
-        candidateSans.push(`*.${normalizedDomain}`);
-      }
-      for (const extra of args.extraSans ?? []) {
-        const trimmed = extra.trim().toLowerCase();
-        if (trimmed) {
-          candidateSans.push(trimmed);
-        }
-      }
-      const sans = Array.from(new Set(candidateSans));
-      const fileStem = sanitizeCertFilename(normalizedDomain);
-
-      return {
-        domain: normalizedDomain,
-        certPath: `C:\\ProgramData\\MyEnv\\certs\\sites\\${fileStem}.crt`,
-        keyPath: `C:\\ProgramData\\MyEnv\\certs\\sites\\${fileStem}.key`,
-        sans,
-        sha256Thumbprint: deterministicHex64(`myenv-site-cert:${sans.join(',')}`),
-        notAfterUtc: '2028-12-09T08:00:00Z',
+  return invokeCommand<SiteCertInfo>(PHASE1_IPC_COMMANDS.networkIssueSiteCert, invokeArgs, () => {
+    const normalizedDomain = args.domain.trim().toLowerCase();
+    if (!normalizedDomain) {
+      const err: MyEnvError = {
+        code: 'ERR_VHOST_INVALID',
+        message: 'Site domain cannot be empty when issuing a local TLS certificate.',
+        remediation_hint: 'Provide a valid local hostname such as shop.test.',
       };
-    },
-  );
+      throw err;
+    }
+
+    const isIpLiteral =
+      /^(?:\d{1,3}\.){3}\d{1,3}$/.test(normalizedDomain) || normalizedDomain.includes(':');
+    const candidateSans: string[] = [normalizedDomain];
+    if (!isIpLiteral && !normalizedDomain.startsWith('*.')) {
+      candidateSans.push(`*.${normalizedDomain}`);
+    }
+    for (const extra of args.extraSans ?? []) {
+      const trimmed = extra.trim().toLowerCase();
+      if (trimmed) {
+        candidateSans.push(trimmed);
+      }
+    }
+    const sans = Array.from(new Set(candidateSans));
+    const fileStem = sanitizeCertFilename(normalizedDomain);
+
+    return {
+      domain: normalizedDomain,
+      certPath: `C:\\ProgramData\\MyEnv\\certs\\sites\\${fileStem}.crt`,
+      keyPath: `C:\\ProgramData\\MyEnv\\certs\\sites\\${fileStem}.key`,
+      sans,
+      sha256Thumbprint: deterministicHex64(`myenv-site-cert:${sans.join(',')}`),
+      notAfterUtc: '2028-12-09T08:00:00Z',
+    };
+  });
 }
 
 export async function listNicDnsAdapters(): Promise<IpcResult<NicDnsAdapter[]>> {
-  return invokeCommand<NicDnsAdapter[]>(
-    PHASE1_IPC_COMMANDS.networkListNicDns,
-    undefined,
-    () =>
-      PREVIEW_NIC_DNS_ADAPTERS.map((adapter) => ({
-        ...adapter,
-        ipv4Servers: [...adapter.ipv4Servers],
-      })),
+  return invokeCommand<NicDnsAdapter[]>(PHASE1_IPC_COMMANDS.networkListNicDns, undefined, () =>
+    PREVIEW_NIC_DNS_ADAPTERS.map((adapter) => ({
+      ...adapter,
+      ipv4Servers: [...adapter.ipv4Servers],
+    })),
   );
 }
 
-export async function listSupervisedProcesses(): Promise<
-  IpcResult<SupervisedProcessInfo[]>
-> {
+export async function listSupervisedProcesses(): Promise<IpcResult<SupervisedProcessInfo[]>> {
   return invokeCommand<SupervisedProcessInfo[]>(
     PHASE1_IPC_COMMANDS.supervisorListProcesses,
     undefined,
