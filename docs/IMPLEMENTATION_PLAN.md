@@ -112,7 +112,7 @@ flowchart LR
     P8 --> P9["Phase 9 (v2.0): Open Plugin Market & macOS/Linux"]
 ```
 
-### Status implementasi (per 13 Desember 2026)
+### Status implementasi (per 14 Desember 2026)
 
 | Phase | Status | Bukti di repository |
 | --- | --- | --- |
@@ -124,6 +124,8 @@ flowchart LR
 | Phase 5 — Unified Debug Hub, cron unprivileged, onboarding 3 langkah | `NEXT` | belum dimulai |
 
 Verification gate otomatis untuk Phase 0–4 ada di `.github/workflows/ci.yml` (tsc, vitest, `cargo fmt --check`, `cargo test --workspace`) dan dijalankan pada `windows-latest`.
+
+Catatan verifikasi lokal (14 Desember 2026, tanpa remote): `tsc --noEmit` lulus, `eslint src` 0 error / 0 warning, `prettier --check .` bersih, `cargo fmt --all -- --check` lulus. `cargo test --workspace` 188 lulus / 18 gagal, semuanya karena sandbox pengembangan menolak perubahan DACL (`SetNamedSecurityInfoW ... Win32 error 5`) — bukan kegagalan kode; jalankan ulang di sesi Windows normal atau CI. `vitest`/`vite build` belum bisa dijalankan lokal karena sandbox menutup pipe stdin ke proses anak sehingga service esbuild langsung berhenti.
 
 ### Phase 0 — Project bootstrap, Single Multi-Call Binary & Tailwind v4 foundation
 * **Tujuan:** Menyiapkan workspace Rust/Tauri v2 dengan **1 Single Multi-Call Binary (`myenv.exe`)**, frontend React 19 + Tailwind CSS v4 (`design/tokens.css`), font `.woff2` *self-hosted*, migrasi SQLite v1.5, dan komponen App Chrome sesuai `figcraft.connect.json`.

@@ -2,10 +2,12 @@ import { EditorState } from '@codemirror/state';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '@/App';
-import { createConfigEditorExtensions } from '@/features/services/CodeMirrorConfigEditor';
+import { createConfigEditorExtensions } from '@/features/services/configEditorExtensions';
 import { PhpExtensionsTab } from '@/features/services/PhpExtensionsTab';
-import { PortConflictBanner, computeSafeShiftPort } from '@/features/services/PortConflictBanner';
-import { ServicesPage, resolveConflictTargetService } from '@/features/services/ServicesPage';
+import { PortConflictBanner } from '@/features/services/PortConflictBanner';
+import { computeSafeShiftPort } from '@/features/services/portConflict';
+import { ServicesPage } from '@/features/services/ServicesPage';
+import { resolveConflictTargetService } from '@/features/services/conflictTarget';
 import {
   listPhpExtensions,
   listServicesCatalog,

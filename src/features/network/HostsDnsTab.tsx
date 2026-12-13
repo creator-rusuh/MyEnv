@@ -259,15 +259,21 @@ export function HostsDnsTab() {
     };
   }, []);
 
-  const currentManagedPairs = (): HostsEntryPair[] =>
-    managedRows
-      .map((row) => ({ ip: row.ip.trim(), hostname: row.hostname.trim().toLowerCase() }))
-      .filter((entry) => entry.ip.length > 0 && entry.hostname.length > 0);
+  const currentManagedPairs = useCallback(
+    (): HostsEntryPair[] =>
+      managedRows
+        .map((row) => ({ ip: row.ip.trim(), hostname: row.hostname.trim().toLowerCase() }))
+        .filter((entry) => entry.ip.length > 0 && entry.hostname.length > 0),
+    [managedRows],
+  );
 
-  const currentCustomPairs = (): HostsEntryPair[] =>
-    customRows
-      .map((row) => ({ ip: row.ip.trim(), hostname: row.hostname.trim().toLowerCase() }))
-      .filter((entry) => entry.ip.length > 0 && entry.hostname.length > 0);
+  const currentCustomPairs = useCallback(
+    (): HostsEntryPair[] =>
+      customRows
+        .map((row) => ({ ip: row.ip.trim(), hostname: row.hostname.trim().toLowerCase() }))
+        .filter((entry) => entry.ip.length > 0 && entry.hostname.length > 0),
+    [customRows],
+  );
 
   const handleAddManagedRow = (event: FormEvent) => {
     event.preventDefault();
@@ -336,7 +342,14 @@ export function HostsDnsTab() {
       title: t('network.hostsDns.savedToastTitle'),
       description: res.data.message,
     });
-  }, [managedRows, customRows, includeIpv6Loopback, writeHostsEnabled, addToast, t]);
+  }, [
+    includeIpv6Loopback,
+    writeHostsEnabled,
+    addToast,
+    t,
+    currentManagedPairs,
+    currentCustomPairs,
+  ]);
 
   const handleFlushDns = useCallback(async () => {
     setFlushingDns(true);

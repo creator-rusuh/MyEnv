@@ -252,7 +252,7 @@ export function TunnelsTab({ onActiveCountChange }: TunnelsTabProps) {
 
   // Subscribe to TUNNEL STREAM for the selected tunnel session
   useEffect(() => {
-    if (!selectedTunnel) {
+    if (!selectedTunnelId) {
       setStreamLines([]);
       return;
     }
@@ -261,7 +261,7 @@ export function TunnelsTab({ onActiveCountChange }: TunnelsTabProps) {
     let unsubscribe: (() => void) | null = null;
     setStreamLines([]);
 
-    void networkTunnelStreamSubscribe(selectedTunnel.id, (event) => {
+    void networkTunnelStreamSubscribe(selectedTunnelId, (event) => {
       if (!active) return;
       setStreamLines((prev) => [...prev.slice(-199), event]);
     }).then((res) => {
@@ -278,7 +278,7 @@ export function TunnelsTab({ onActiveCountChange }: TunnelsTabProps) {
       active = false;
       unsubscribe?.();
     };
-  }, [selectedTunnel?.id]);
+  }, [selectedTunnelId]);
 
   // Clean up copy feedback timer on unmount
   useEffect(() => {

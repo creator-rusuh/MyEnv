@@ -4,7 +4,8 @@ import { App } from '@/App';
 import { ModalBase } from '@/components/ui/ModalBase';
 import { MIN_UNDO_TOAST_DURATION_MS, Toast } from '@/components/ui/Toast';
 import { TypedConfirmModal } from '@/components/ui/TypedConfirmModal';
-import { VENDOR_KEYS, VendorTile } from '@/components/ui/VendorTile';
+import { VendorTile } from '@/components/ui/VendorTile';
+import { VENDOR_KEYS } from '@/components/ui/vendorKeys';
 import { translate } from '@/lib/i18n';
 import {
   INITIAL_GROUP,

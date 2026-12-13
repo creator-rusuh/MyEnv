@@ -1,20 +1,8 @@
-import type { ComponentType } from 'react';
-import {
-  Bug,
-  Clock,
-  Cpu,
-  Database,
-  Globe,
-  Layers,
-  LayoutDashboard,
-  Network,
-  Settings,
-  SlidersHorizontal,
-  Sparkles,
-} from 'lucide-react';
+import { Settings } from 'lucide-react';
 import { StackHealthPill } from '@/components/chrome/StackHealthPill';
+import { SIDEBAR_GROUPS } from '@/components/chrome/sidebarNav';
 import { useI18n } from '@/lib/useI18n';
-import { useAppStore, type MainDestinationRoute } from '@/stores/useAppStore';
+import { useAppStore } from '@/stores/useAppStore';
 
 export type SidebarDisplayState = 'expanded' | 'icon-rail';
 
@@ -22,50 +10,6 @@ export interface SidebarProps {
   state?: SidebarDisplayState;
   className?: string;
 }
-
-interface NavItemDef {
-  id: MainDestinationRoute;
-  labelKey: string;
-  icon: ComponentType<{ className?: string; strokeWidth?: number }>;
-  showSiteCount?: boolean;
-}
-
-interface NavGroupDef {
-  id: string;
-  eyebrowKey: string;
-  items: NavItemDef[];
-}
-
-export const SIDEBAR_GROUPS: NavGroupDef[] = [
-  {
-    id: 'primary',
-    eyebrowKey: 'nav.groupPrimary',
-    items: [
-      { id: 'dashboard', labelKey: 'nav.dashboard', icon: LayoutDashboard },
-      { id: 'startup-groups', labelKey: 'nav.startupGroups', icon: Layers },
-      { id: 'sites', labelKey: 'nav.sites', icon: Globe, showSiteCount: true },
-    ],
-  },
-  {
-    id: 'stack',
-    eyebrowKey: 'nav.groupStack',
-    items: [
-      { id: 'services', labelKey: 'nav.services', icon: Cpu },
-      { id: 'databases', labelKey: 'nav.databases', icon: Database },
-      { id: 'network', labelKey: 'nav.network', icon: Network },
-      { id: 'environment', labelKey: 'nav.environment', icon: SlidersHorizontal },
-    ],
-  },
-  {
-    id: 'debug',
-    eyebrowKey: 'nav.groupDebug',
-    items: [
-      { id: 'debug', labelKey: 'nav.debug', icon: Bug },
-      { id: 'cron', labelKey: 'nav.cron', icon: Clock },
-      { id: 'ai-mcp', labelKey: 'nav.aiMcp', icon: Sparkles },
-    ],
-  },
-];
 
 export function Sidebar({ state, className = '' }: SidebarProps) {
   const { t } = useI18n();

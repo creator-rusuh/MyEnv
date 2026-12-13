@@ -1,47 +1,7 @@
 import type { HTMLAttributes, ReactElement } from 'react';
+import type { VendorKey } from '@/components/ui/vendorKeys';
 
-export const VENDOR_KEYS = [
-  'nginx',
-  'php',
-  'mysql',
-  'postgresql',
-  'redis',
-  'mailpit',
-  'nodejs',
-  'mongodb',
-  'laravel',
-  'wordpress',
-  'nextjs',
-  'vite',
-  'apache',
-  'caddy',
-  'frankenphp',
-  'meilisearch',
-  'podman',
-  'cloudflare',
-  'frpc',
-  'dns',
-  'proxy',
-  'localca',
-  'composer',
-  'claude',
-  'antigravity',
-  'cursor',
-  'codex',
-  'gemini',
-  'opencode',
-  'ollama',
-  'llamacpp',
-  'cliproxy',
-  'mariadb',
-  'sqlserver',
-  'sqlite',
-  'clickhouse',
-  'neo4j',
-  'qdrant',
-] as const;
-
-export type VendorKey = (typeof VENDOR_KEYS)[number];
+export type { VendorKey };
 
 export interface VendorTileProps extends HTMLAttributes<HTMLSpanElement> {
   vendor: VendorKey;
