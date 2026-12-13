@@ -40,6 +40,9 @@ jobs:
       - name: Format check
         run: bun run format:check
 
+      - name: Lint
+        run: bun run lint
+
       - name: Unit tests
         run: bun run test
 
