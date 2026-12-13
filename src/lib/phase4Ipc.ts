@@ -614,6 +614,8 @@ function buildPowershellProxySnippet(cfg: Phase4PreviewStore['proxyConfig']): st
 function buildMonochromeQrSvg(content: string): QrSvgResult {
   const size = 21;
   const quiet = 4;
+  // QR v1 reserves module row/column 6 for the timing pattern.
+  const timingPatternIndex = 6;
   const total = size + quiet * 2;
   const matrix: boolean[][] = Array.from({ length: size }, () =>
     Array.from({ length: size }, () => false),
@@ -639,10 +641,10 @@ function buildMonochromeQrSvg(content: string): QrSvgResult {
   // Timing patterns
   for (let i = 8; i < size - 8; i += 1) {
     const bit = i % 2 === 0;
-    const row6 = matrix[6];
-    if (row6) row6[i] = bit;
+    const timingRow = matrix[timingPatternIndex];
+    if (timingRow) timingRow[i] = bit;
     const rowI = matrix[i];
-    if (rowI) rowI[6] = bit;
+    if (rowI) rowI[timingPatternIndex] = bit;
   }
 
   // Deterministic payload pattern derived from content hash
@@ -656,7 +658,8 @@ function buildMonochromeQrSvg(content: string): QrSvgResult {
       const inTopLeft = x < 8 && y < 8;
       const inTopRight = x >= size - 8 && y < 8;
       const inBottomLeft = x < 8 && y >= size - 8;
-      if (inTopLeft || inTopRight || inBottomLeft || x === 6 || y === 6) {
+      const inTimingPattern = x === timingPatternIndex || y === timingPatternIndex;
+      if (inTopLeft || inTopRight || inBottomLeft || inTimingPattern) {
         continue;
       }
       const hexChar = bitsHex[bitIdx % bitsHex.length] ?? '0';

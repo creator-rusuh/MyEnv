@@ -163,6 +163,14 @@ function querySourceTone(source: DnsQueryLogEntry['source']): BadgeTone {
   return 'error';
 }
 
+function isLoopbackServer(server: string): boolean {
+  if (server === 'localhost') return true;
+  const normalized = server.replace(/^\[|\]$/g, '').trim();
+  if (normalized === '::1') return true;
+  const ipv4 = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(normalized);
+  return ipv4 !== null && ipv4[1] === '127';
+}
+
 function formatUtcShort(iso: string | null | undefined): string {
   if (!iso) return '';
   const date = new Date(iso);
@@ -1458,7 +1466,7 @@ export function HostsDnsTab() {
                         {adapter.ipv4Servers.map((server) => (
                           <MonoChip
                             key={`${adapter.interfaceAlias}-${server}`}
-                            emphasis={server === '127.0.0.1' ? 'primary' : 'muted'}
+                            emphasis={isLoopbackServer(server) ? 'primary' : 'muted'}
                           >
                             {server}
                           </MonoChip>

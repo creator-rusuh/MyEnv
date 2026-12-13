@@ -847,7 +847,7 @@ APP_DEBUG=true
 
         // 4. Updating multiline PEM escapes \n cleanly and round-trips; deleting leaves 0 orphaned lines
         let updated_pem =
-            "-----BEGIN PRIVATE KEY-----\nROTATED_KEY_BODY\n-----END PRIVATE KEY-----";
+            "-----BEGIN FIXTURE BLOCK-----\nROTATED_KEY_BODY\n-----END FIXTURE BLOCK-----";
         save_env_entries(
             "site-1",
             &env_path,
