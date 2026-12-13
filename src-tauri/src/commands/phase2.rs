@@ -464,9 +464,7 @@ fn map_save_result(res: InternalConfigSaveResult) -> IpcConfigSaveResult {
     IpcConfigSaveResult {
         saved: res.saved,
         config_path: res.config_path.to_string_lossy().into_owned(),
-        backup_path: res
-            .backup_path
-            .map(|p| p.to_string_lossy().into_owned()),
+        backup_path: res.backup_path.map(|p| p.to_string_lossy().into_owned()),
         diagnostics: res.diagnostics,
         raw_only,
         restarted: res.restarted,
@@ -558,10 +556,7 @@ pub(crate) fn map_php_extension_entry(
     }
 }
 
-fn resolve_php_preview_ports(
-    state: &AppState,
-    version: &str,
-) -> MyEnvResult<(u16, u16)> {
+fn resolve_php_preview_ports(state: &AppState, version: &str) -> MyEnvResult<(u16, u16)> {
     let reg = state
         .port_registry
         .lock()
@@ -862,12 +857,10 @@ pub(crate) fn exec_services_start(
         )?;
 
         for peer_id in competing_ids {
-            let _ = state.service_manager.stop_service(
-                &peer_id,
-                None,
-                &mut registry,
-                &mut supervisor,
-            );
+            let _ =
+                state
+                    .service_manager
+                    .stop_service(&peer_id, None, &mut registry, &mut supervisor);
             registry.release_owner(PortOwnerKind::BuiltinService, &peer_id);
         }
     }
@@ -993,8 +986,7 @@ pub(crate) async fn exec_services_diagnose_conflicts(
             .into_iter()
             .filter(|conflict| {
                 let owner = conflict.expected_owner_id.as_deref();
-                owner == Some(filter_id.as_str())
-                    || (is_web_server && owner == Some("web_server"))
+                owner == Some(filter_id.as_str()) || (is_web_server && owner == Some("web_server"))
             })
             .collect())
     })
@@ -1126,9 +1118,9 @@ pub(crate) fn exec_services_patch_visual_config(
             }
             if !sec.is_empty()
                 && (sec.trim().is_empty()
-                    || !sec
-                        .bytes()
-                        .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'_' | b'.' | b'-' | b' ')))
+                    || !sec.bytes().all(|b| {
+                        b.is_ascii_alphanumeric() || matches!(b, b'_' | b'.' | b'-' | b' ')
+                    }))
             {
                 return Err(MyEnvError::new(
                     ErrorCode::ErrConfigSyntaxInvalid,
@@ -1198,7 +1190,11 @@ pub(crate) fn exec_services_patch_visual_config(
                     ),
                 ));
             }
-            for k in outcome.updated_keys.into_iter().chain(outcome.inserted_keys) {
+            for k in outcome
+                .updated_keys
+                .into_iter()
+                .chain(outcome.inserted_keys)
+            {
                 if seen_keys.insert(k.clone()) {
                     changed_keys.push(k);
                 }
@@ -1254,7 +1250,11 @@ pub(crate) fn exec_services_patch_visual_config(
 
     let mut changed_keys = Vec::new();
     let mut seen = HashSet::new();
-    for key in patched.updated_keys.into_iter().chain(patched.inserted_keys) {
+    for key in patched
+        .updated_keys
+        .into_iter()
+        .chain(patched.inserted_keys)
+    {
         if seen.insert(key.clone()) {
             changed_keys.push(key);
         }

@@ -205,6 +205,9 @@ mod tests {
             .with_detail("pid", Value::from(4));
         let json_rich = serde_json::to_value(&rich).unwrap();
         assert_eq!(json_rich["details"]["pid"], 4);
-        assert!(json_rich["remediation_hint"].as_str().unwrap().contains("8080"));
+        assert!(json_rich["remediation_hint"]
+            .as_str()
+            .unwrap()
+            .contains("8080"));
     }
 }

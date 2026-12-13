@@ -264,7 +264,10 @@ pub fn verify_file_sha256(path: &Path, expected_sha256: &str) -> MyEnvResult<Che
     let expected_norm = validate_sha256_hex(expected_sha256)?;
     let mut file = open_file_shared_read(path).map_err(|e| {
         MyEnvError::from_io(
-            format!("Failed opening '{}' for SHA-256 verification", path.display()),
+            format!(
+                "Failed opening '{}' for SHA-256 verification",
+                path.display()
+            ),
             e,
         )
     })?;
@@ -284,7 +287,10 @@ fn verify_open_file_sha256(
     loop {
         let n = file.read(&mut buf).map_err(|e| {
             MyEnvError::from_io(
-                format!("Failed reading '{}' during SHA-256 verification", path.display()),
+                format!(
+                    "Failed reading '{}' during SHA-256 verification",
+                    path.display()
+                ),
                 e,
             )
         })?;
@@ -306,9 +312,7 @@ fn verify_open_file_sha256(
                 actual_sha256
             ),
         )
-        .with_hint(
-            "Re-download the archive or verify the SHA-256 checksum before extracting.",
-        )
+        .with_hint("Re-download the archive or verify the SHA-256 checksum before extracting.")
         .with_detail("expectedSha256", Value::String(expected_norm.to_string()))
         .with_detail("actualSha256", Value::String(actual_sha256))
         .with_detail("bytesRead", Value::from(bytes_read)));
@@ -385,7 +389,10 @@ pub fn extract_zip_atomic_swap_with_limits(
 
     zip_file.seek(SeekFrom::Start(0)).map_err(|e| {
         MyEnvError::from_io(
-            format!("Failed rewinding verified zip archive '{}'", zip_path.display()),
+            format!(
+                "Failed rewinding verified zip archive '{}'",
+                zip_path.display()
+            ),
             e,
         )
     })?;
@@ -431,7 +438,10 @@ pub fn extract_zip_atomic_swap_with_limits(
     let staging_dir = parent.join(format!(".staging-{}", new_uuid_v4()));
     fs::create_dir_all(&staging_dir).map_err(|e| {
         MyEnvError::from_io(
-            format!("Failed creating staging directory '{}'", staging_dir.display()),
+            format!(
+                "Failed creating staging directory '{}'",
+                staging_dir.display()
+            ),
             e,
         )
     })?;
@@ -462,7 +472,10 @@ pub fn extract_zip_atomic_swap_with_limits(
         if entry.is_dir() {
             fs::create_dir_all(&out_path).map_err(|e| {
                 MyEnvError::from_io(
-                    format!("Failed creating extracted directory '{}'", out_path.display()),
+                    format!(
+                        "Failed creating extracted directory '{}'",
+                        out_path.display()
+                    ),
                     e,
                 )
             })?;
@@ -506,7 +519,9 @@ pub fn extract_zip_atomic_swap_with_limits(
                         raw_name, limits.max_entry_bytes
                     ),
                 )
-                .with_hint("Use only verified official MyEnv archives within safe extraction limits.")
+                .with_hint(
+                    "Use only verified official MyEnv archives within safe extraction limits.",
+                )
                 .with_detail("entry", Value::String(raw_name))
                 .with_detail("maxEntryBytes", Value::from(limits.max_entry_bytes)));
             }
@@ -845,7 +860,10 @@ impl DownloadManager {
         builder.build().map_err(|e| {
             MyEnvError::new(
                 ErrorCode::ErrDownloadFailed,
-                format!("Failed building HTTP download client: {}", format_reqwest_error(e)),
+                format!(
+                    "Failed building HTTP download client: {}",
+                    format_reqwest_error(e)
+                ),
             )
         })
     }
@@ -901,14 +919,15 @@ impl DownloadManager {
         if existing_len > 0 && response.status() == StatusCode::RANGE_NOT_SATISFIABLE {
             let _ = tokio::fs::remove_file(&part_path).await;
             existing_len = 0;
-            response = send_download_request(&client, validated_url.as_str(), &display_url, 0)
-                .await?;
+            response =
+                send_download_request(&client, validated_url.as_str(), &display_url, 0).await?;
         }
 
         let status = response.status();
-        let (mut part_file, mut bytes_downloaded, total_bytes) =
-            if status == StatusCode::PARTIAL_CONTENT {
-                let raw_cr = response
+        let (mut part_file, mut bytes_downloaded, total_bytes) = if status
+            == StatusCode::PARTIAL_CONTENT
+        {
+            let raw_cr = response
                     .headers()
                     .get(CONTENT_RANGE)
                     .and_then(|v| v.to_str().ok())
@@ -921,7 +940,7 @@ impl DownloadManager {
                             ),
                         )
                     })?;
-                let parsed_cr = parse_strict_content_range(raw_cr).ok_or_else(|| {
+            let parsed_cr = parse_strict_content_range(raw_cr).ok_or_else(|| {
                     on_progress(make_progress(0, None, DownloadState::Failed));
                     MyEnvError::new(
                         ErrorCode::ErrDownloadFailed,
@@ -930,9 +949,9 @@ impl DownloadManager {
                         ),
                     )
                 })?;
-                if parsed_cr.start != existing_len {
-                    on_progress(make_progress(0, None, DownloadState::Failed));
-                    return Err(MyEnvError::new(
+            if parsed_cr.start != existing_len {
+                on_progress(make_progress(0, None, DownloadState::Failed));
+                return Err(MyEnvError::new(
                         ErrorCode::ErrDownloadFailed,
                         format!(
                             "HTTP 206 Content-Range start mismatch for '{display_url}': expected byte offset {existing_len}, server returned {}",
@@ -941,49 +960,30 @@ impl DownloadManager {
                     )
                     .with_detail("expectedStart", Value::from(existing_len))
                     .with_detail("actualStart", Value::from(parsed_cr.start)));
-                }
+            }
 
-                let total = parsed_cr.total.or_else(|| {
-                    response
-                        .content_length()
-                        .map(|rem| existing_len.saturating_add(rem))
-                });
-                let file = if existing_len > 0 {
-                    tokio::fs::OpenOptions::new()
-                        .write(true)
-                        .append(true)
-                        .open(&part_path)
-                        .await
-                        .map_err(|e| {
-                            MyEnvError::from_io(
-                                format!(
-                                    "Failed opening partial file '{}' for resume",
-                                    part_path.display()
-                                ),
-                                e,
-                            )
-                        })?
-                } else {
-                    tokio::fs::OpenOptions::new()
-                        .create(true)
-                        .write(true)
-                        .truncate(true)
-                        .open(&part_path)
-                        .await
-                        .map_err(|e| {
-                            MyEnvError::from_io(
-                                format!(
-                                    "Failed creating partial download file '{}'",
-                                    part_path.display()
-                                ),
-                                e,
-                            )
-                        })?
-                };
-                (file, existing_len, total)
-            } else if status.is_success() {
-                let total = response.content_length();
-                let file = tokio::fs::OpenOptions::new()
+            let total = parsed_cr.total.or_else(|| {
+                response
+                    .content_length()
+                    .map(|rem| existing_len.saturating_add(rem))
+            });
+            let file = if existing_len > 0 {
+                tokio::fs::OpenOptions::new()
+                    .write(true)
+                    .append(true)
+                    .open(&part_path)
+                    .await
+                    .map_err(|e| {
+                        MyEnvError::from_io(
+                            format!(
+                                "Failed opening partial file '{}' for resume",
+                                part_path.display()
+                            ),
+                            e,
+                        )
+                    })?
+            } else {
+                tokio::fs::OpenOptions::new()
                     .create(true)
                     .write(true)
                     .truncate(true)
@@ -991,19 +991,41 @@ impl DownloadManager {
                     .await
                     .map_err(|e| {
                         MyEnvError::from_io(
-                            format!("Failed creating partial download file '{}'", part_path.display()),
+                            format!(
+                                "Failed creating partial download file '{}'",
+                                part_path.display()
+                            ),
                             e,
                         )
-                    })?;
-                (file, 0u64, total)
-            } else {
-                on_progress(make_progress(0, None, DownloadState::Failed));
-                return Err(MyEnvError::new(
-                    ErrorCode::ErrDownloadFailed,
-                    format!("HTTP download failed for '{display_url}' with status {status}"),
-                )
-                .with_detail("httpStatus", Value::from(status.as_u16())));
+                    })?
             };
+            (file, existing_len, total)
+        } else if status.is_success() {
+            let total = response.content_length();
+            let file = tokio::fs::OpenOptions::new()
+                .create(true)
+                .write(true)
+                .truncate(true)
+                .open(&part_path)
+                .await
+                .map_err(|e| {
+                    MyEnvError::from_io(
+                        format!(
+                            "Failed creating partial download file '{}'",
+                            part_path.display()
+                        ),
+                        e,
+                    )
+                })?;
+            (file, 0u64, total)
+        } else {
+            on_progress(make_progress(0, None, DownloadState::Failed));
+            return Err(MyEnvError::new(
+                ErrorCode::ErrDownloadFailed,
+                format!("HTTP download failed for '{display_url}' with status {status}"),
+            )
+            .with_detail("httpStatus", Value::from(status.as_u16())));
+        };
 
         on_progress(make_progress(
             bytes_downloaded,
@@ -1131,12 +1153,13 @@ impl DownloadManager {
         ));
 
         let verify_part_path = part_path.clone();
-        let verify_result =
-            tokio::task::spawn_blocking(move || verify_file_sha256(&verify_part_path, &expected_norm))
-                .await
-                .map_err(|e| {
-                    MyEnvError::internal(format!("SHA-256 verification task join failure: {e}"))
-                })?;
+        let verify_result = tokio::task::spawn_blocking(move || {
+            verify_file_sha256(&verify_part_path, &expected_norm)
+        })
+        .await
+        .map_err(|e| {
+            MyEnvError::internal(format!("SHA-256 verification task join failure: {e}"))
+        })?;
 
         let report = match verify_result {
             Ok(report) => report,
@@ -1376,10 +1399,7 @@ mod tests {
             let (status_line, slice, extra_headers) = match range_start {
                 Some(start) if start < payload.len() => {
                     let end = payload.len() - 1;
-                    let cr = format!(
-                        "Content-Range: bytes {start}-{end}/{}\r\n",
-                        payload.len()
-                    );
+                    let cr = format!("Content-Range: bytes {start}-{end}/{}\r\n", payload.len());
                     ("HTTP/1.1 206 Partial Content", &payload[start..], cr)
                 }
                 _ => ("HTTP/1.1 200 OK", &payload[..], String::new()),
@@ -1471,7 +1491,14 @@ mod tests {
         let (resume_url, resume_server) =
             spawn_loopback_file_server(zip_bytes.clone(), None, 512).await;
         let resumed_report = downloader
-            .download_verified(&resume_url, &dest_resume, &expected_hash, None, &control, |_| {})
+            .download_verified(
+                &resume_url,
+                &dest_resume,
+                &expected_hash,
+                None,
+                &control,
+                |_| {},
+            )
             .await
             .expect("resumed 206 download must verify cleanly");
         resume_server.await.unwrap();
@@ -1548,7 +1575,10 @@ mod tests {
         let _ = server.await;
 
         assert_eq!(err.code, ErrorCode::ErrDownloadFailed);
-        assert!(saw_cancelled, "Expected DownloadState::Cancelled progress event");
+        assert!(
+            saw_cancelled,
+            "Expected DownloadState::Cancelled progress event"
+        );
         assert!(!part_path.exists(), ".part file must be removed on cancel");
         assert!(!dest_path.exists(), "Final file must not exist on cancel");
     }
@@ -1620,10 +1650,8 @@ mod tests {
         );
 
         // 2. Crafted zip-slip (`../escape.txt`) archive with valid SHA-256 MUST be blocked
-        let evil_zip_bytes = build_zip_bytes(&[
-            ("ok.txt", b"benign"),
-            ("../escape.txt", b"escaped-payload"),
-        ]);
+        let evil_zip_bytes =
+            build_zip_bytes(&[("ok.txt", b"benign"), ("../escape.txt", b"escaped-payload")]);
         let evil_hash = sha256_hex(&evil_zip_bytes);
         let evil_zip_path = root.0.join("offline-zipslip.zip");
         fs::write(&evil_zip_path, &evil_zip_bytes).unwrap();
@@ -1644,7 +1672,10 @@ mod tests {
             .unwrap()
             .filter_map(|e| e.ok())
             .any(|e| e.file_name().to_string_lossy().starts_with(".staging-"));
-        assert!(!leftover_staging, "Staging directory must be cleaned up on zip-slip error");
+        assert!(
+            !leftover_staging,
+            "Staging directory must be cleaned up on zip-slip error"
+        );
     }
 
     #[test]
@@ -1738,7 +1769,9 @@ mod tests {
                 let mut req_buf = vec![0u8; 1024];
                 let _ = sock.read(&mut req_buf).await;
                 let _ = sock
-                    .write_all(b"HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n")
+                    .write_all(
+                        b"HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n",
+                    )
                     .await;
             }
         });
@@ -1827,11 +1860,7 @@ mod tests {
         );
 
         // 3. Archive exceeding max_entries
-        let many_bytes = build_zip_bytes(&[
-            ("f1.txt", b"1"),
-            ("f2.txt", b"2"),
-            ("f3.txt", b"3"),
-        ]);
+        let many_bytes = build_zip_bytes(&[("f1.txt", b"1"), ("f2.txt", b"2"), ("f3.txt", b"3")]);
         let many_hash = sha256_hex(&many_bytes);
         let many_path = root.0.join("bomb-entries.zip");
         fs::write(&many_path, &many_bytes).unwrap();
@@ -2005,10 +2034,16 @@ mod tests {
         let http_loopback = Url::parse("http://127.0.0.1:8080/pkg.zip").unwrap();
         let https_mirror = Url::parse("https://mirror.example.com/pkg.zip").unwrap();
 
-        assert!(check_redirect_allowed(std::slice::from_ref(&https_origin), &http_downgrade).is_err());
-        assert!(check_redirect_allowed(std::slice::from_ref(&https_origin), &http_loopback).is_err());
+        assert!(
+            check_redirect_allowed(std::slice::from_ref(&https_origin), &http_downgrade).is_err()
+        );
+        assert!(
+            check_redirect_allowed(std::slice::from_ref(&https_origin), &http_loopback).is_err()
+        );
         assert!(check_redirect_allowed(std::slice::from_ref(&https_origin), &https_mirror).is_ok());
-        assert!(check_redirect_allowed(std::slice::from_ref(&http_loopback), &http_downgrade).is_err());
+        assert!(
+            check_redirect_allowed(std::slice::from_ref(&http_loopback), &http_downgrade).is_err()
+        );
 
         // End-to-end loopback redirect to non-loopback plain HTTP MUST fail without contacting example.com
         let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();

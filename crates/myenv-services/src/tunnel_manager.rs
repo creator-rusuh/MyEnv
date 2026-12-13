@@ -210,7 +210,10 @@ pub fn parse_and_validate_loopback_tunnel_url(raw: &str) -> MyEnvResult<(String,
         .host_str()
         .map(str::to_ascii_lowercase)
         .unwrap_or_default();
-    if !matches!(host_lower.as_str(), "127.0.0.1" | "localhost" | "[::1]" | "::1") {
+    if !matches!(
+        host_lower.as_str(),
+        "127.0.0.1" | "localhost" | "[::1]" | "::1"
+    ) {
         return Err(MyEnvError::new(
             ErrorCode::ErrConfigSyntaxInvalid,
             format!(
@@ -588,12 +591,7 @@ impl TunnelManager {
 
         let (expiry_minutes, expires_at_utc, expiry_duration) = match request.mode {
             TunnelMode::Quick => {
-                cmd.args([
-                    "tunnel",
-                    "--url",
-                    &exposure.local_url,
-                    "--no-autoupdate",
-                ]);
+                cmd.args(["tunnel", "--url", &exposure.local_url, "--no-autoupdate"]);
                 let mins = request.expiry_minutes.filter(|&m| m > 0);
                 let dur = expiry_duration_override
                     .or_else(|| mins.map(|m| Duration::from_secs(u64::from(m) * 60)));
@@ -629,7 +627,10 @@ impl TunnelManager {
         let mut child = cmd.spawn().map_err(|e| {
             MyEnvError::new(
                 ErrorCode::ErrProcessStartFailed,
-                format!("Failed starting cloudflared binary '{}': {e}", bin_path.display()),
+                format!(
+                    "Failed starting cloudflared binary '{}': {e}",
+                    bin_path.display()
+                ),
             )
             .with_detail("executable", Value::String(bin_path.display().to_string()))
         })?;
@@ -753,7 +754,10 @@ impl TunnelManager {
                 if let Some(pid) = state.record.pid.take() {
                     terminate_pid_sync_guarded(pid);
                 }
-                if !matches!(state.record.state, TunnelState::Stopped | TunnelState::Expired) {
+                if !matches!(
+                    state.record.state,
+                    TunnelState::Stopped | TunnelState::Expired
+                ) {
                     state.record.state = TunnelState::Stopped;
                 }
             }
@@ -796,7 +800,10 @@ impl ShareProvider for TunnelManager {
             if let Some(cancel) = state.cancel_expiry_tx.take() {
                 let _ = cancel.send(());
             }
-            if !matches!(state.record.state, TunnelState::Stopped | TunnelState::Expired) {
+            if !matches!(
+                state.record.state,
+                TunnelState::Stopped | TunnelState::Expired
+            ) {
                 state.record.state = TunnelState::Stopping;
             }
             Arc::clone(&state.child)
@@ -958,7 +965,9 @@ mod tests {
         assert!(!check.warnings.is_empty());
 
         // Hard-block all database/cache/search ports
-        for db_port in [3306u16, 3307, 5432, 27017, 6379, 11211, 6333, 6334, 9200, 9300] {
+        for db_port in [
+            3306u16, 3307, 5432, 27017, 6379, 11211, 6333, 6334, 9200, 9300,
+        ] {
             let db_check = check_site_exposure(
                 &dir.0,
                 None,
@@ -975,8 +984,8 @@ mod tests {
         }
 
         // Non-loopback host rejected outright
-        let non_loop = check_site_exposure(&dir.0, None, None, None, "http://192.168.1.10:8080")
-            .unwrap_err();
+        let non_loop =
+            check_site_exposure(&dir.0, None, None, None, "http://192.168.1.10:8080").unwrap_err();
         assert_eq!(non_loop.code, ErrorCode::ErrConfigSyntaxInvalid);
     }
 
@@ -1069,7 +1078,10 @@ mod tests {
 
         let stopped_count = mgr.stop_all_tunnels().await;
         assert_eq!(stopped_count, 1);
-        assert!(!is_pid_running(pid), "Tunnel PID {pid} must not survive stop_all_tunnels");
+        assert!(
+            !is_pid_running(pid),
+            "Tunnel PID {pid} must not survive stop_all_tunnels"
+        );
 
         // Verify token never appeared in any session logs
         for session in mgr.list_tunnels() {

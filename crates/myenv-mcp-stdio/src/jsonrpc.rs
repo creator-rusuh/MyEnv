@@ -182,7 +182,9 @@ fn is_loopback_http_url(url: &str) -> bool {
         || authority.contains('@')
         || authority.contains('?')
         || authority.contains('#')
-        || authority.chars().any(|c| c.is_whitespace() || c.is_control())
+        || authority
+            .chars()
+            .any(|c| c.is_whitespace() || c.is_control())
     {
         return false;
     }
@@ -256,7 +258,9 @@ pub fn write_content_length_frame<W: Write, T: Serialize>(
 }
 
 /// Reads an LSP-style `Content-Length` framed JSON-RPC request.
-pub fn read_content_length_frame<R: BufRead>(reader: &mut R) -> MyEnvResult<Option<JsonRpcRequest>> {
+pub fn read_content_length_frame<R: BufRead>(
+    reader: &mut R,
+) -> MyEnvResult<Option<JsonRpcRequest>> {
     let mut content_length: Option<usize> = None;
     let mut header_line = String::new();
 

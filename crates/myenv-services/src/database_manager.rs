@@ -362,8 +362,7 @@ impl DatabaseManager {
                 true
             } else {
                 live_procs.iter().any(|p| {
-                    p.running
-                        && (p.id == engine_id || p.id.starts_with(&format!("{engine_id}:")))
+                    p.running && (p.id == engine_id || p.id.starts_with(&format!("{engine_id}:")))
                 })
             };
 
@@ -532,9 +531,11 @@ impl DatabaseManager {
         }
 
         items.sort_by(|a, b| {
-            a.is_system_db
-                .cmp(&b.is_system_db)
-                .then_with(|| a.name.to_ascii_lowercase().cmp(&b.name.to_ascii_lowercase()))
+            a.is_system_db.cmp(&b.is_system_db).then_with(|| {
+                a.name
+                    .to_ascii_lowercase()
+                    .cmp(&b.name.to_ascii_lowercase())
+            })
         });
         Ok(items)
     }
@@ -599,7 +600,9 @@ impl DatabaseManager {
                 ))
             })?;
             db_conn
-                .execute_batch("PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA user_version = 1;")
+                .execute_batch(
+                    "PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA user_version = 1;",
+                )
                 .map_err(|e| {
                     MyEnvError::internal(format!(
                         "Failed initializing SQLite WAL on '{}': {e}",
@@ -675,8 +678,10 @@ impl DatabaseManager {
             .prepare(&sql)
             .map_err(|e| MyEnvError::internal(format!("Failed preparing list_snapshots: {e}")))?;
 
-        let param_refs: Vec<&dyn rusqlite::ToSql> =
-            bind_vals.iter().map(|v| v as &dyn rusqlite::ToSql).collect();
+        let param_refs: Vec<&dyn rusqlite::ToSql> = bind_vals
+            .iter()
+            .map(|v| v as &dyn rusqlite::ToSql)
+            .collect();
         let rows = stmt
             .query_map(param_refs.as_slice(), map_snapshot_row)
             .map_err(|e| MyEnvError::internal(format!("Failed querying db_snapshots: {e}")))?;
@@ -769,7 +774,10 @@ impl DatabaseManager {
     }
 
     /// Loads a [`DbSnapshotRecord`] by `snapshot_id` from SQLite `db_snapshots`.
-    pub fn get_snapshot_record(conn: &Connection, snapshot_id: &str) -> MyEnvResult<DbSnapshotRecord> {
+    pub fn get_snapshot_record(
+        conn: &Connection,
+        snapshot_id: &str,
+    ) -> MyEnvResult<DbSnapshotRecord> {
         get_snapshot_by_id(conn, snapshot_id)
     }
 
@@ -868,14 +876,13 @@ impl DatabaseManager {
             }
             PortableDbEngineId::Mongodb | PortableDbEngineId::Qdrant => {
                 // Validate JSON payload structure cleanly
-                let _: serde_json::Value = serde_json::from_slice(decompressed_bytes).map_err(
-                    |e| {
+                let _: serde_json::Value =
+                    serde_json::from_slice(decompressed_bytes).map_err(|e| {
                         MyEnvError::new(
                             ErrorCode::ErrDbSnapshotFailed,
                             format!("Corrupted JSON snapshot archive: {e}"),
                         )
-                    },
-                )?;
+                    })?;
             }
         }
         Ok(())
@@ -1172,7 +1179,10 @@ impl DatabaseManager {
                     launched: true,
                     fallback_used: None,
                     target_url_or_dsn: dbgate_url,
-                    message: format!("DbGate universal client ready for {}", engine.display_name()),
+                    message: format!(
+                        "DbGate universal client ready for {}",
+                        engine.display_name()
+                    ),
                 })
             }
             AdminUiKind::Adminer => {
@@ -1337,7 +1347,10 @@ fn collect_snapshot_payload(
                 let bytes = fs::read(&db_path).map_err(|e| {
                     MyEnvError::new(
                         ErrorCode::ErrDbSnapshotFailed,
-                        format!("Failed reading SQLite database '{}': {e}", db_path.display()),
+                        format!(
+                            "Failed reading SQLite database '{}': {e}",
+                            db_path.display()
+                        ),
                     )
                 })?;
                 return Ok((bytes, false));
@@ -1419,20 +1432,29 @@ fn verify_snapshot_confined_in_backups(data_dir: &Path, snap_path: &Path) -> MyE
     if !snap_path.is_file() {
         return Err(MyEnvError::new(
             ErrorCode::ErrDbSnapshotFailed,
-            format!("Snapshot archive file does not exist at '{}'", snap_path.display()),
+            format!(
+                "Snapshot archive file does not exist at '{}'",
+                snap_path.display()
+            ),
         ));
     }
 
     let canon_backups = fs::canonicalize(&backups_dir).map_err(|e| {
         MyEnvError::new(
             ErrorCode::ErrPathOutsideAllowlist,
-            format!("Failed resolving backups root '{}': {e}", backups_dir.display()),
+            format!(
+                "Failed resolving backups root '{}': {e}",
+                backups_dir.display()
+            ),
         )
     })?;
     let canon_snap = fs::canonicalize(snap_path).map_err(|e| {
         MyEnvError::new(
             ErrorCode::ErrPathOutsideAllowlist,
-            format!("Failed resolving snapshot path '{}': {e}", snap_path.display()),
+            format!(
+                "Failed resolving snapshot path '{}': {e}",
+                snap_path.display()
+            ),
         )
     })?;
 
@@ -1477,7 +1499,10 @@ fn write_gzip_atomic(path: &Path, raw_bytes: &[u8]) -> MyEnvResult<()> {
         let _ = fs::remove_file(&tmp_path);
         return Err(MyEnvError::new(
             ErrorCode::ErrDbSnapshotFailed,
-            format!("Failed writing compressed snapshot '{}': {err}", tmp_path.display()),
+            format!(
+                "Failed writing compressed snapshot '{}': {err}",
+                tmp_path.display()
+            ),
         ));
     }
 
@@ -1485,7 +1510,10 @@ fn write_gzip_atomic(path: &Path, raw_bytes: &[u8]) -> MyEnvResult<()> {
         let _ = fs::remove_file(&tmp_path);
         return Err(MyEnvError::new(
             ErrorCode::ErrDbSnapshotFailed,
-            format!("Failed finalizing compressed snapshot '{}': {err}", path.display()),
+            format!(
+                "Failed finalizing compressed snapshot '{}': {err}",
+                path.display()
+            ),
         ));
     }
 
@@ -1509,7 +1537,10 @@ fn read_gzip_bytes_with_limit(path: &Path, max_bytes: u64) -> MyEnvResult<Vec<u8
     limited.read_to_end(&mut out).map_err(|e| {
         MyEnvError::new(
             ErrorCode::ErrDbSnapshotFailed,
-            format!("Failed decompressing gzip snapshot '{}': {e}", path.display()),
+            format!(
+                "Failed decompressing gzip snapshot '{}': {e}",
+                path.display()
+            ),
         )
     })?;
     if (out.len() as u64) > max_bytes {
@@ -1569,7 +1600,10 @@ fn normalize_disk_path_ci(path: &Path) -> MyEnvResult<PathBuf> {
             Component::ParentDir | Component::CurDir => {
                 return Err(MyEnvError::new(
                     ErrorCode::ErrPathOutsideAllowlist,
-                    format!("Relative segment forbidden in SQLite path '{}'", path.display()),
+                    format!(
+                        "Relative segment forbidden in SQLite path '{}'",
+                        path.display()
+                    ),
                 ));
             }
             Component::Prefix(prefix_comp) => match prefix_comp.kind() {
@@ -1577,7 +1611,10 @@ fn normalize_disk_path_ci(path: &Path) -> MyEnvResult<PathBuf> {
                 _ => {
                     return Err(MyEnvError::new(
                         ErrorCode::ErrPathOutsideAllowlist,
-                        format!("Non-disk prefix forbidden in SQLite path '{}'", path.display()),
+                        format!(
+                            "Non-disk prefix forbidden in SQLite path '{}'",
+                            path.display()
+                        ),
                     ));
                 }
             },
@@ -1591,13 +1628,19 @@ fn normalize_disk_path_ci(path: &Path) -> MyEnvResult<PathBuf> {
         let Some(drive) = drive_letter else {
             return Err(MyEnvError::new(
                 ErrorCode::ErrPathOutsideAllowlist,
-                format!("SQLite path must be an absolute drive path: '{}'", path.display()),
+                format!(
+                    "SQLite path must be an absolute drive path: '{}'",
+                    path.display()
+                ),
             ));
         };
         if !has_root_dir {
             return Err(MyEnvError::new(
                 ErrorCode::ErrPathOutsideAllowlist,
-                format!("SQLite path must be an absolute drive path: '{}'", path.display()),
+                format!(
+                    "SQLite path must be an absolute drive path: '{}'",
+                    path.display()
+                ),
             ));
         }
         PathBuf::from(format!("{drive}:\\"))
@@ -2303,11 +2346,11 @@ fn build_adminer_url(engine: PortableDbEngineId, db_name: Option<&str>) -> Strin
         PortableDbEngineId::Postgresql => ("pgsql", format!("127.0.0.1:{PORT_POSTGRESQL}")),
         PortableDbEngineId::Sqlite => ("sqlite", "local".to_string()),
         PortableDbEngineId::Mongodb => ("mongo", format!("127.0.0.1:{PORT_MONGODB}")),
-        PortableDbEngineId::Qdrant => return format!("http://127.0.0.1:{PORT_QDRANT_HTTP}/dashboard"),
+        PortableDbEngineId::Qdrant => {
+            return format!("http://127.0.0.1:{PORT_QDRANT_HTTP}/dashboard")
+        }
     };
-    let db_q = db_name
-        .map(|d| format!("&db={d}"))
-        .unwrap_or_default();
+    let db_q = db_name.map(|d| format!("&db={d}")).unwrap_or_default();
     format!("http://127.0.0.1/adminer.php?{driver}={server}{db_q}")
 }
 
@@ -2426,7 +2469,10 @@ fn map_snapshot_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<DbSnapshotRecor
         rusqlite::Error::FromSqlConversionFailure(
             2,
             rusqlite::types::Type::Text,
-            Box::new(std::io::Error::new(std::io::ErrorKind::InvalidData, e.message)),
+            Box::new(std::io::Error::new(
+                std::io::ErrorKind::InvalidData,
+                e.message,
+            )),
         )
     })?;
     let is_safety: i64 = row.get(6)?;
@@ -2472,7 +2518,14 @@ mod tests {
         let mongo_dir = db_data_dir(&data_dir, "mongodb", "8.0.4").unwrap();
         let qdrant_dir = db_data_dir(&data_dir, "qdrant", "1.12.0").unwrap();
 
-        for d in [&mysql_dir, &maria_dir, &pg_dir, &sqlite_dir, &mongo_dir, &qdrant_dir] {
+        for d in [
+            &mysql_dir,
+            &maria_dir,
+            &pg_dir,
+            &sqlite_dir,
+            &mongo_dir,
+            &qdrant_dir,
+        ] {
             fs::create_dir_all(d).unwrap();
         }
 
@@ -2504,7 +2557,8 @@ mod tests {
         let mgr = ServiceManager::embedded().unwrap();
         let mut sup = ProcessSupervisor::new().unwrap();
 
-        let engines = DatabaseManager::list_engines(&conn, &data_dir, &mgr, Some(&mut sup)).unwrap();
+        let engines =
+            DatabaseManager::list_engines(&conn, &data_dir, &mgr, Some(&mut sup)).unwrap();
         assert_eq!(engines.len(), 6);
         assert!(engines.iter().all(|e| e.data_dir_locked));
         assert_eq!(
@@ -2583,13 +2637,8 @@ mod tests {
         }
 
         // 4. Restore v1 with auto_pre_restore_safety = true (42A)
-        let restored = DatabaseManager::restore_snapshot_safe(
-            &conn,
-            &data_dir,
-            &snap_v1.id,
-            true,
-        )
-        .unwrap();
+        let restored =
+            DatabaseManager::restore_snapshot_safe(&conn, &data_dir, &snap_v1.id, true).unwrap();
 
         let safety = restored
             .safety_snapshot
@@ -2608,9 +2657,12 @@ mod tests {
         }
 
         // Verify SQLite `db_snapshots` recorded `is_pre_restore_safety = 1`
-        let all_snaps =
-            DatabaseManager::list_snapshots(&conn, Some(PortableDbEngineId::Sqlite), Some("shop_local"))
-                .unwrap();
+        let all_snaps = DatabaseManager::list_snapshots(
+            &conn,
+            Some(PortableDbEngineId::Sqlite),
+            Some("shop_local"),
+        )
+        .unwrap();
         assert_eq!(all_snaps.len(), 2);
         assert!(all_snaps.iter().any(|s| s.is_pre_restore_safety));
 
@@ -2625,13 +2677,8 @@ mod tests {
         )
         .unwrap();
         assert!(mysql_snap.file_path.ends_with(".sql.gz"));
-        let mysql_restore = DatabaseManager::restore_snapshot_safe(
-            &conn,
-            &data_dir,
-            &mysql_snap.id,
-            true,
-        )
-        .unwrap();
+        let mysql_restore =
+            DatabaseManager::restore_snapshot_safe(&conn, &data_dir, &mysql_snap.id, true).unwrap();
         let mysql_safety = mysql_restore.safety_snapshot.unwrap();
         assert!(mysql_safety.is_pre_restore_safety);
         assert!(mysql_safety.file_path.contains("auto-pre-restore-"));
@@ -2687,14 +2734,9 @@ mod tests {
             (PortableDbEngineId::Postgresql, "postgres"),
             (PortableDbEngineId::Mongodb, "admin"),
         ] {
-            let err = DatabaseManager::drop_database_typed_confirm(
-                &conn,
-                &data_dir,
-                eng,
-                sys_db,
-                sys_db,
-            )
-            .unwrap_err();
+            let err =
+                DatabaseManager::drop_database_typed_confirm(&conn, &data_dir, eng, sys_db, sys_db)
+                    .unwrap_err();
             assert_eq!(err.code, ErrorCode::ErrConfigSyntaxInvalid);
         }
 
@@ -2796,7 +2838,10 @@ mod tests {
             None,
         )
         .unwrap();
-        assert_eq!(qdrant_res.target_url_or_dsn, "http://127.0.0.1:6333/dashboard");
+        assert_eq!(
+            qdrant_res.target_url_or_dsn,
+            "http://127.0.0.1:6333/dashboard"
+        );
 
         // Copy DSN returns proper URI
         let pg_dsn = DatabaseManager::open_admin_ui(
@@ -2861,7 +2906,10 @@ mod tests {
         assert_eq!(fs::read(&mailpit_db).unwrap(), b"mailpit");
 
         // Valid path under <ProjectsDir> with .sqlite extension succeeds
-        let proj_sqlite = projects_dir.join("shop").join("database").join("local.sqlite");
+        let proj_sqlite = projects_dir
+            .join("shop")
+            .join("database")
+            .join("local.sqlite");
         let created = DatabaseManager::create_database_in_scope(
             &conn,
             &data_dir,
@@ -2959,7 +3007,10 @@ mod tests {
         let gz_path = data_dir.join("oversized.sql.gz");
         let payload = vec![b'A'; 4096];
         write_gzip_atomic(&gz_path, &payload).unwrap();
-        assert_eq!(read_gzip_bytes_with_limit(&gz_path, 4096).unwrap().len(), 4096);
+        assert_eq!(
+            read_gzip_bytes_with_limit(&gz_path, 4096).unwrap().len(),
+            4096
+        );
         let bomb_err = read_gzip_bytes_with_limit(&gz_path, 1024).unwrap_err();
         assert_eq!(bomb_err.code, ErrorCode::ErrDbSnapshotFailed);
 

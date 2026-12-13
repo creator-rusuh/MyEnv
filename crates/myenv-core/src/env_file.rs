@@ -401,7 +401,10 @@ pub fn read_env_masked(
     }
 
     let raw = fs::read_to_string(env_path).map_err(|e| {
-        MyEnvError::from_io(format!("Failed reading .env file {}", env_path.display()), e)
+        MyEnvError::from_io(
+            format!("Failed reading .env file {}", env_path.display()),
+            e,
+        )
     })?;
     let parsed = parse_env_content(&raw);
     let reveal_set: HashSet<&str> = reveal_keys
@@ -485,7 +488,10 @@ pub fn save_env_entries(
 
     let existing_raw = if env_path.is_file() {
         fs::read_to_string(env_path).map_err(|e| {
-            MyEnvError::from_io(format!("Failed reading .env file {}", env_path.display()), e)
+            MyEnvError::from_io(
+                format!("Failed reading .env file {}", env_path.display()),
+                e,
+            )
         })?
     } else {
         String::new()
@@ -628,7 +634,10 @@ mod tests {
             "OAUTH_CREDENTIAL",
             "BASIC_AUTH_PASS",
         ] {
-            assert!(is_secret_env_key(secret), "Expected '{secret}' to be secret");
+            assert!(
+                is_secret_env_key(secret),
+                "Expected '{secret}' to be secret"
+            );
         }
 
         for public_key in [
@@ -643,7 +652,10 @@ mod tests {
             "DB_USERNAME",
             "LOG_LEVEL",
         ] {
-            assert!(!is_secret_env_key(public_key), "Did not expect '{public_key}' to be secret");
+            assert!(
+                !is_secret_env_key(public_key),
+                "Did not expect '{public_key}' to be secret"
+            );
         }
     }
 
@@ -669,23 +681,31 @@ STRIPE_SECRET=sk_live_abc123
         let masked_doc = read_env_masked("site-1", &env_path, None).unwrap();
         assert!(masked_doc.exists);
         assert!(masked_doc.app_debug_enabled);
-        let db_pw = masked_doc.entries.iter().find(|e| e.key == "DB_PASSWORD").unwrap();
+        let db_pw = masked_doc
+            .entries
+            .iter()
+            .find(|e| e.key == "DB_PASSWORD")
+            .unwrap();
         assert!(db_pw.is_secret);
         assert!(db_pw.is_masked);
         assert_eq!(db_pw.display_value, ENV_SECRET_MASK_SENTINEL);
         assert_eq!(db_pw.comment.as_deref(), Some("keep safe"));
 
         // 2. Selective reveal returns plaintext for requested key only
-        let revealed_doc = read_env_masked(
-            "site-1",
-            &env_path,
-            Some(&["DB_PASSWORD".to_string()]),
-        )
-        .unwrap();
-        let db_pw_rev = revealed_doc.entries.iter().find(|e| e.key == "DB_PASSWORD").unwrap();
+        let revealed_doc =
+            read_env_masked("site-1", &env_path, Some(&["DB_PASSWORD".to_string()])).unwrap();
+        let db_pw_rev = revealed_doc
+            .entries
+            .iter()
+            .find(|e| e.key == "DB_PASSWORD")
+            .unwrap();
         assert!(!db_pw_rev.is_masked);
         assert_eq!(db_pw_rev.display_value, "super_secret_pw_999");
-        let stripe_still_masked = revealed_doc.entries.iter().find(|e| e.key == "STRIPE_SECRET").unwrap();
+        let stripe_still_masked = revealed_doc
+            .entries
+            .iter()
+            .find(|e| e.key == "STRIPE_SECRET")
+            .unwrap();
         assert!(stripe_still_masked.is_masked);
         assert_eq!(stripe_still_masked.display_value, ENV_SECRET_MASK_SENTINEL);
 
@@ -755,19 +775,19 @@ APP_DEBUG=true
         // 1. Read masked parses multiline PEM as a single secret entry without orphaned lines
         let doc = read_env_masked("site-1", &env_path, None).unwrap();
         assert_eq!(doc.entries.len(), 4);
-        let pem_entry = doc.entries.iter().find(|e| e.key == "JWT_PRIVATE_KEY").unwrap();
+        let pem_entry = doc
+            .entries
+            .iter()
+            .find(|e| e.key == "JWT_PRIVATE_KEY")
+            .unwrap();
         assert!(pem_entry.is_secret);
         assert!(pem_entry.is_masked);
         assert_eq!(pem_entry.display_value, ENV_SECRET_MASK_SENTINEL);
         assert_eq!(pem_entry.comment.as_deref(), Some("signing pem"));
 
         // Revealed PEM contains exact newlines
-        let revealed = read_env_masked(
-            "site-1",
-            &env_path,
-            Some(&["JWT_PRIVATE_KEY".to_string()]),
-        )
-        .unwrap();
+        let revealed =
+            read_env_masked("site-1", &env_path, Some(&["JWT_PRIVATE_KEY".to_string()])).unwrap();
         let pem_rev = revealed
             .entries
             .iter()
@@ -826,7 +846,8 @@ APP_DEBUG=true
         assert_eq!(new_sentinel_err.code, ErrorCode::ErrConfigSyntaxInvalid);
 
         // 4. Updating multiline PEM escapes \n cleanly and round-trips; deleting leaves 0 orphaned lines
-        let updated_pem = "-----BEGIN PRIVATE KEY-----\nROTATED_KEY_BODY\n-----END PRIVATE KEY-----";
+        let updated_pem =
+            "-----BEGIN PRIVATE KEY-----\nROTATED_KEY_BODY\n-----END PRIVATE KEY-----";
         save_env_entries(
             "site-1",
             &env_path,
@@ -841,12 +862,8 @@ APP_DEBUG=true
         let disk_updated = fs::read_to_string(&env_path).unwrap();
         assert!(!disk_updated.contains("MIIEvQIBADANBgkqhkiG9w0BAQEFAASCBKcwggSj"));
         assert!(disk_updated.contains("\\nROTATED_KEY_BODY\\n"));
-        let revealed2 = read_env_masked(
-            "site-1",
-            &env_path,
-            Some(&["JWT_PRIVATE_KEY".to_string()]),
-        )
-        .unwrap();
+        let revealed2 =
+            read_env_masked("site-1", &env_path, Some(&["JWT_PRIVATE_KEY".to_string()])).unwrap();
         assert_eq!(
             revealed2
                 .entries

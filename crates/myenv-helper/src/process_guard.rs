@@ -56,7 +56,9 @@ pub fn validate_kill_target(
                 target.pid
             ),
         )
-        .with_hint("Use 'Stop IIS (W3SVC)' or 'Auto Port-Shift to 8080/8443' in Port Conflict Diagnosis.")
+        .with_hint(
+            "Use 'Stop IIS (W3SVC)' or 'Auto Port-Shift to 8080/8443' in Port Conflict Diagnosis.",
+        )
         .with_detail("pid", Value::from(target.pid)));
     }
 
@@ -179,9 +181,8 @@ mod live {
         };
 
         // SAFETY: `handle` is a valid process handle with `PROCESS_QUERY_LIMITED_INFORMATION`.
-        let ok = unsafe {
-            GetProcessTimes(handle, &mut creation, &mut exit, &mut kernel, &mut user)
-        };
+        let ok =
+            unsafe { GetProcessTimes(handle, &mut creation, &mut exit, &mut kernel, &mut user) };
         if ok == 0 {
             let err = unsafe { GetLastError() };
             return Err(MyEnvError::new(
@@ -220,7 +221,9 @@ mod live {
                 if exe_name.trim().is_empty() {
                     return Err(MyEnvError::new(
                         ErrorCode::ErrProcessStartFailed,
-                        format!("QueryFullProcessImageNameW returned empty image name for PID {pid}"),
+                        format!(
+                            "QueryFullProcessImageNameW returned empty image name for PID {pid}"
+                        ),
                     ));
                 }
                 return Ok(exe_name);
@@ -389,7 +392,10 @@ mod live {
             let err = unsafe { GetLastError() };
             return Err(MyEnvError::new(
                 ErrorCode::ErrHelperRequired,
-                format!("TerminateProcess failed for PID {} (Win32 error {err})", target.pid),
+                format!(
+                    "TerminateProcess failed for PID {} (Win32 error {err})",
+                    target.pid
+                ),
             )
             .with_detail("pid", Value::from(target.pid))
             .with_detail("win32_error", Value::from(err)));
@@ -546,7 +552,10 @@ mod tests {
         assert_eq!(observed.pid, self_pid);
         assert!(observed.actual_start_time_ns > 0);
         assert!(
-            observed.actual_exe_name.to_ascii_lowercase().ends_with(".exe"),
+            observed
+                .actual_exe_name
+                .to_ascii_lowercase()
+                .ends_with(".exe"),
             "Expected .exe basename, got '{}'",
             observed.actual_exe_name
         );

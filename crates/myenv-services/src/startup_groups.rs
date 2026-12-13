@@ -380,7 +380,9 @@ impl StartupGroupManager {
         let tx_res = (|| -> MyEnvResult<()> {
             if req.is_default {
                 conn.execute("UPDATE startup_groups SET is_default = 0", [])
-                    .map_err(|e| MyEnvError::internal(format!("Failed clearing default group: {e}")))?;
+                    .map_err(|e| {
+                        MyEnvError::internal(format!("Failed clearing default group: {e}"))
+                    })?;
             }
 
             let exists: i64 = conn
@@ -389,7 +391,9 @@ impl StartupGroupManager {
                     params![&group_id],
                     |r| r.get(0),
                 )
-                .map_err(|e| MyEnvError::internal(format!("Failed checking group existence: {e}")))?;
+                .map_err(|e| {
+                    MyEnvError::internal(format!("Failed checking group existence: {e}"))
+                })?;
 
             if exists > 0 {
                 conn.execute(
@@ -465,7 +469,9 @@ impl StartupGroupManager {
         match tx_res {
             Ok(()) => {
                 conn.execute_batch("RELEASE SAVEPOINT myenv_save_startup_group;")
-                    .map_err(|e| MyEnvError::internal(format!("Failed committing savepoint: {e}")))?;
+                    .map_err(|e| {
+                        MyEnvError::internal(format!("Failed committing savepoint: {e}"))
+                    })?;
             }
             Err(err) => {
                 let _ = conn.execute_batch(
@@ -665,9 +671,14 @@ impl StartupGroupManager {
                 .join("; ");
             return Err(MyEnvError::new(
                 ErrorCode::ErrPortInUse,
-                format!("Startup Group '{}' has blocking conflicts: {summary}", group.name),
+                format!(
+                    "Startup Group '{}' has blocking conflicts: {summary}",
+                    group.name
+                ),
             )
-            .with_hint("Resolve port or exclusive web server conflicts before starting the group."));
+            .with_hint(
+                "Resolve port or exclusive web server conflicts before starting the group.",
+            ));
         }
 
         let mut steps = Vec::with_capacity(group.items.len());
@@ -734,7 +745,12 @@ impl StartupGroupManager {
         for item in group.items.iter().rev() {
             let step_res = match item.item_type {
                 StartupItemType::ServiceVersion => service_manager
-                    .stop_service(&item.target_id, item.version_tag.as_deref(), registry, supervisor)
+                    .stop_service(
+                        &item.target_id,
+                        item.version_tag.as_deref(),
+                        registry,
+                        supervisor,
+                    )
                     .map(|r| r.message),
                 StartupItemType::SiteProject => stop_site_item(conn, supervisor, item),
             };
@@ -803,7 +819,10 @@ impl StartupGroupManager {
         }
 
         let affected = conn
-            .execute("DELETE FROM startup_groups WHERE id = ?1", params![group_id])
+            .execute(
+                "DELETE FROM startup_groups WHERE id = ?1",
+                params![group_id],
+            )
             .map_err(|e| MyEnvError::internal(format!("Failed deleting startup group: {e}")))?;
 
         if affected > 0 && group.is_default {
@@ -962,8 +981,8 @@ fn load_group_items(
 
     let mut out = Vec::new();
     for row in rows {
-        let mut item = row
-            .map_err(|e| MyEnvError::internal(format!("Failed decoding group item: {e}")))?;
+        let mut item =
+            row.map_err(|e| MyEnvError::internal(format!("Failed decoding group item: {e}")))?;
         item.resolved_ports =
             resolve_item_ports(conn, service_manager, item.item_type, &item.target_id);
         let running = is_item_running_in_supervisor(
@@ -1166,15 +1185,9 @@ mod tests {
         )
         .unwrap();
 
-        let res_stop = StartupGroupManager::start_group(
-            &conn,
-            &dir.0,
-            &mgr,
-            &mut reg,
-            &mut sup,
-            &stop_grp.id,
-        )
-        .unwrap();
+        let res_stop =
+            StartupGroupManager::start_group(&conn, &dir.0, &mgr, &mut reg, &mut sup, &stop_grp.id)
+                .unwrap();
         assert!(!res_stop.all_succeeded);
         assert!(res_stop.halted_early);
         assert_eq!(res_stop.steps.len(), 1);
@@ -1208,15 +1221,9 @@ mod tests {
         )
         .unwrap();
 
-        let res_cont = StartupGroupManager::start_group(
-            &conn,
-            &dir.0,
-            &mgr,
-            &mut reg,
-            &mut sup,
-            &cont_grp.id,
-        )
-        .unwrap();
+        let res_cont =
+            StartupGroupManager::start_group(&conn, &dir.0, &mgr, &mut reg, &mut sup, &cont_grp.id)
+                .unwrap();
         assert!(!res_cont.all_succeeded);
         assert!(!res_cont.halted_early);
         assert_eq!(res_cont.steps.len(), 2);

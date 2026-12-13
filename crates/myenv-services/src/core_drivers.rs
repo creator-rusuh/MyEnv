@@ -149,7 +149,11 @@ fn detect_external_db_client(tool_id: &str) -> Option<PathBuf> {
     ];
     if let Some(local_app_data) = std::env::var_os("LOCALAPPDATA") {
         let base = PathBuf::from(local_app_data);
-        candidates.push(base.join("Programs").join("TablePlus").join("TablePlus.exe"));
+        candidates.push(
+            base.join("Programs")
+                .join("TablePlus")
+                .join("TablePlus.exe"),
+        );
         candidates.push(base.join("DBeaver").join("dbeaver.exe"));
     }
     candidates.into_iter().find(|p| {
@@ -352,7 +356,10 @@ pub fn write_mongo_rs0_enabled(data_dir: &Path, enabled: bool) -> MyEnvResult<()
         updated_at: utc_now_rfc3339(),
     };
     let serialized = serde_json::to_string_pretty(&state)?;
-    let tmp_path = mongo_root.join(format!(".{MONGO_RS0_CONFIG_FILENAME}.{}.tmp", new_uuid_v4()));
+    let tmp_path = mongo_root.join(format!(
+        ".{MONGO_RS0_CONFIG_FILENAME}.{}.tmp",
+        new_uuid_v4()
+    ));
 
     let write_res = (|| -> std::io::Result<()> {
         let mut f = File::create(&tmp_path)?;
@@ -364,7 +371,10 @@ pub fn write_mongo_rs0_enabled(data_dir: &Path, enabled: bool) -> MyEnvResult<()
     if let Err(err) = write_res {
         let _ = fs::remove_file(&tmp_path);
         return Err(MyEnvError::from_io(
-            format!("Failed writing temp MongoDB rs0 state {}", tmp_path.display()),
+            format!(
+                "Failed writing temp MongoDB rs0 state {}",
+                tmp_path.display()
+            ),
             err,
         ));
     }
@@ -434,8 +444,14 @@ pub fn check_data_dir_init_guard(service_id: &str, engine_data_dir: &Path) -> My
     let marker_candidates: &[(&str, &str)] = match normalized_id.as_str() {
         "mysql" | "mariadb" => &[("ibdata1", "ibdata1"), ("mysql", "mysql/")],
         "postgresql" => &[("PG_VERSION", "PG_VERSION")],
-        "mongodb" => &[("WiredTiger", "WiredTiger"), ("WiredTiger.wt", "WiredTiger.wt")],
-        "qdrant" => &[("collections", "collections/"), ("raft_state.json", "raft_state.json")],
+        "mongodb" => &[
+            ("WiredTiger", "WiredTiger"),
+            ("WiredTiger.wt", "WiredTiger.wt"),
+        ],
+        "qdrant" => &[
+            ("collections", "collections/"),
+            ("raft_state.json", "raft_state.json"),
+        ],
         _ => &[],
     };
 
@@ -755,7 +771,10 @@ pub fn build_php_pool_specs(
 pub fn detect_php_companion_tools(data_dir: &Path, php_dir: &Path) -> PhpCompanionTools {
     let composer_candidates = [
         php_dir.join("composer.phar"),
-        data_dir.join("tools").join("composer").join("composer.phar"),
+        data_dir
+            .join("tools")
+            .join("composer")
+            .join("composer.phar"),
     ];
     let pie_candidates = [
         php_dir.join("pie.phar"),
@@ -795,7 +814,11 @@ pub fn parse_node_version_file(project_dir: &Path) -> Option<String> {
 
 /// Builds runtime-specific environment injections across all 33 built-in modules (including
 /// Local Root CA trust variables, isolated toolchain homes, `ERLANG_HOME`, `OLLAMA_HOST`, and `N8N_USER_FOLDER`).
-pub fn build_runtime_env(service_id: &str, version: &str, data_dir: &Path) -> BTreeMap<String, String> {
+pub fn build_runtime_env(
+    service_id: &str,
+    version: &str,
+    data_dir: &Path,
+) -> BTreeMap<String, String> {
     let mut env = BTreeMap::new();
     let paths = MyEnvPaths::new(data_dir.to_path_buf(), data_dir.join("Sites"));
     let root_ca = paths.certs_ca_dir().join(ROOT_CA_CERT_FILENAME);
@@ -828,11 +851,18 @@ pub fn build_runtime_env(service_id: &str, version: &str, data_dir: &Path) -> BT
         }
         "go" => {
             let gopath = data_dir.join("data").join("go");
-            env.insert("GOROOT".to_string(), install_dir.to_string_lossy().into_owned());
+            env.insert(
+                "GOROOT".to_string(),
+                install_dir.to_string_lossy().into_owned(),
+            );
             env.insert("GOPATH".to_string(), gopath.to_string_lossy().into_owned());
             env.insert(
                 "GOMODCACHE".to_string(),
-                gopath.join("pkg").join("mod").to_string_lossy().into_owned(),
+                gopath
+                    .join("pkg")
+                    .join("mod")
+                    .to_string_lossy()
+                    .into_owned(),
             );
             env.insert("SSL_CERT_FILE".to_string(), root_ca_str);
         }
@@ -844,7 +874,11 @@ pub fn build_runtime_env(service_id: &str, version: &str, data_dir: &Path) -> BT
             );
             env.insert(
                 "VIRTUAL_ENV".to_string(),
-                py_data.join(version).join("venv").to_string_lossy().into_owned(),
+                py_data
+                    .join(version)
+                    .join("venv")
+                    .to_string_lossy()
+                    .into_owned(),
             );
             env.insert(
                 "PIP_CACHE_DIR".to_string(),
@@ -854,18 +888,33 @@ pub fn build_runtime_env(service_id: &str, version: &str, data_dir: &Path) -> BT
             env.insert("SSL_CERT_FILE".to_string(), root_ca_str);
         }
         "java" => {
-            env.insert("JAVA_HOME".to_string(), install_dir.to_string_lossy().into_owned());
+            env.insert(
+                "JAVA_HOME".to_string(),
+                install_dir.to_string_lossy().into_owned(),
+            );
             env.insert(
                 "MAVEN_HOME".to_string(),
-                data_dir.join("tools").join("maven").to_string_lossy().into_owned(),
+                data_dir
+                    .join("tools")
+                    .join("maven")
+                    .to_string_lossy()
+                    .into_owned(),
             );
             env.insert(
                 "GRADLE_HOME".to_string(),
-                data_dir.join("tools").join("gradle").to_string_lossy().into_owned(),
+                data_dir
+                    .join("tools")
+                    .join("gradle")
+                    .to_string_lossy()
+                    .into_owned(),
             );
             env.insert(
                 "GRADLE_USER_HOME".to_string(),
-                data_dir.join("data").join("gradle").to_string_lossy().into_owned(),
+                data_dir
+                    .join("data")
+                    .join("gradle")
+                    .to_string_lossy()
+                    .into_owned(),
             );
         }
         "rust" => {
@@ -919,9 +968,16 @@ pub fn build_runtime_env(service_id: &str, version: &str, data_dir: &Path) -> BT
             );
             env.insert(
                 "RABBITMQ_BASE".to_string(),
-                data_dir.join("data").join("rabbitmq").to_string_lossy().into_owned(),
+                data_dir
+                    .join("data")
+                    .join("rabbitmq")
+                    .to_string_lossy()
+                    .into_owned(),
             );
-            env.insert("RABBITMQ_NODENAME".to_string(), "rabbit@localhost".to_string());
+            env.insert(
+                "RABBITMQ_NODENAME".to_string(),
+                "rabbit@localhost".to_string(),
+            );
         }
         "elasticsearch" => {
             env.insert("ES_JAVA_OPTS".to_string(), "-Xms512m -Xmx512m".to_string());
@@ -976,7 +1032,11 @@ pub fn build_runtime_env(service_id: &str, version: &str, data_dir: &Path) -> BT
             env.insert("N8N_PORT".to_string(), PORT_N8N.to_string());
             env.insert(
                 "N8N_USER_FOLDER".to_string(),
-                data_dir.join("data").join("n8n").to_string_lossy().into_owned(),
+                data_dir
+                    .join("data")
+                    .join("n8n")
+                    .to_string_lossy()
+                    .into_owned(),
             );
             env.insert("N8N_TELEMETRY_DISABLED".to_string(), "true".to_string());
         }
@@ -1012,7 +1072,10 @@ pub fn config_path_for_service(
         "apache" => install_dir.join("conf").join("httpd.conf"),
         "caddy" => install_dir.join("Caddyfile"),
         "frankenphp" => install_dir.join("Caddyfile"),
-        "httpserver" => data_dir.join("data").join("httpserver").join("httpserver.conf"),
+        "httpserver" => data_dir
+            .join("data")
+            .join("httpserver")
+            .join("httpserver.conf"),
         "ftp-srv" => data_dir.join("data").join("ftp-srv").join("ftp-srv.conf"),
         "dns" => data_dir.join("data").join("dns").join("dns.conf"),
         "php" => install_dir.join("php.ini"),
@@ -1062,8 +1125,7 @@ pub fn generate_default_config_content(
             let error_log = to_forward_slash_quoted(&logs_dir.join("nginx-error.log"));
             let access_log = to_forward_slash_quoted(&logs_dir.join("nginx-access.log"));
             let pid_file = to_forward_slash_quoted(&logs_dir.join("nginx.pid"));
-            let vhosts_glob =
-                to_forward_slash_quoted(&vhosts_dir.join("nginx").join("*.conf"));
+            let vhosts_glob = to_forward_slash_quoted(&vhosts_dir.join("nginx").join("*.conf"));
             let html_root = to_forward_slash_quoted(&install_dir.join("html"));
             format!(
                 "# MyEnv Managed Nginx Configuration ({version})\n\
@@ -1102,8 +1164,7 @@ http {{\n\
             let htdocs = to_forward_slash_quoted(&install_dir.join("htdocs"));
             let error_log = to_forward_slash_quoted(&logs_dir.join("apache-error.log"));
             let access_log = to_forward_slash_quoted(&logs_dir.join("apache-access.log"));
-            let vhosts_glob =
-                to_forward_slash_quoted(&vhosts_dir.join("apache").join("*.conf"));
+            let vhosts_glob = to_forward_slash_quoted(&vhosts_dir.join("apache").join("*.conf"));
             format!(
                 "# MyEnv Managed Apache HTTP Server Configuration ({version})\n\
 Define SRVROOT {srvroot}\n\
@@ -1129,8 +1190,7 @@ IncludeOptional {vhosts_glob}\n"
             let cert_quoted = to_forward_slash_quoted(&root_ca);
             let key_quoted =
                 to_forward_slash_quoted(&paths.certs_ca_dir().join("MyEnv-Root-CA.key"));
-            let vhosts_glob =
-                to_forward_slash_quoted(&vhosts_dir.join("caddy").join("*.caddy"));
+            let vhosts_glob = to_forward_slash_quoted(&vhosts_dir.join("caddy").join("*.caddy"));
             format!(
                 "# MyEnv Managed Caddyfile ({version})\n\
 {{\n\
@@ -1309,9 +1369,8 @@ maxmemory-policy allkeys-lru\n\
         "mailpit" => {
             let smtp_port = ports.get("smtp").copied().unwrap_or(PORT_MAILPIT_SMTP);
             let ui_port = ports.get("ui").copied().unwrap_or(PORT_MAILPIT_UI);
-            let db_file = to_forward_slash_quoted(
-                &data_dir.join("data").join("mailpit").join("mailpit.db"),
-            );
+            let db_file =
+                to_forward_slash_quoted(&data_dir.join("data").join("mailpit").join("mailpit.db"));
             format!(
                 "# MyEnv Managed Mailpit Configuration ({version} — Loopback Only)\n\
 smtp_host = 127.0.0.1\n\
@@ -1360,7 +1419,10 @@ loopback_users.guest = false\n"
             )
         }
         "elasticsearch" => {
-            let http_port = ports.get("http").copied().unwrap_or(PORT_ELASTICSEARCH_HTTP);
+            let http_port = ports
+                .get("http")
+                .copied()
+                .unwrap_or(PORT_ELASTICSEARCH_HTTP);
             let transport_port = ports
                 .get("transport")
                 .copied()
@@ -1489,10 +1551,7 @@ pub fn build_config_precheck_command(
 ) -> Option<NonShellExecSpec> {
     match service_id {
         "nginx" => Some(NonShellExecSpec {
-            executable: install_dir
-                .join("nginx.exe")
-                .to_string_lossy()
-                .into_owned(),
+            executable: install_dir.join("nginx.exe").to_string_lossy().into_owned(),
             args: vec![
                 "-t".to_string(),
                 "-p".to_string(),
@@ -1518,10 +1577,7 @@ pub fn build_config_precheck_command(
             env: BTreeMap::new(),
         }),
         "caddy" => Some(NonShellExecSpec {
-            executable: install_dir
-                .join("caddy.exe")
-                .to_string_lossy()
-                .into_owned(),
+            executable: install_dir.join("caddy.exe").to_string_lossy().into_owned(),
             args: vec![
                 "validate".to_string(),
                 "--config".to_string(),
@@ -1560,10 +1616,7 @@ pub fn build_service_start_spec(
     let config_path = config_path_for_service(data_dir, service_id, version)?;
     let mut spec = match service_id {
         "nginx" => NonShellExecSpec {
-            executable: install_dir
-                .join("nginx.exe")
-                .to_string_lossy()
-                .into_owned(),
+            executable: install_dir.join("nginx.exe").to_string_lossy().into_owned(),
             args: vec![
                 "-p".to_string(),
                 install_dir.to_string_lossy().into_owned(),
@@ -1581,18 +1634,12 @@ pub fn build_service_start_spec(
                 .join("httpd.exe")
                 .to_string_lossy()
                 .into_owned(),
-            args: vec![
-                "-f".to_string(),
-                config_path.to_string_lossy().into_owned(),
-            ],
+            args: vec!["-f".to_string(), config_path.to_string_lossy().into_owned()],
             working_dir: Some(install_dir.to_path_buf()),
             env: BTreeMap::new(),
         },
         "caddy" => NonShellExecSpec {
-            executable: install_dir
-                .join("caddy.exe")
-                .to_string_lossy()
-                .into_owned(),
+            executable: install_dir.join("caddy.exe").to_string_lossy().into_owned(),
             args: vec![
                 "run".to_string(),
                 "--config".to_string(),
@@ -1701,8 +1748,14 @@ pub fn build_service_start_spec(
             let qdrant_data = db_data_dir(data_dir, "qdrant", version)?;
             let mut env = BTreeMap::new();
             env.insert("QDRANT__SERVICE__HOST".to_string(), "127.0.0.1".to_string());
-            env.insert("QDRANT__SERVICE__HTTP_PORT".to_string(), http_port.to_string());
-            env.insert("QDRANT__SERVICE__GRPC_PORT".to_string(), grpc_port.to_string());
+            env.insert(
+                "QDRANT__SERVICE__HTTP_PORT".to_string(),
+                http_port.to_string(),
+            );
+            env.insert(
+                "QDRANT__SERVICE__GRPC_PORT".to_string(),
+                grpc_port.to_string(),
+            );
             env.insert(
                 "QDRANT__STORAGE__STORAGE_PATH".to_string(),
                 qdrant_data.to_string_lossy().into_owned(),
@@ -1806,13 +1859,19 @@ pub fn build_service_start_spec(
                 "RABBITMQ_CONFIG_FILE".to_string(),
                 config_path.to_string_lossy().into_owned(),
             );
-            env.insert("RABBITMQ_NODE_IP_ADDRESS".to_string(), "127.0.0.1".to_string());
+            env.insert(
+                "RABBITMQ_NODE_IP_ADDRESS".to_string(),
+                "127.0.0.1".to_string(),
+            );
             env.insert("RABBITMQ_NODE_PORT".to_string(), amqp_port.to_string());
             env.insert(
                 "RABBITMQ_MANAGEMENT_PORT".to_string(),
                 mgmt_port.to_string(),
             );
-            env.insert("RABBITMQ_NODENAME".to_string(), "rabbit@localhost".to_string());
+            env.insert(
+                "RABBITMQ_NODENAME".to_string(),
+                "rabbit@localhost".to_string(),
+            );
 
             NonShellExecSpec {
                 executable: erl_exe.to_string_lossy().into_owned(),
@@ -1831,7 +1890,10 @@ pub fn build_service_start_spec(
             }
         }
         "elasticsearch" => {
-            let http_port = ports.get("http").copied().unwrap_or(PORT_ELASTICSEARCH_HTTP);
+            let http_port = ports
+                .get("http")
+                .copied()
+                .unwrap_or(PORT_ELASTICSEARCH_HTTP);
             let transport_port = ports
                 .get("transport")
                 .copied()
@@ -1889,10 +1951,7 @@ pub fn build_service_start_spec(
             env.insert("MINIO_ROOT_USER".to_string(), "myenv".to_string());
             env.insert("MINIO_BROWSER".to_string(), "on".to_string());
             NonShellExecSpec {
-                executable: install_dir
-                    .join("minio.exe")
-                    .to_string_lossy()
-                    .into_owned(),
+                executable: install_dir.join("minio.exe").to_string_lossy().into_owned(),
                 args: vec![
                     "server".to_string(),
                     minio_data.to_string_lossy().into_owned(),
@@ -1959,7 +2018,11 @@ pub fn build_service_start_spec(
             env.insert("N8N_PORT".to_string(), port.to_string());
             env.insert(
                 "N8N_USER_FOLDER".to_string(),
-                data_dir.join("data").join("n8n").to_string_lossy().into_owned(),
+                data_dir
+                    .join("data")
+                    .join("n8n")
+                    .to_string_lossy()
+                    .into_owned(),
             );
             env.insert("N8N_TELEMETRY_DISABLED".to_string(), "true".to_string());
             NonShellExecSpec {
@@ -2002,9 +2065,7 @@ pub fn build_service_start_spec(
         "node" | "bun" | "deno" | "go" | "python" | "java" | "rust" | "dotnet" | "flutter" => {
             return Err(MyEnvError::new(
                 ErrorCode::ErrProcessStartFailed,
-                format!(
-                    "'{service_id}' is a CLI language runtime rather than a background daemon"
-                ),
+                format!("'{service_id}' is a CLI language runtime rather than a background daemon"),
             )
             .with_hint("Use the Embedded PTY Terminal or .myenv switcher to run CLI runtimes."));
         }
@@ -2037,10 +2098,7 @@ pub fn build_service_stop_spec(
         "nginx" => {
             let config_path = config_path_for_service(data_dir, "nginx", version)?;
             Some(NonShellExecSpec {
-                executable: install_dir
-                    .join("nginx.exe")
-                    .to_string_lossy()
-                    .into_owned(),
+                executable: install_dir.join("nginx.exe").to_string_lossy().into_owned(),
                 args: vec![
                     "-p".to_string(),
                     install_dir.to_string_lossy().into_owned(),
@@ -2054,10 +2112,7 @@ pub fn build_service_stop_spec(
             })
         }
         "caddy" => Some(NonShellExecSpec {
-            executable: install_dir
-                .join("caddy.exe")
-                .to_string_lossy()
-                .into_owned(),
+            executable: install_dir.join("caddy.exe").to_string_lossy().into_owned(),
             args: vec!["stop".to_string()],
             working_dir: Some(install_dir.to_path_buf()),
             env: BTreeMap::new(),
@@ -2147,37 +2202,38 @@ pub fn build_service_stop_spec(
                 None
             }
         }
-        "rabbitmq" => {
-            resolve_erlang_home(data_dir).map(|erlang_home| {
-                let mut env = BTreeMap::new();
-                env.insert(
-                    "ERLANG_HOME".to_string(),
-                    erlang_home.to_string_lossy().into_owned(),
-                );
-                env.insert("RABBITMQ_NODENAME".to_string(), "rabbit@localhost".to_string());
-                NonShellExecSpec {
-                    executable: erlang_home
-                        .join("bin")
-                        .join("erl.exe")
-                        .to_string_lossy()
-                        .into_owned(),
-                    args: vec![
-                        "-pa".to_string(),
-                        install_dir.join("ebin").to_string_lossy().into_owned(),
-                        "-noinput".to_string(),
-                        "-s".to_string(),
-                        "rabbit_control_main".to_string(),
-                        "start".to_string(),
-                        "-extra".to_string(),
-                        "stop".to_string(),
-                    ],
-                    working_dir: Some(install_dir.to_path_buf()),
-                    env,
-                }
-            })
-        }
-        "qdrant" | "sqlite" | "memcached" | "elasticsearch" | "meilisearch" | "minio" | "ollama"
-        | "llama-cpp" | "n8n" => None,
+        "rabbitmq" => resolve_erlang_home(data_dir).map(|erlang_home| {
+            let mut env = BTreeMap::new();
+            env.insert(
+                "ERLANG_HOME".to_string(),
+                erlang_home.to_string_lossy().into_owned(),
+            );
+            env.insert(
+                "RABBITMQ_NODENAME".to_string(),
+                "rabbit@localhost".to_string(),
+            );
+            NonShellExecSpec {
+                executable: erlang_home
+                    .join("bin")
+                    .join("erl.exe")
+                    .to_string_lossy()
+                    .into_owned(),
+                args: vec![
+                    "-pa".to_string(),
+                    install_dir.join("ebin").to_string_lossy().into_owned(),
+                    "-noinput".to_string(),
+                    "-s".to_string(),
+                    "rabbit_control_main".to_string(),
+                    "start".to_string(),
+                    "-extra".to_string(),
+                    "stop".to_string(),
+                ],
+                working_dir: Some(install_dir.to_path_buf()),
+                env,
+            }
+        }),
+        "qdrant" | "sqlite" | "memcached" | "elasticsearch" | "meilisearch" | "minio"
+        | "ollama" | "llama-cpp" | "n8n" => None,
         _ => None,
     };
 
@@ -2827,7 +2883,8 @@ impl ServiceDriver for CoreServiceDriver {
             &ctx.data_dir,
             &ctx.ports,
         )?;
-        let cfg_path = config_path_for_service(&ctx.data_dir, &self.entry.id, &ctx.version.version)?;
+        let cfg_path =
+            config_path_for_service(&ctx.data_dir, &self.entry.id, &ctx.version.version)?;
         let format = config_format_for_service(&self.entry.id);
         save_config_with_backup(&cfg_path, &content, format)?;
         Ok(())
@@ -2868,11 +2925,7 @@ impl ServiceDriver for CoreServiceDriver {
         ))
     }
 
-    async fn stop(
-        &self,
-        handle: &RunningHandle,
-        _graceful_timeout: Duration,
-    ) -> MyEnvResult<()> {
+    async fn stop(&self, handle: &RunningHandle, _graceful_timeout: Duration) -> MyEnvResult<()> {
         if !is_pid_running(handle.pid) {
             return Ok(());
         }
@@ -2961,7 +3014,8 @@ impl ServiceDriver for CoreServiceDriver {
                 }
             }
         } else if is_embedded {
-            if let Ok(cfg_path) = config_path_for_service(&ctx.data_dir, &self.entry.id, "embedded") {
+            if let Ok(cfg_path) = config_path_for_service(&ctx.data_dir, &self.entry.id, "embedded")
+            {
                 if !cfg_path.is_file() {
                     if let Ok(content) = generate_default_config_content(
                         &self.entry.id,
@@ -3045,13 +3099,9 @@ mod tests {
         assert!(validate_config_syntax(ConfigFormat::Conf, &pg_cfg).is_empty());
 
         // Apache quotes ServerRoot "${SRVROOT}" so spaces work cleanly
-        let apache_cfg = generate_default_config_content(
-            "apache",
-            "2.4.62",
-            &apostrophe_dir,
-            &BTreeMap::new(),
-        )
-        .unwrap();
+        let apache_cfg =
+            generate_default_config_content("apache", "2.4.62", &apostrophe_dir, &BTreeMap::new())
+                .unwrap();
         assert!(
             apache_cfg.contains("ServerRoot \"${SRVROOT}\""),
             "Expected quoted ServerRoot in Apache config:\n{apache_cfg}"
@@ -3077,8 +3127,9 @@ mod tests {
             PathBuf::from("C:\\Users\\Dev\rInjected\\MyEnv"),
             PathBuf::from("C:\\Users\\Dev\0Injected\\MyEnv"),
         ] {
-            let err = generate_default_config_content("nginx", "1.27.4", &bad_dir, &BTreeMap::new())
-                .unwrap_err();
+            let err =
+                generate_default_config_content("nginx", "1.27.4", &bad_dir, &BTreeMap::new())
+                    .unwrap_err();
             assert_eq!(err.code, ErrorCode::ErrConfigSyntaxInvalid);
         }
     }
@@ -3151,8 +3202,14 @@ mod tests {
             &BTreeMap::new(),
         )
         .unwrap();
-        assert!(mp_spec.args.windows(2).any(|w| w == ["--smtp", "127.0.0.1:2025"]));
-        assert!(mp_spec.args.windows(2).any(|w| w == ["--listen", "127.0.0.1:9025"]));
+        assert!(mp_spec
+            .args
+            .windows(2)
+            .any(|w| w == ["--smtp", "127.0.0.1:2025"]));
+        assert!(mp_spec
+            .args
+            .windows(2)
+            .any(|w| w == ["--listen", "127.0.0.1:9025"]));
     }
 
     #[test]
@@ -3260,7 +3317,16 @@ mod tests {
             let env_map = build_runtime_env(&svc.id, "1.0.0", &dir.0);
             if matches!(
                 svc.id.as_str(),
-                "go" | "python" | "java" | "rust" | "dotnet" | "flutter" | "ollama" | "n8n" | "rabbitmq" | "elasticsearch" | "meilisearch"
+                "go" | "python"
+                    | "java"
+                    | "rust"
+                    | "dotnet"
+                    | "flutter"
+                    | "ollama"
+                    | "n8n"
+                    | "rabbitmq"
+                    | "elasticsearch"
+                    | "meilisearch"
             ) {
                 assert!(
                     !env_map.is_empty(),
@@ -3322,7 +3388,11 @@ mod tests {
         assert!(!franken_diag.healthy);
 
         // Verify all 9 bundled tools list cleanly and detect installation accurately
-        let cf_path = dir.0.join("tools").join("cloudflared").join("cloudflared.exe");
+        let cf_path = dir
+            .0
+            .join("tools")
+            .join("cloudflared")
+            .join("cloudflared.exe");
         fs::create_dir_all(cf_path.parent().unwrap()).unwrap();
         fs::write(&cf_path, b"stub").unwrap();
 

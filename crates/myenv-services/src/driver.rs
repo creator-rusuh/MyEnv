@@ -201,11 +201,7 @@ pub trait ServiceDriver: Send + Sync {
         version: &InstalledVersion,
         ctx: &StartContext,
     ) -> MyEnvResult<RunningHandle>;
-    async fn stop(
-        &self,
-        handle: &RunningHandle,
-        graceful_timeout: Duration,
-    ) -> MyEnvResult<()>;
+    async fn stop(&self, handle: &RunningHandle, graceful_timeout: Duration) -> MyEnvResult<()>;
     async fn health_check(&self, handle: &RunningHandle) -> HealthState;
     async fn diagnose_and_heal(&self, ctx: &DiagnoseContext) -> MyEnvResult<DiagnoseReport>;
     fn config_schema(&self) -> Vec<VisualConfigField>;

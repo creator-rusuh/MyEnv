@@ -80,7 +80,9 @@ pub fn validate_project_config(cfg: &MyEnvProjectConfig) -> Vec<String> {
             if trimmed.is_empty() {
                 warnings.push("Empty PHP extension entry in php.extensions".to_string());
             } else if !seen.insert(trimmed.to_ascii_lowercase()) {
-                warnings.push(format!("Duplicate PHP extension '{trimmed}' in php.extensions"));
+                warnings.push(format!(
+                    "Duplicate PHP extension '{trimmed}' in php.extensions"
+                ));
             }
         }
     }
@@ -372,7 +374,11 @@ mod tests {
                 version: Some("22".to_string()),
                 package_manager: Some("pnpm".to_string()),
             }),
-            services: vec!["nginx".to_string(), "mysql".to_string(), "redis".to_string()],
+            services: vec![
+                "nginx".to_string(),
+                "mysql".to_string(),
+                "redis".to_string(),
+            ],
             scripts: team_scripts,
         };
 
@@ -381,26 +387,49 @@ mod tests {
         assert!(result.validation_warnings.is_empty());
 
         // Team config preserves original values
-        assert_eq!(result.team_config.php.as_ref().unwrap().version.as_deref(), Some("8.4"));
+        assert_eq!(
+            result.team_config.php.as_ref().unwrap().version.as_deref(),
+            Some("8.4")
+        );
 
         // Effective config applies local overrides while keeping non-overridden team keys
         let eff_php = result.effective_config.php.as_ref().unwrap();
         assert_eq!(eff_php.version.as_deref(), Some("8.3"));
-        assert_eq!(eff_php.ini.get("memory_limit").map(String::as_str), Some("1024M"));
-        assert_eq!(eff_php.ini.get("upload_max_filesize").map(String::as_str), Some("64M"));
+        assert_eq!(
+            eff_php.ini.get("memory_limit").map(String::as_str),
+            Some("1024M")
+        );
+        assert_eq!(
+            eff_php.ini.get("upload_max_filesize").map(String::as_str),
+            Some("64M")
+        );
         assert_eq!(eff_php.extensions, vec!["pdo_mysql", "redis"]);
         assert_eq!(
-            result.effective_config.scripts.get("dev").map(String::as_str),
+            result
+                .effective_config
+                .scripts
+                .get("dev")
+                .map(String::as_str),
             Some("npm run dev -- --port 5175")
         );
         assert_eq!(
-            result.effective_config.scripts.get("test").map(String::as_str),
+            result
+                .effective_config
+                .scripts
+                .get("test")
+                .map(String::as_str),
             Some("php artisan test")
         );
 
-        assert!(result.local_overridden_keys.contains(&"php.version".to_string()));
-        assert!(result.local_overridden_keys.contains(&"php.ini.memory_limit".to_string()));
-        assert!(result.local_overridden_keys.contains(&"scripts.dev".to_string()));
+        assert!(result
+            .local_overridden_keys
+            .contains(&"php.version".to_string()));
+        assert!(result
+            .local_overridden_keys
+            .contains(&"php.ini.memory_limit".to_string()));
+        assert!(result
+            .local_overridden_keys
+            .contains(&"scripts.dev".to_string()));
 
         // Local file MUST remain byte-for-byte untouched!
         let local_after = fs::read_to_string(&local_path).unwrap();

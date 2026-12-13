@@ -76,8 +76,8 @@ pub fn probe_helper_status(program_data_root: &Path) -> HelperStatus {
     let secret_configured = if current_sid.is_empty() {
         false
     } else {
-        let secret_path = user_secret_dir(program_data_root, &current_sid)
-            .join(HELPER_SECRET_FILENAME);
+        let secret_path =
+            user_secret_dir(program_data_root, &current_sid).join(HELPER_SECRET_FILENAME);
         secret_path.is_file() && reject_reparse_points_in_ancestry(&secret_path).is_ok()
     };
 
@@ -402,9 +402,7 @@ mod imp {
         if len == 0 || len > MAX_FRAME_BYTES {
             return Err(MyEnvError::new(
                 ErrorCode::ErrConfigSyntaxInvalid,
-                format!(
-                    "Rejected Named Pipe frame length {len} (allowed 1..={MAX_FRAME_BYTES})"
-                ),
+                format!("Rejected Named Pipe frame length {len} (allowed 1..={MAX_FRAME_BYTES})"),
             ));
         }
         let mut payload = vec![0u8; len];
@@ -471,8 +469,7 @@ mod imp {
             }
 
             let pipe = HandleGuard::new(raw_pipe)?;
-            let authenticator =
-                RequestAuthenticator::new(config.secret, config.owner_sid.clone());
+            let authenticator = RequestAuthenticator::new(config.secret, config.owner_sid.clone());
             let executor = HelperExecutor::new(config.execution);
 
             Ok(Self {
@@ -622,7 +619,8 @@ mod imp {
                 let remaining_ms = deadline
                     .saturating_duration_since(now)
                     .as_millis()
-                    .clamp(10, DEFAULT_PIPE_TIMEOUT_MS as u128) as u32;
+                    .clamp(10, DEFAULT_PIPE_TIMEOUT_MS as u128)
+                    as u32;
                 // SAFETY: `wide_name` is null-terminated UTF-16.
                 let _ = unsafe { WaitNamedPipeW(wide_name.as_ptr(), remaining_ms) };
                 continue;
@@ -682,7 +680,10 @@ mod imp {
         }
         let err = unsafe { GetLastError() };
         // `ERROR_SEM_TIMEOUT` means the pipe exists on the system and is currently serving another turn.
-        err == ERROR_SEM_TIMEOUT || err == ERROR_PIPE_BUSY || err == ERROR_BROKEN_PIPE || err == ERROR_NO_DATA
+        err == ERROR_SEM_TIMEOUT
+            || err == ERROR_PIPE_BUSY
+            || err == ERROR_BROKEN_PIPE
+            || err == ERROR_NO_DATA
     }
 }
 
@@ -762,9 +763,8 @@ mod tests {
         let secret = SharedSecret::generate();
         let pipe_name = format!(r"\\.\pipe\MyEnv.Test.{}", new_uuid_v4());
 
-        let temp_root = TempDirGuard(
-            std::env::temp_dir().join(format!("myenv-pipe-e2e-{}", new_uuid_v4())),
-        );
+        let temp_root =
+            TempDirGuard(std::env::temp_dir().join(format!("myenv-pipe-e2e-{}", new_uuid_v4())));
         let data_dir = temp_root.0.join("DataDir");
         let helper_dir = temp_root.0.join("Helper");
         let hosts_path = temp_root.0.join("hosts");
@@ -831,12 +831,7 @@ mod tests {
             forged_resp.error.as_ref().unwrap().code,
             ErrorCode::ErrHelperRequired
         );
-        assert!(forged_resp
-            .error
-            .as_ref()
-            .unwrap()
-            .message
-            .contains("HMAC"));
+        assert!(forged_resp.error.as_ref().unwrap().message.contains("HMAC"));
 
         // 3. Replayed nonce (re-sending ping_req verbatim) rejected!
         let replay_resp =
@@ -923,8 +918,8 @@ mod tests {
             },
         )
         .unwrap();
-        let crlf_resp =
-            send_pipe_request(&pipe_name, &crlf_req).expect("CRLF WriteHostsBlock returns response");
+        let crlf_resp = send_pipe_request(&pipe_name, &crlf_req)
+            .expect("CRLF WriteHostsBlock returns response");
         assert!(!crlf_resp.ok);
         assert_eq!(
             crlf_resp.error.as_ref().unwrap().code,
@@ -943,14 +938,15 @@ mod tests {
 
     #[test]
     fn probe_helper_status_reports_secret_and_non_existent_pipe_cleanly() {
-        let temp_prog_data = TempDirGuard(
-            std::env::temp_dir().join(format!("myenv-probe-test-{}", new_uuid_v4())),
-        );
+        let temp_prog_data =
+            TempDirGuard(std::env::temp_dir().join(format!("myenv-probe-test-{}", new_uuid_v4())));
         fs::create_dir_all(&temp_prog_data.0).unwrap();
 
         let status_before = probe_helper_status(&temp_prog_data.0);
         assert!(status_before.current_sid.starts_with("S-1-5-"));
-        assert!(status_before.pipe_name.starts_with(r"\\.\pipe\MyEnv.Helper."));
+        assert!(status_before
+            .pipe_name
+            .starts_with(r"\\.\pipe\MyEnv.Helper."));
         assert!(!status_before.secret_configured);
 
         // Save DPAPI secret in isolated temp ProgramData root (never real %ProgramData%)
@@ -1045,7 +1041,10 @@ mod tests {
         )
         .unwrap();
         let resp_ok = send_pipe_request(&pipe_ok, &req_ok).unwrap();
-        assert!(resp_ok.ok, "Expected matching client exe to succeed: {resp_ok:?}");
+        assert!(
+            resp_ok.ok,
+            "Expected matching client exe to succeed: {resp_ok:?}"
+        );
         assert_eq!(t_ok.join().unwrap().unwrap(), 1);
 
         // 2. Mismatched expected_client_exe MUST be rejected over the real Named Pipe
@@ -1074,7 +1073,10 @@ mod tests {
         )
         .unwrap();
         let resp_bad = send_pipe_request(&pipe_bad, &req_bad).unwrap();
-        assert!(!resp_bad.ok, "Expected mismatched client exe to be rejected");
+        assert!(
+            !resp_bad.ok,
+            "Expected mismatched client exe to be rejected"
+        );
         let err = resp_bad.error.as_ref().unwrap();
         assert_eq!(err.code, ErrorCode::ErrHelperRequired);
         assert!(

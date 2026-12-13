@@ -242,7 +242,9 @@ impl IniCstDocument {
                     line: raw_line.line_num,
                     column: leading_ws_len + 1,
                     severity: DiagnosticSeverity::Error,
-                    message: "Malformed INI line: expected 'key = value' directive or '[Section]' header".to_string(),
+                    message:
+                        "Malformed INI line: expected 'key = value' directive or '[Section]' header"
+                            .to_string(),
                 });
                 tokens.push(IniToken::Invalid {
                     line: raw_line.line_num,
@@ -402,19 +404,16 @@ impl IniCstDocument {
 
     /// Returns the effective active (uncommented) value for `key` (last active directive wins).
     pub fn get_active_value(&self, key: &str) -> Option<&str> {
-        self.tokens
-            .iter()
-            .rev()
-            .find_map(|tok| match tok {
-                IniToken::Directive {
-                    key: k,
-                    value,
-                    span,
-                } if !span.is_commented && k.eq_ignore_ascii_case(key) => {
-                    Some(unquote_ini_value(value))
-                }
-                _ => None,
-            })
+        self.tokens.iter().rev().find_map(|tok| match tok {
+            IniToken::Directive {
+                key: k,
+                value,
+                span,
+            } if !span.is_commented && k.eq_ignore_ascii_case(key) => {
+                Some(unquote_ini_value(value))
+            }
+            _ => None,
+        })
     }
 
     /// Returns all active (uncommented) directive values matching `key` (e.g. `extension`, `zend_extension`).
@@ -732,7 +731,9 @@ pub fn toggle_php_extension_in_ini(
             ErrorCode::ErrConfigSyntaxInvalid,
             "Cannot toggle PHP extension because php.ini contains syntax errors",
         )
-        .with_hint("Fix syntax errors in raw editor mode or revert to the last valid .bak snapshot.")
+        .with_hint(
+            "Fix syntax errors in raw editor mode or revert to the last valid .bak snapshot.",
+        )
         .with_detail(
             "diagnostics",
             serde_json::to_value(&doc.diagnostics).unwrap_or(Value::Null),
@@ -1046,8 +1047,7 @@ pub fn is_php_extension_enabled_in_ini(source: &str, dll_name: &str, is_zend: bo
     let stem = normalize_php_ext_stem(dll_name);
     doc.tokens.iter().any(|tok| match tok {
         IniToken::Directive { key, value, span } if !span.is_commented => {
-            key.eq_ignore_ascii_case(directive_key)
-                && php_ext_value_matches(value, dll_name, &stem)
+            key.eq_ignore_ascii_case(directive_key) && php_ext_value_matches(value, dll_name, &stem)
         }
         _ => false,
     })
@@ -1387,7 +1387,9 @@ fn validate_known_ini_directive_value(
                     line,
                     column,
                     severity: DiagnosticSeverity::Error,
-                    message: format!("Invalid TCP port '{val}': expected integer in range 1..=65535"),
+                    message: format!(
+                        "Invalid TCP port '{val}': expected integer in range 1..=65535"
+                    ),
                 });
             }
         },
@@ -1468,7 +1470,8 @@ fn find_section_insert_offset(doc: &IniCstDocument, section_name: &str) -> Optio
                 }
                 if name.eq_ignore_ascii_case(section_name) {
                     in_target = true;
-                    last_content_end = Some((*line_end + line_ending.len(), line_ending.is_empty()));
+                    last_content_end =
+                        Some((*line_end + line_ending.len(), line_ending.is_empty()));
                 }
             }
             IniToken::Directive { span, .. } if in_target => {
@@ -1912,9 +1915,7 @@ fn validate_ini_patch_value(key: &str, value: &str) -> MyEnvResult<()> {
     if value.contains('\n') || value.contains('\r') || value.contains('\0') {
         return Err(MyEnvError::new(
             ErrorCode::ErrConfigSyntaxInvalid,
-            format!(
-                "Patch value for '{key}' contains forbidden newline or NUL control characters"
-            ),
+            format!("Patch value for '{key}' contains forbidden newline or NUL control characters"),
         ));
     }
 
@@ -1981,13 +1982,19 @@ fn validate_php_ext_dll_name(dll_name: &str) -> MyEnvResult<&str> {
 
 fn read_bounded_bytes(path: &Path, max_bytes: usize) -> MyEnvResult<Vec<u8>> {
     let file = File::open(path).map_err(|e| {
-        MyEnvError::from_io(format!("Failed opening config file '{}'", path.display()), e)
+        MyEnvError::from_io(
+            format!("Failed opening config file '{}'", path.display()),
+            e,
+        )
     })?;
     let mut buf = Vec::new();
     file.take((max_bytes as u64).saturating_add(1))
         .read_to_end(&mut buf)
         .map_err(|e| {
-            MyEnvError::from_io(format!("Failed reading config file '{}'", path.display()), e)
+            MyEnvError::from_io(
+                format!("Failed reading config file '{}'", path.display()),
+                e,
+            )
         })?;
     if buf.len() > max_bytes {
         return Err(MyEnvError::new(
@@ -2006,12 +2013,18 @@ fn write_bytes_atomic(target_path: &Path, bytes: &[u8]) -> MyEnvResult<()> {
     let parent = target_path.parent().ok_or_else(|| {
         MyEnvError::new(
             ErrorCode::ErrPathOutsideAllowlist,
-            format!("Config path has no parent directory: {}", target_path.display()),
+            format!(
+                "Config path has no parent directory: {}",
+                target_path.display()
+            ),
         )
     })?;
     fs::create_dir_all(parent).map_err(|e| {
         MyEnvError::from_io(
-            format!("Failed creating config parent directory '{}'", parent.display()),
+            format!(
+                "Failed creating config parent directory '{}'",
+                parent.display()
+            ),
             e,
         )
     })?;
@@ -2132,11 +2145,7 @@ pub fn count_lines_changed(before: &str, after: &str) -> usize {
         let lcs = prev[n];
         m.max(n).saturating_sub(lcs)
     } else {
-        let shared = a
-            .iter()
-            .zip(b.iter())
-            .filter(|(la, lb)| la == lb)
-            .count();
+        let shared = a.iter().zip(b.iter()).filter(|(la, lb)| la == lb).count();
         m.max(n).saturating_sub(shared)
     }
 }
@@ -2323,7 +2332,8 @@ extension=curl\r\n\
 
     #[test]
     fn validates_nginx_apache_caddy_and_conf_syntax() {
-        let valid_nginx = "worker_processes auto;\nhttp {\n    include \"C:/Sites/vhosts/*.conf\";\n}\n";
+        let valid_nginx =
+            "worker_processes auto;\nhttp {\n    include \"C:/Sites/vhosts/*.conf\";\n}\n";
         assert!(validate_config_syntax(ConfigFormat::Nginx, valid_nginx).is_empty());
 
         let bad_nginx = "worker_processes auto\nhttp {\n    include \"C:/Sites/vhosts/*.conf\";\n";
@@ -2346,7 +2356,10 @@ extension=curl\r\n\
         assert!(validate_config_syntax(ConfigFormat::Conf, valid_conf).is_empty());
 
         let bad_conf = "port 99999\nrequirepass \"unclosed\n";
-        assert_eq!(validate_config_syntax(ConfigFormat::Conf, bad_conf).len(), 2);
+        assert_eq!(
+            validate_config_syntax(ConfigFormat::Conf, bad_conf).len(),
+            2
+        );
     }
 
     #[test]
@@ -2390,8 +2403,8 @@ extension=curl\r\n\
             "   ",
             &"A".repeat(MAX_SECTION_NAME_BYTES + 1),
         ] {
-            let err = patch_ini_directives_with_section(ini, &simple_patch, Some(bad_sec))
-                .unwrap_err();
+            let err =
+                patch_ini_directives_with_section(ini, &simple_patch, Some(bad_sec)).unwrap_err();
             assert_eq!(
                 err.code,
                 ErrorCode::ErrConfigSyntaxInvalid,
@@ -2433,7 +2446,9 @@ extension=curl\r\n\
         assert!(!outcome.raw_only);
         assert!(outcome.diagnostics.is_empty());
         assert_eq!(outcome.updated_keys.len(), 1);
-        assert!(outcome.content.contains("memory_limit = 512M ; keep note\r\n"));
+        assert!(outcome
+            .content
+            .contains("memory_limit = 512M ; keep note\r\n"));
 
         // 4. `raw_only` reflects post_diagnostics (not hardcoded false)
         let mut bad_val_patch = BTreeMap::new();

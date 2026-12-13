@@ -447,9 +447,7 @@ pub fn validate_non_shell_executable(executable: &str) -> MyEnvResult<()> {
 pub fn has_windows_83_short_name_pattern(segment: &str) -> bool {
     let check_stem = |stem: &str| -> bool {
         if let Some((prefix, digits)) = stem.rsplit_once('~') {
-            !prefix.is_empty()
-                && !digits.is_empty()
-                && digits.bytes().all(|b| b.is_ascii_digit())
+            !prefix.is_empty() && !digits.is_empty() && digits.bytes().all(|b| b.is_ascii_digit())
         } else {
             false
         }
@@ -513,7 +511,10 @@ pub fn open_and_verify_executable(path: &Path) -> MyEnvResult<VerifiedExecutable
     let file = opts.open(path).map_err(|e| {
         MyEnvError::new(
             ErrorCode::ErrProcessStartFailed,
-            format!("Failed opening executable '{}' for verification: {e}", path.display()),
+            format!(
+                "Failed opening executable '{}' for verification: {e}",
+                path.display()
+            ),
         )
         .with_detail("executable", Value::String(path.display().to_string()))
     })?;
@@ -521,7 +522,10 @@ pub fn open_and_verify_executable(path: &Path) -> MyEnvResult<VerifiedExecutable
     let meta = file.metadata().map_err(|e| {
         MyEnvError::new(
             ErrorCode::ErrProcessStartFailed,
-            format!("Failed inspecting executable metadata '{}': {e}", path.display()),
+            format!(
+                "Failed inspecting executable metadata '{}': {e}",
+                path.display()
+            ),
         )
     })?;
     if !meta.is_file() {
@@ -542,7 +546,10 @@ pub fn open_and_verify_executable(path: &Path) -> MyEnvResult<VerifiedExecutable
 }
 
 #[cfg(windows)]
-fn resolve_final_path_from_open_file(file: &std::fs::File, original: &Path) -> MyEnvResult<PathBuf> {
+fn resolve_final_path_from_open_file(
+    file: &std::fs::File,
+    original: &Path,
+) -> MyEnvResult<PathBuf> {
     use std::ffi::c_void;
     use std::os::windows::ffi::OsStringExt;
     use std::os::windows::io::AsRawHandle;
@@ -576,7 +583,10 @@ fn resolve_final_path_from_open_file(file: &std::fs::File, original: &Path) -> M
             std::fs::canonicalize(original).map_err(|e| {
                 MyEnvError::new(
                     ErrorCode::ErrProcessStartFailed,
-                    format!("Failed canonicalizing executable '{}': {e}", original.display()),
+                    format!(
+                        "Failed canonicalizing executable '{}': {e}",
+                        original.display()
+                    ),
                 )
             })?
         }
@@ -584,7 +594,10 @@ fn resolve_final_path_from_open_file(file: &std::fs::File, original: &Path) -> M
         std::fs::canonicalize(original).map_err(|e| {
             MyEnvError::new(
                 ErrorCode::ErrProcessStartFailed,
-                format!("Failed canonicalizing executable '{}': {e}", original.display()),
+                format!(
+                    "Failed canonicalizing executable '{}': {e}",
+                    original.display()
+                ),
             )
         })?
     };
@@ -616,7 +629,10 @@ fn resolve_final_path_from_open_file(
     std::fs::canonicalize(original).map_err(|e| {
         MyEnvError::new(
             ErrorCode::ErrProcessStartFailed,
-            format!("Failed canonicalizing executable '{}': {e}", original.display()),
+            format!(
+                "Failed canonicalizing executable '{}': {e}",
+                original.display()
+            ),
         )
     })
 }

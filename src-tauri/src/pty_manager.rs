@@ -139,8 +139,7 @@ mod win_platform {
             }
 
             // SAFETY: Requests strictly the minimal rights required by `AssignProcessToJobObject`.
-            let proc_handle =
-                unsafe { OpenProcess(PROCESS_SET_QUOTA | PROCESS_TERMINATE, 0, pid) };
+            let proc_handle = unsafe { OpenProcess(PROCESS_SET_QUOTA | PROCESS_TERMINATE, 0, pid) };
             if proc_handle.is_null() {
                 let err = unsafe { GetLastError() };
                 return Err(MyEnvError::new(
@@ -551,11 +550,11 @@ pub struct PtyManager {
 
 impl PtyManager {
     pub fn new(default_projects_dir: PathBuf, default_data_dir: PathBuf) -> Self {
-        let (job_object, job_init_error) = match win_platform::JobObjectGuard::create_kill_on_close()
-        {
-            Ok(guard) => (Some(guard), None),
-            Err(err) => (None, Some(err.message)),
-        };
+        let (job_object, job_init_error) =
+            match win_platform::JobObjectGuard::create_kill_on_close() {
+                Ok(guard) => (Some(guard), None),
+                Err(err) => (None, Some(err.message)),
+            };
 
         Self {
             default_projects_dir,
@@ -662,9 +661,7 @@ impl PtyManager {
             if guard.sessions.len() + guard.in_flight_spawns >= MAX_PTY_SESSIONS {
                 return Err(MyEnvError::new(
                     ErrorCode::ErrProcessStartFailed,
-                    format!(
-                        "Maximum concurrent PTY session limit ({MAX_PTY_SESSIONS}) reached"
-                    ),
+                    format!("Maximum concurrent PTY session limit ({MAX_PTY_SESSIONS}) reached"),
                 )
                 .with_hint("Close an existing terminal tab before opening a new shell session.")
                 .with_detail("maxSessions", Value::from(MAX_PTY_SESSIONS)));
@@ -799,7 +796,9 @@ impl PtyManager {
                 ));
             }
             guard.in_flight_spawns = guard.in_flight_spawns.saturating_sub(1);
-            guard.sessions.insert(session_id.clone(), Arc::clone(&active));
+            guard
+                .sessions
+                .insert(session_id.clone(), Arc::clone(&active));
             reservation.committed = true;
         }
 
@@ -919,7 +918,12 @@ impl PtyManager {
         let drained: Vec<Arc<ActivePtySession>> = {
             match self.table.lock() {
                 Ok(mut guard) => guard.sessions.drain().map(|(_, s)| s).collect(),
-                Err(poisoned) => poisoned.into_inner().sessions.drain().map(|(_, s)| s).collect(),
+                Err(poisoned) => poisoned
+                    .into_inner()
+                    .sessions
+                    .drain()
+                    .map(|(_, s)| s)
+                    .collect(),
             }
         };
 
@@ -992,8 +996,9 @@ impl PtyManager {
             }
         }
 
-        let current = std::env::current_dir()
-            .map_err(|e| MyEnvError::from_io("Failed resolving fallback PTY working directory", e))?;
+        let current = std::env::current_dir().map_err(|e| {
+            MyEnvError::from_io("Failed resolving fallback PTY working directory", e)
+        })?;
         validate_existing_dir_safe(&current)?;
         Ok(current)
     }

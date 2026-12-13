@@ -3,15 +3,14 @@ pub mod phase3;
 pub mod phase4;
 
 pub use phase2::{
-    pty_kill, pty_resize, pty_spawn, pty_write, services_diagnose_conflicts,
-    services_list_catalog, services_list_installed, services_list_php_extensions,
-    services_patch_visual_config, services_read_config, services_restart,
-    services_revert_last_valid_config, services_start, services_stop,
-    services_toggle_php_extension, services_validate_and_save_config, IpcConfigPatchResult,
-    IpcConfigRevertResult, IpcConfigSaveResult, IpcPhpArch, IpcPhpCompiler,
+    pty_kill, pty_resize, pty_spawn, pty_write, services_diagnose_conflicts, services_list_catalog,
+    services_list_installed, services_list_php_extensions, services_patch_visual_config,
+    services_read_config, services_restart, services_revert_last_valid_config, services_start,
+    services_stop, services_toggle_php_extension, services_validate_and_save_config,
+    IpcConfigPatchResult, IpcConfigRevertResult, IpcConfigSaveResult, IpcPhpArch, IpcPhpCompiler,
     IpcPhpExtensionCatalogResponse, IpcPhpExtensionEntry, IpcPhpExtensionToggleResult,
-    IpcPhpThreadSafety, IpcServiceCatalogItem, IpcServiceConfigDocument,
-    IpcServiceLifecycleResult, IpcVisualConfigField, IpcVisualConfigPatch,
+    IpcPhpThreadSafety, IpcServiceCatalogItem, IpcServiceConfigDocument, IpcServiceLifecycleResult,
+    IpcVisualConfigField, IpcVisualConfigPatch,
 };
 pub use phase3::{
     dashboard_get_topology, dashboard_reapply_all, dashboard_reload_all, dashboard_stop_all,
@@ -21,15 +20,15 @@ pub use phase3::{
     environment_get_toolchains, environment_inspect_shell_hooks, environment_install_shell_hook,
     environment_list_allowlist, environment_list_path_entries, environment_remove_allowlist_dir,
     environment_save_user_path, environment_trust_project_dir, environment_uninstall_shell_hook,
-    git_commit, git_pull_push, git_stage_toggle, git_status, git_switch_branch, sites_control_process,
-    sites_create, sites_delete, sites_get_vhost, sites_list, sites_list_processes, sites_park_dir,
-    sites_read_env_masked, sites_save_env_entries, sites_save_vhost_template,
-    sites_sync_myenv_json, sites_unpark_dir, sites_update, sites_upsert_process,
-    startup_groups_delete, startup_groups_list, startup_groups_save, startup_groups_set_default,
-    startup_groups_start, startup_groups_stop, startup_groups_validate_conflicts, tray_get_state,
-    tray_quit_app, tray_set_style, tray_show_main_window, DashboardActionKind,
-    DashboardActionResult, DashboardServiceNode, DashboardTopologySnapshot,
-    SecondaryRuntimeSummary,
+    git_commit, git_pull_push, git_stage_toggle, git_status, git_switch_branch,
+    sites_control_process, sites_create, sites_delete, sites_get_vhost, sites_list,
+    sites_list_processes, sites_park_dir, sites_read_env_masked, sites_save_env_entries,
+    sites_save_vhost_template, sites_sync_myenv_json, sites_unpark_dir, sites_update,
+    sites_upsert_process, startup_groups_delete, startup_groups_list, startup_groups_save,
+    startup_groups_set_default, startup_groups_start, startup_groups_stop,
+    startup_groups_validate_conflicts, tray_get_state, tray_quit_app, tray_set_style,
+    tray_show_main_window, DashboardActionKind, DashboardActionResult, DashboardServiceNode,
+    DashboardTopologySnapshot, SecondaryRuntimeSummary,
 };
 pub use phase4::{
     network_apply_hosts_profile, network_check_site_exposure, network_delete_hosts_profile,
@@ -78,7 +77,9 @@ pub(crate) fn exec_settings_update(state: &AppState, settings: Settings) -> MyEn
     Ok(settings)
 }
 
-pub(crate) fn exec_dashboard_get_port_registry(state: &AppState) -> MyEnvResult<Vec<PortAllocation>> {
+pub(crate) fn exec_dashboard_get_port_registry(
+    state: &AppState,
+) -> MyEnvResult<Vec<PortAllocation>> {
     let guard = state
         .port_registry
         .lock()
@@ -210,7 +211,9 @@ fn normalize_absolute_disk_path_ci(path: &Path) -> MyEnvResult<PathBuf> {
         if segment == "." || segment == ".." {
             return Err(MyEnvError::new(
                 ErrorCode::ErrPathOutsideAllowlist,
-                format!("Relative dot segment ('{segment}') is strictly forbidden in path: '{raw}'"),
+                format!(
+                    "Relative dot segment ('{segment}') is strictly forbidden in path: '{raw}'"
+                ),
             ));
         }
         if !segment.is_empty() && (segment.ends_with('.') || segment.ends_with(' ')) {
@@ -265,13 +268,17 @@ fn normalize_absolute_disk_path_ci(path: &Path) -> MyEnvResult<PathBuf> {
         let Some(drive) = drive_letter else {
             return Err(MyEnvError::new(
                 ErrorCode::ErrPathOutsideAllowlist,
-                format!("Checksum verification requires an absolute drive-letter path, got '{raw}'"),
+                format!(
+                    "Checksum verification requires an absolute drive-letter path, got '{raw}'"
+                ),
             ));
         };
         if !has_root_dir {
             return Err(MyEnvError::new(
                 ErrorCode::ErrPathOutsideAllowlist,
-                format!("Checksum verification requires an absolute drive-letter path, got '{raw}'"),
+                format!(
+                    "Checksum verification requires an absolute drive-letter path, got '{raw}'"
+                ),
             ));
         }
         PathBuf::from(format!("{drive}:\\"))
@@ -401,9 +408,7 @@ pub async fn network_list_hosts() -> MyEnvResult<HostsDocument> {
 }
 
 #[tauri::command]
-pub async fn network_get_ca_trust_matrix(
-    state: State<'_, AppState>,
-) -> MyEnvResult<CaTrustMatrix> {
+pub async fn network_get_ca_trust_matrix(state: State<'_, AppState>) -> MyEnvResult<CaTrustMatrix> {
     exec_network_get_ca_trust_matrix(&state).await
 }
 

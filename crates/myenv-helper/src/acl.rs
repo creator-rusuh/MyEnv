@@ -46,7 +46,8 @@ impl AllowedRootsAcl {
     /// Validates that an executable path for autostart/helper resides strictly under
     /// `<helper_install_root>` or `<managed_data_dir>`.
     pub fn validate_managed_path(&self, candidate: &Path) -> MyEnvResult<PathBuf> {
-        if let Ok(p) = self.validate_under_root(candidate, &self.managed_data_dir, "MyEnv DataDir") {
+        if let Ok(p) = self.validate_under_root(candidate, &self.managed_data_dir, "MyEnv DataDir")
+        {
             return Ok(p);
         }
         self.validate_under_root(
@@ -109,7 +110,10 @@ impl AllowedRootsAcl {
                 ),
             )
             .with_detail("candidate", Value::String(candidate.display().to_string()))
-            .with_detail("allowed_root", Value::String(allowed_root.display().to_string())));
+            .with_detail(
+                "allowed_root",
+                Value::String(allowed_root.display().to_string()),
+            ));
         }
 
         reject_reparse_points_along_existing_path(candidate)?;
@@ -206,7 +210,10 @@ pub fn validate_hosts_entries(entries: &[HostsEntry]) -> MyEnvResult<()> {
         if !is_valid_hostname(&entry.hostname) {
             return Err(MyEnvError::new(
                 ErrorCode::ErrConfigSyntaxInvalid,
-                format!("Invalid or unsafe hostname in hosts entry: '{}'", entry.hostname),
+                format!(
+                    "Invalid or unsafe hostname in hosts entry: '{}'",
+                    entry.hostname
+                ),
             ));
         }
     }
@@ -222,7 +229,9 @@ fn is_valid_hostname(host: &str) -> bool {
             && label.len() <= 63
             && !label.starts_with('-')
             && !label.ends_with('-')
-            && label.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-')
+            && label
+                .bytes()
+                .all(|b| b.is_ascii_alphanumeric() || b == b'-')
     })
 }
 
@@ -236,9 +245,7 @@ pub fn validate_windows_service_name(service_name: &str) -> MyEnvResult<()> {
     } else {
         Err(MyEnvError::new(
             ErrorCode::ErrPathOutsideAllowlist,
-            format!(
-                "Windows service '{service_name}' is not in the helper HTTP.sys allowlist"
-            ),
+            format!("Windows service '{service_name}' is not in the helper HTTP.sys allowlist"),
         ))
     }
 }

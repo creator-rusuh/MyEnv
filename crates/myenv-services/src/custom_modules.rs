@@ -2,9 +2,7 @@ use crate::downloader::{validate_sha256_hex, verify_file_sha256};
 use crate::port_registry::{GlobalPortRegistry, PortBandTag, PortOwnerKind, PortProtocol};
 use crate::supervisor::ProcessSupervisor;
 use myenv_core::error::{ErrorCode, MyEnvError, MyEnvResult};
-use myenv_core::paths::{
-    is_windows_reserved_device_name, validate_local_path_no_reparse,
-};
+use myenv_core::paths::{is_windows_reserved_device_name, validate_local_path_no_reparse};
 use myenv_core::platform::{validate_non_shell_executable, NonShellCommand};
 use myenv_core::{new_uuid_v4, utc_now_rfc3339};
 use reqwest::Url;
@@ -356,7 +354,9 @@ pub fn get_custom_module(
             decode_custom_module_row,
         )
         .optional()
-        .map_err(|e| MyEnvError::internal(format!("Failed querying custom module '{module_id}': {e}")))?;
+        .map_err(|e| {
+            MyEnvError::internal(format!("Failed querying custom module '{module_id}': {e}"))
+        })?;
 
     let mut rec = row.ok_or_else(|| {
         MyEnvError::new(
@@ -440,7 +440,12 @@ pub fn upsert_custom_module(
     request: &UpsertCustomModuleRequest,
 ) -> MyEnvResult<CustomModuleRecord> {
     let label = request.label.trim();
-    if label.is_empty() || label.len() > 100 || label.contains('\0') || label.contains('\n') || label.contains('\r') {
+    if label.is_empty()
+        || label.len() > 100
+        || label.contains('\0')
+        || label.contains('\n')
+        || label.contains('\r')
+    {
         return Err(MyEnvError::new(
             ErrorCode::ErrConfigSyntaxInvalid,
             "Custom module label must be 1..=100 single-line characters",
@@ -557,7 +562,9 @@ pub fn upsert_custom_module(
             |row| row.get(0),
         )
         .optional()
-        .map_err(|e| MyEnvError::internal(format!("Failed querying existing custom module: {e}")))?;
+        .map_err(|e| {
+            MyEnvError::internal(format!("Failed querying existing custom module: {e}"))
+        })?;
 
     let created_at = existing_created_at.unwrap_or_else(utc_now_rfc3339);
     let args_json = serde_json::to_string(&request.args)?;
@@ -633,7 +640,10 @@ pub fn delete_custom_module(
     let _ = port_registry.persist_to_sqlite(conn);
 
     let affected = conn
-        .execute("DELETE FROM custom_modules WHERE id = ?1", params![&valid_id])
+        .execute(
+            "DELETE FROM custom_modules WHERE id = ?1",
+            params![&valid_id],
+        )
         .map_err(|e| {
             MyEnvError::internal(format!("Failed deleting custom module '{valid_id}': {e}"))
         })?;
@@ -768,7 +778,10 @@ fn run_oneshot_bounded(cmd: &NonShellCommand) -> MyEnvResult<(i32, String, Strin
     let mut child = std_cmd.spawn().map_err(|e| {
         MyEnvError::new(
             ErrorCode::ErrProcessStartFailed,
-            format!("Failed spawning oneshot custom module '{}': {e}", cmd.executable()),
+            format!(
+                "Failed spawning oneshot custom module '{}': {e}",
+                cmd.executable()
+            ),
         )
         .with_detail("executable", Value::String(cmd.executable().to_string()))
     })?;
@@ -937,8 +950,9 @@ mod tests {
         }
 
         // Non-loopback healthcheck URL rejected (anti-SSRF)
-        let ssrf_err = validate_custom_module_healthcheck_url("http://169.254.169.254/latest/meta-data")
-            .unwrap_err();
+        let ssrf_err =
+            validate_custom_module_healthcheck_url("http://169.254.169.254/latest/meta-data")
+                .unwrap_err();
         assert_eq!(ssrf_err.code, ErrorCode::ErrConfigSyntaxInvalid);
         assert!(validate_custom_module_healthcheck_url("http://127.0.0.1:8899/health").is_ok());
 
@@ -996,9 +1010,14 @@ mod tests {
         assert_eq!(created.declared_port, Some(18085));
         assert!(registry.check_conflict(18085, PortProtocol::Tcp).is_some());
 
-        let sha_err =
-            control_custom_module(&conn, &mut registry, &mut supervisor, "my-worker-1", "start")
-                .unwrap_err();
+        let sha_err = control_custom_module(
+            &conn,
+            &mut registry,
+            &mut supervisor,
+            "my-worker-1",
+            "start",
+        )
+        .unwrap_err();
         assert_eq!(sha_err.code, ErrorCode::ErrChecksumMismatch);
 
         // Update with matching SHA-256 -> oneshot execution succeeds under User SID!
@@ -1025,11 +1044,19 @@ mod tests {
         .unwrap();
         assert_eq!(updated.id, "my-worker-1");
 
-        let run_res =
-            control_custom_module(&conn, &mut registry, &mut supervisor, "my-worker-1", "start")
-                .unwrap();
+        let run_res = control_custom_module(
+            &conn,
+            &mut registry,
+            &mut supervisor,
+            "my-worker-1",
+            "start",
+        )
+        .unwrap();
         assert_eq!(run_res.exit_code, Some(0));
-        assert!(run_res.stdout_preview.unwrap_or_default().contains("127.0.0.1"));
+        assert!(run_res
+            .stdout_preview
+            .unwrap_or_default()
+            .contains("127.0.0.1"));
 
         // Stop releases port in GlobalPortRegistry
         let stop_res =
@@ -1041,7 +1068,11 @@ mod tests {
         // List & delete cleanly
         let listed = list_custom_modules(&conn, &mut supervisor).unwrap();
         assert_eq!(listed.len(), 1);
-        assert!(delete_custom_module(&conn, &mut registry, &mut supervisor, "my-worker-1").unwrap());
-        assert!(list_custom_modules(&conn, &mut supervisor).unwrap().is_empty());
+        assert!(
+            delete_custom_module(&conn, &mut registry, &mut supervisor, "my-worker-1").unwrap()
+        );
+        assert!(list_custom_modules(&conn, &mut supervisor)
+            .unwrap()
+            .is_empty());
     }
 }

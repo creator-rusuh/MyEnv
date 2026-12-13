@@ -73,9 +73,7 @@ pub fn validate_sid_syntax(sid: &str) -> MyEnvResult<()> {
 
     // Remaining segments are 32-bit SubAuthorities (decimal).
     for sub in &parts[1..] {
-        if sub.is_empty()
-            || !sub.bytes().all(|b| b.is_ascii_digit())
-            || sub.parse::<u32>().is_err()
+        if sub.is_empty() || !sub.bytes().all(|b| b.is_ascii_digit()) || sub.parse::<u32>().is_err()
         {
             return Err(MyEnvError::new(
                 ErrorCode::ErrConfigSyntaxInvalid,
@@ -122,7 +120,9 @@ pub fn pipe_name_for_sid(sid: &str) -> String {
 /// `D:P(A;;GA;;;SY)(A;;GA;;;BA)(A;;GRGW;;;<owner_sid>)`.
 pub fn build_owner_only_sddl(owner_sid: &str) -> MyEnvResult<String> {
     validate_sid_syntax(owner_sid)?;
-    Ok(format!("D:P(A;;GA;;;SY)(A;;GA;;;BA)(A;;GRGW;;;{owner_sid})"))
+    Ok(format!(
+        "D:P(A;;GA;;;SY)(A;;GA;;;BA)(A;;GRGW;;;{owner_sid})"
+    ))
 }
 
 /// Rejects drive roots (`C:\`, `D:\`), Windows system directories (`C:\Windows*`,
@@ -247,7 +247,10 @@ pub fn save_helper_provisioned_config(
     })?;
     fs::create_dir_all(parent).map_err(|e| {
         MyEnvError::from_io(
-            format!("Failed creating helper config directory {}", parent.display()),
+            format!(
+                "Failed creating helper config directory {}",
+                parent.display()
+            ),
             e,
         )
     })?;
@@ -340,7 +343,9 @@ fn reject_unsafe_path_syntax_upfront(path: &Path) -> MyEnvResult<()> {
         if segment == "." || segment == ".." {
             return Err(MyEnvError::new(
                 ErrorCode::ErrPathOutsideAllowlist,
-                format!("Relative dot segment ('{segment}') is strictly forbidden in path: '{raw}'"),
+                format!(
+                    "Relative dot segment ('{segment}') is strictly forbidden in path: '{raw}'"
+                ),
             ));
         }
         if !segment.is_empty() && (segment.ends_with('.') || segment.ends_with(' ')) {
@@ -443,7 +448,9 @@ mod imp {
     impl HandleGuard {
         pub(crate) fn new(handle: HANDLE) -> MyEnvResult<Self> {
             if handle.is_null() || handle == INVALID_HANDLE_VALUE {
-                return Err(MyEnvError::internal("Attempted to wrap invalid Win32 HANDLE"));
+                return Err(MyEnvError::internal(
+                    "Attempted to wrap invalid Win32 HANDLE",
+                ));
             }
             Ok(Self(handle))
         }
@@ -509,7 +516,10 @@ mod imp {
         if hr < 0 || wide_path.is_null() {
             return Err(MyEnvError::new(
                 ErrorCode::ErrHelperRequired,
-                format!("SHGetKnownFolderPath({label}) failed (HRESULT 0x{:08X})", hr as u32),
+                format!(
+                    "SHGetKnownFolderPath({label}) failed (HRESULT 0x{:08X})",
+                    hr as u32
+                ),
             ));
         }
 
@@ -679,7 +689,9 @@ mod imp {
         // initialized bytes populated by Windows.
         let token_user = unsafe { &*(aligned_buf.as_ptr().cast::<TOKEN_USER>()) };
         if token_user.User.Sid.is_null() {
-            return Err(MyEnvError::internal("TokenUser returned a null SID pointer"));
+            return Err(MyEnvError::internal(
+                "TokenUser returned a null SID pointer",
+            ));
         }
 
         let mut wide_sid_ptr: *mut u16 = ptr::null_mut();
@@ -747,7 +759,10 @@ mod imp {
                 Component::CurDir | Component::ParentDir => {
                     return Err(MyEnvError::new(
                         ErrorCode::ErrPathOutsideAllowlist,
-                        format!("Traversal or curdir component rejected: '{}'", path.display()),
+                        format!(
+                            "Traversal or curdir component rejected: '{}'",
+                            path.display()
+                        ),
                     ));
                 }
             }
@@ -904,7 +919,10 @@ mod tests {
 
         // Owner-only SDDL grants least-privilege GRGW to owner_sid and parses cleanly via Win32
         let sddl = build_owner_only_sddl(&sid).expect("valid SID should build SDDL");
-        assert_eq!(sddl, format!("D:P(A;;GA;;;SY)(A;;GA;;;BA)(A;;GRGW;;;{sid})"));
+        assert_eq!(
+            sddl,
+            format!("D:P(A;;GA;;;SY)(A;;GA;;;BA)(A;;GRGW;;;{sid})")
+        );
         let guard = SecurityDescriptorGuard::from_sddl(&sddl)
             .expect("ConvertStringSecurityDescriptorToSecurityDescriptorW should succeed");
         let sa = guard.as_security_attributes();
@@ -1001,9 +1019,8 @@ mod tests {
             );
         }
 
-        let dir = TempDirGuard(
-            std::env::temp_dir().join(format!("myenv-prov-cfg-{}", new_uuid_v4())),
-        );
+        let dir =
+            TempDirGuard(std::env::temp_dir().join(format!("myenv-prov-cfg-{}", new_uuid_v4())));
         let prog_data = dir.0.join("ProgramData");
         let data_dir = dir.0.join("UserDataDir");
         fs::create_dir_all(&prog_data).unwrap();

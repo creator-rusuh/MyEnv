@@ -7,8 +7,7 @@ use axum::response::{Html, IntoResponse, Response};
 use axum::Router;
 use myenv_core::error::{ErrorCode, MyEnvError, MyEnvResult};
 use myenv_core::paths::{
-    is_metadata_reparse_or_symlink, is_windows_reserved_device_name,
-    validate_local_path_no_reparse,
+    is_metadata_reparse_or_symlink, is_windows_reserved_device_name, validate_local_path_no_reparse,
 };
 use myenv_core::utc_now_rfc3339;
 use serde::{Deserialize, Serialize};
@@ -170,13 +169,19 @@ impl EmbeddedHttpServer {
         let root_meta = fs::symlink_metadata(root_dir).map_err(|e| {
             MyEnvError::new(
                 ErrorCode::ErrPathOutsideAllowlist,
-                format!("HTTP root directory '{}' does not exist: {e}", root_dir.display()),
+                format!(
+                    "HTTP root directory '{}' does not exist: {e}",
+                    root_dir.display()
+                ),
             )
         })?;
         if !root_meta.is_dir() || is_metadata_reparse_or_symlink(&root_meta) {
             return Err(MyEnvError::new(
                 ErrorCode::ErrPathOutsideAllowlist,
-                format!("HTTP root '{}' must be a regular non-reparse directory", root_dir.display()),
+                format!(
+                    "HTTP root '{}' must be a regular non-reparse directory",
+                    root_dir.display()
+                ),
             ));
         }
 
@@ -495,7 +500,10 @@ fn hex_nibble(b: u8) -> Option<u8> {
     }
 }
 
-fn resolve_confined_path(root_dir: &Path, segments: &[String]) -> Result<Option<PathBuf>, StatusCode> {
+fn resolve_confined_path(
+    root_dir: &Path,
+    segments: &[String],
+) -> Result<Option<PathBuf>, StatusCode> {
     let mut current = root_dir.to_path_buf();
     for seg in segments {
         current.push(seg);
@@ -613,7 +621,8 @@ mod tests {
 
     async fn send_raw_http_get(port: u16, target: &str) -> String {
         let mut stream = TcpStream::connect(("127.0.0.1", port)).await.unwrap();
-        let req = format!("GET {target} HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nConnection: close\r\n\r\n");
+        let req =
+            format!("GET {target} HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nConnection: close\r\n\r\n");
         stream.write_all(req.as_bytes()).await.unwrap();
         let mut resp = Vec::new();
         stream.read_to_end(&mut resp).await.unwrap();

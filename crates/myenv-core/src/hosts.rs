@@ -344,8 +344,9 @@ fn detect_line_ending(content: &str) -> &'static str {
 
 /// Reads and parses a hosts file from disk.
 pub fn read_hosts_file(path: &Path) -> MyEnvResult<HostsDocument> {
-    let raw = fs::read_to_string(path)
-        .map_err(|e| MyEnvError::from_io(format!("Failed reading hosts file {}", path.display()), e))?;
+    let raw = fs::read_to_string(path).map_err(|e| {
+        MyEnvError::from_io(format!("Failed reading hosts file {}", path.display()), e)
+    })?;
     Ok(parse_hosts_content(&raw))
 }
 
@@ -386,10 +387,7 @@ pub fn apply_managed_hosts_atomic(
         )
     })?;
 
-    let file_name = path
-        .file_name()
-        .and_then(|n| n.to_str())
-        .unwrap_or("hosts");
+    let file_name = path.file_name().and_then(|n| n.to_str()).unwrap_or("hosts");
     let tmp_path = parent.join(format!(".{file_name}.{}.tmp", new_uuid_v4()));
 
     let write_res = (|| -> std::io::Result<()> {
@@ -448,7 +446,8 @@ pub fn render_hosts_with_custom_and_managed(
     };
 
     let mut desired_custom: Vec<ManagedHostEntry> = Vec::with_capacity(custom_slice.len());
-    let mut desired_custom_set: HashSet<(String, String)> = HashSet::with_capacity(custom_slice.len());
+    let mut desired_custom_set: HashSet<(String, String)> =
+        HashSet::with_capacity(custom_slice.len());
     for entry in custom_slice {
         validate_host_entry(entry)?;
         let key = (entry.ip.clone(), entry.hostname.to_ascii_lowercase());
@@ -613,10 +612,7 @@ pub fn apply_hosts_atomic(
         )
     })?;
 
-    let file_name = path
-        .file_name()
-        .and_then(|n| n.to_str())
-        .unwrap_or("hosts");
+    let file_name = path.file_name().and_then(|n| n.to_str()).unwrap_or("hosts");
     let tmp_path = parent.join(format!(".{file_name}.{}.tmp", new_uuid_v4()));
 
     let write_res = (|| -> std::io::Result<()> {
@@ -742,7 +738,10 @@ pub fn get_hosts_profile(data_dir: &Path, profile_id: &str) -> MyEnvResult<Hosts
     }
 
     let raw = fs::read_to_string(&path).map_err(|e| {
-        MyEnvError::from_io(format!("Failed reading hosts profile {}", path.display()), e)
+        MyEnvError::from_io(
+            format!("Failed reading hosts profile {}", path.display()),
+            e,
+        )
     })?;
     let record: HostsProfileRecord = serde_json::from_str(&raw)?;
     Ok(record)
@@ -754,7 +753,12 @@ pub fn save_hosts_profile(
     request: &SaveHostsProfileRequest,
 ) -> MyEnvResult<HostsProfileRecord> {
     let name = request.name.trim();
-    if name.is_empty() || name.len() > 100 || name.contains('\r') || name.contains('\n') || name.contains('\0') {
+    if name.is_empty()
+        || name.len() > 100
+        || name.contains('\r')
+        || name.contains('\n')
+        || name.contains('\0')
+    {
         return Err(MyEnvError::new(
             ErrorCode::ErrConfigSyntaxInvalid,
             "Hosts profile name must be 1..=100 single-line characters",
@@ -775,7 +779,12 @@ pub fn save_hosts_profile(
         validate_host_entry(entry)?;
     }
 
-    let id = match request.id.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
+    let id = match request
+        .id
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+    {
         Some(existing) => validate_hosts_profile_id(existing)?,
         None => new_uuid_v4().to_string(),
     };
@@ -834,7 +843,10 @@ pub fn delete_hosts_profile(data_dir: &Path, profile_id: &str) -> MyEnvResult<bo
         return Ok(false);
     }
     fs::remove_file(&path).map_err(|e| {
-        MyEnvError::from_io(format!("Failed deleting hosts profile {}", path.display()), e)
+        MyEnvError::from_io(
+            format!("Failed deleting hosts profile {}", path.display()),
+            e,
+        )
     })?;
     Ok(true)
 }
@@ -948,9 +960,7 @@ mod tests {
 
     #[test]
     fn atomic_apply_writes_and_replaces_temp_hosts_file_cleanly() {
-        let dir = TempDirGuard(
-            env::temp_dir().join(format!("myenv-hosts-test-{}", new_uuid_v4())),
-        );
+        let dir = TempDirGuard(env::temp_dir().join(format!("myenv-hosts-test-{}", new_uuid_v4())));
         fs::create_dir_all(&dir.0).unwrap();
         let hosts_path = dir.0.join("hosts");
 
@@ -1027,9 +1037,8 @@ mod tests {
 
     #[test]
     fn hosts_profiles_crud_and_path_traversal_rejection() {
-        let dir = TempDirGuard(
-            env::temp_dir().join(format!("myenv-hosts-profiles-{}", new_uuid_v4())),
-        );
+        let dir =
+            TempDirGuard(env::temp_dir().join(format!("myenv-hosts-profiles-{}", new_uuid_v4())));
         fs::create_dir_all(&dir.0).unwrap();
 
         assert!(list_hosts_profiles(&dir.0).unwrap().is_empty());

@@ -12,7 +12,9 @@ use serde::{Deserialize, Serialize};
 use std::sync::atomic::Ordering;
 use tauri::menu::{Menu, MenuBuilder, MenuItemBuilder};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
-use tauri::{AppHandle, Manager, PhysicalPosition, Rect, WebviewUrl, WebviewWindowBuilder, WindowEvent};
+use tauri::{
+    AppHandle, Manager, PhysicalPosition, Rect, WebviewUrl, WebviewWindowBuilder, WindowEvent,
+};
 
 pub const TRAY_ICON_ID: &str = "myenv-tray";
 pub const TRAY_POPOVER_WINDOW_LABEL: &str = "tray-popover";
@@ -98,29 +100,29 @@ pub fn build_tray_state_snapshot(state: &AppState) -> MyEnvResult<TrayStateSnaps
         mut total_count,
         group_service_ids,
     ) = match default_group {
-            Some(grp) => {
-                let ids: Vec<String> = grp
-                    .items
-                    .iter()
-                    .filter(|i| i.item_type == StartupItemType::ServiceVersion)
-                    .map(|i| i.target_id.clone())
-                    .collect();
-                (
-                    grp.id.clone(),
-                    grp.name.clone(),
-                    grp.running_count,
-                    grp.total_count,
-                    ids,
-                )
-            }
-            None => (
-                DEFAULT_STARTUP_GROUP_ID.to_string(),
-                DEFAULT_STARTUP_GROUP_NAME.to_string(),
-                0,
-                0,
-                Vec::new(),
-            ),
-        };
+        Some(grp) => {
+            let ids: Vec<String> = grp
+                .items
+                .iter()
+                .filter(|i| i.item_type == StartupItemType::ServiceVersion)
+                .map(|i| i.target_id.clone())
+                .collect();
+            (
+                grp.id.clone(),
+                grp.name.clone(),
+                grp.running_count,
+                grp.total_count,
+                ids,
+            )
+        }
+        None => (
+            DEFAULT_STARTUP_GROUP_ID.to_string(),
+            DEFAULT_STARTUP_GROUP_NAME.to_string(),
+            0,
+            0,
+            Vec::new(),
+        ),
+    };
 
     let sites = SiteOrchestrator::list_sites(&db, Some(&mut supervisor))?;
     let active_sites_count = sites.iter().filter(|s| s.enabled).count();
@@ -226,7 +228,8 @@ fn build_native_tray_menu(
     let header = MenuItemBuilder::with_id(MENU_ID_HEADER, header_label)
         .enabled(false)
         .build(app)?;
-    let toggle_default = MenuItemBuilder::with_id(MENU_ID_TOGGLE_DEFAULT, toggle_label).build(app)?;
+    let toggle_default =
+        MenuItemBuilder::with_id(MENU_ID_TOGGLE_DEFAULT, toggle_label).build(app)?;
     let open_dashboard =
         MenuItemBuilder::with_id(MENU_ID_OPEN_DASHBOARD, "Open Dashboard").build(app)?;
     let stop_all = MenuItemBuilder::with_id(MENU_ID_STOP_ALL, "Stop all").build(app)?;
@@ -431,8 +434,7 @@ pub fn toggle_modern_popover(app: &AppHandle, anchor: Option<Rect>) {
     .always_on_top(true)
     .skip_taskbar(true)
     .visible(true)
-    .build()
-    else {
+    .build() else {
         return;
     };
 

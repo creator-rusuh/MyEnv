@@ -48,7 +48,9 @@ pub const RESERVED_V2_LOCAL_CLUSTERS_BAND: RangeInclusive<u16> = 13300..=13999;
 pub const RESERVED_V2_STAGING_TUNNELS_BAND: RangeInclusive<u16> = 23300..=23999;
 pub const RESERVED_V2_PROD_TUNNELS_BAND: RangeInclusive<u16> = 33300..=33999;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default, Serialize, Deserialize)]
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default, Serialize, Deserialize,
+)]
 #[serde(rename_all = "lowercase")]
 pub enum PortProtocol {
     #[default]
@@ -113,34 +115,179 @@ impl GlobalPortRegistry {
     pub fn with_v1_defaults() -> Self {
         let mut reg = Self::new();
         let seeds: &[(u16, PortProtocol, PortOwnerKind, &str, bool)] = &[
-            (PORT_MAILPIT_SMTP, PortProtocol::Tcp, PortOwnerKind::BuiltinService, "mailpit", true),
-            (PORT_MAILPIT_UI, PortProtocol::Tcp, PortOwnerKind::BuiltinService, "mailpit", true),
-            (PORT_FTP, PortProtocol::Tcp, PortOwnerKind::BuiltinService, "ftp-srv", false),
-            (PORT_MYSQL, PortProtocol::Tcp, PortOwnerKind::BuiltinService, "mysql", false),
-            (PORT_MARIADB, PortProtocol::Tcp, PortOwnerKind::BuiltinService, "mariadb", false),
-            (PORT_POSTGRESQL, PortProtocol::Tcp, PortOwnerKind::BuiltinService, "postgresql", false),
-            (PORT_RABBITMQ_AMQP, PortProtocol::Tcp, PortOwnerKind::BuiltinService, "rabbitmq", false),
-            (PORT_RABBITMQ_MANAGEMENT, PortProtocol::Tcp, PortOwnerKind::BuiltinService, "rabbitmq", false),
-            (PORT_N8N, PortProtocol::Tcp, PortOwnerKind::BuiltinService, "n8n", false),
-            (PORT_QDRANT_HTTP, PortProtocol::Tcp, PortOwnerKind::BuiltinService, "qdrant", false),
-            (PORT_QDRANT_GRPC, PortProtocol::Tcp, PortOwnerKind::BuiltinService, "qdrant", false),
-            (PORT_REDIS, PortProtocol::Tcp, PortOwnerKind::BuiltinService, "redis", false),
-            (PORT_MCP_SERVER, PortProtocol::Tcp, PortOwnerKind::InternalDaemon, "mcp_server", true),
-            (PORT_MEILISEARCH, PortProtocol::Tcp, PortOwnerKind::BuiltinService, "meilisearch", false),
-            (PORT_MINIO_S3, PortProtocol::Tcp, PortOwnerKind::BuiltinService, "minio", false),
-            (PORT_MINIO_CONSOLE, PortProtocol::Tcp, PortOwnerKind::BuiltinService, "minio", false),
-            (PORT_ELASTICSEARCH_HTTP, PortProtocol::Tcp, PortOwnerKind::BuiltinService, "elasticsearch", false),
-            (PORT_ELASTICSEARCH_TRANSPORT, PortProtocol::Tcp, PortOwnerKind::BuiltinService, "elasticsearch", false),
-            (PORT_DUMPS_TCP, PortProtocol::Tcp, PortOwnerKind::InternalDaemon, "dumps_tcp", true),
-            (PORT_DUMPS_HTTP, PortProtocol::Tcp, PortOwnerKind::InternalDaemon, "dumps_http", true),
-            (PORT_MEMCACHED, PortProtocol::Tcp, PortOwnerKind::BuiltinService, "memcached", false),
-            (PORT_OLLAMA, PortProtocol::Tcp, PortOwnerKind::BuiltinService, "ollama", false),
-            (PORT_MONGODB, PortProtocol::Tcp, PortOwnerKind::BuiltinService, "mongodb", false),
+            (
+                PORT_MAILPIT_SMTP,
+                PortProtocol::Tcp,
+                PortOwnerKind::BuiltinService,
+                "mailpit",
+                true,
+            ),
+            (
+                PORT_MAILPIT_UI,
+                PortProtocol::Tcp,
+                PortOwnerKind::BuiltinService,
+                "mailpit",
+                true,
+            ),
+            (
+                PORT_FTP,
+                PortProtocol::Tcp,
+                PortOwnerKind::BuiltinService,
+                "ftp-srv",
+                false,
+            ),
+            (
+                PORT_MYSQL,
+                PortProtocol::Tcp,
+                PortOwnerKind::BuiltinService,
+                "mysql",
+                false,
+            ),
+            (
+                PORT_MARIADB,
+                PortProtocol::Tcp,
+                PortOwnerKind::BuiltinService,
+                "mariadb",
+                false,
+            ),
+            (
+                PORT_POSTGRESQL,
+                PortProtocol::Tcp,
+                PortOwnerKind::BuiltinService,
+                "postgresql",
+                false,
+            ),
+            (
+                PORT_RABBITMQ_AMQP,
+                PortProtocol::Tcp,
+                PortOwnerKind::BuiltinService,
+                "rabbitmq",
+                false,
+            ),
+            (
+                PORT_RABBITMQ_MANAGEMENT,
+                PortProtocol::Tcp,
+                PortOwnerKind::BuiltinService,
+                "rabbitmq",
+                false,
+            ),
+            (
+                PORT_N8N,
+                PortProtocol::Tcp,
+                PortOwnerKind::BuiltinService,
+                "n8n",
+                false,
+            ),
+            (
+                PORT_QDRANT_HTTP,
+                PortProtocol::Tcp,
+                PortOwnerKind::BuiltinService,
+                "qdrant",
+                false,
+            ),
+            (
+                PORT_QDRANT_GRPC,
+                PortProtocol::Tcp,
+                PortOwnerKind::BuiltinService,
+                "qdrant",
+                false,
+            ),
+            (
+                PORT_REDIS,
+                PortProtocol::Tcp,
+                PortOwnerKind::BuiltinService,
+                "redis",
+                false,
+            ),
+            (
+                PORT_MCP_SERVER,
+                PortProtocol::Tcp,
+                PortOwnerKind::InternalDaemon,
+                "mcp_server",
+                true,
+            ),
+            (
+                PORT_MEILISEARCH,
+                PortProtocol::Tcp,
+                PortOwnerKind::BuiltinService,
+                "meilisearch",
+                false,
+            ),
+            (
+                PORT_MINIO_S3,
+                PortProtocol::Tcp,
+                PortOwnerKind::BuiltinService,
+                "minio",
+                false,
+            ),
+            (
+                PORT_MINIO_CONSOLE,
+                PortProtocol::Tcp,
+                PortOwnerKind::BuiltinService,
+                "minio",
+                false,
+            ),
+            (
+                PORT_ELASTICSEARCH_HTTP,
+                PortProtocol::Tcp,
+                PortOwnerKind::BuiltinService,
+                "elasticsearch",
+                false,
+            ),
+            (
+                PORT_ELASTICSEARCH_TRANSPORT,
+                PortProtocol::Tcp,
+                PortOwnerKind::BuiltinService,
+                "elasticsearch",
+                false,
+            ),
+            (
+                PORT_DUMPS_TCP,
+                PortProtocol::Tcp,
+                PortOwnerKind::InternalDaemon,
+                "dumps_tcp",
+                true,
+            ),
+            (
+                PORT_DUMPS_HTTP,
+                PortProtocol::Tcp,
+                PortOwnerKind::InternalDaemon,
+                "dumps_http",
+                true,
+            ),
+            (
+                PORT_MEMCACHED,
+                PortProtocol::Tcp,
+                PortOwnerKind::BuiltinService,
+                "memcached",
+                false,
+            ),
+            (
+                PORT_OLLAMA,
+                PortProtocol::Tcp,
+                PortOwnerKind::BuiltinService,
+                "ollama",
+                false,
+            ),
+            (
+                PORT_MONGODB,
+                PortProtocol::Tcp,
+                PortOwnerKind::BuiltinService,
+                "mongodb",
+                false,
+            ),
         ];
 
         for &(port, protocol, owner_kind, owner_id, is_locked) in seeds {
-            reg.reserve(port, protocol, owner_kind, owner_id, PortBandTag::Core, is_locked)
-                .expect("canonical v1.0 default port seeds must never collide");
+            reg.reserve(
+                port,
+                protocol,
+                owner_kind,
+                owner_id,
+                PortBandTag::Core,
+                is_locked,
+            )
+            .expect("canonical v1.0 default port seeds must never collide");
         }
         reg
     }
@@ -178,7 +325,9 @@ impl GlobalPortRegistry {
         if PHP_FASTCGI_BAND.contains(&port) && owner_kind != PortOwnerKind::PhpFpmPool {
             return Err(MyEnvError::new(
                 ErrorCode::ErrPortInUse,
-                format!("Port {port} is reserved exclusively for PHP FastCGI worker pools (9500-9599)"),
+                format!(
+                    "Port {port} is reserved exclusively for PHP FastCGI worker pools (9500-9599)"
+                ),
             )
             .with_detail("port", Value::from(port)));
         }
@@ -200,7 +349,9 @@ impl GlobalPortRegistry {
                 ErrorCode::ErrPortInUse,
                 format!(
                     "Port {port} ({protocol:?}) is already allocated to '{}:{}'",
-                    serde_json::to_string(&existing.owner_kind).unwrap_or_default().trim_matches('"'),
+                    serde_json::to_string(&existing.owner_kind)
+                        .unwrap_or_default()
+                        .trim_matches('"'),
                     existing.owner_id
                 ),
             )
@@ -261,7 +412,10 @@ impl GlobalPortRegistry {
         }
 
         for candidate in band.clone() {
-            if !self.allocations.contains_key(&(candidate, PortProtocol::Tcp)) {
+            if !self
+                .allocations
+                .contains_key(&(candidate, PortProtocol::Tcp))
+            {
                 self.reserve(
                     candidate,
                     PortProtocol::Tcp,
@@ -425,9 +579,7 @@ impl GlobalPortRegistry {
                     Ok((port_i64, band, locked_i64 != 0))
                 })
                 .map_err(|e| {
-                    MyEnvError::internal(format!(
-                        "Failed querying allocated_ports metadata: {e}"
-                    ))
+                    MyEnvError::internal(format!("Failed querying allocated_ports metadata: {e}"))
                 })?;
             for row in rows {
                 let (port_i64, band, locked) = row.map_err(|e| {
@@ -460,7 +612,9 @@ impl GlobalPortRegistry {
                 is_locked,
             )?;
             alloc.updated_at = record.reserved_at_utc;
-            registry.allocations.insert((alloc.port, alloc.protocol), alloc);
+            registry
+                .allocations
+                .insert((alloc.port, alloc.protocol), alloc);
         }
 
         Ok(registry)
@@ -553,14 +707,54 @@ mod tests {
         let mariadb = reg.check_conflict(PORT_MARIADB, PortProtocol::Tcp).unwrap();
         assert_eq!(mysql.owner_id, "mysql");
         assert_eq!(mariadb.owner_id, "mariadb");
-        assert_eq!(reg.check_conflict(PORT_POSTGRESQL, PortProtocol::Tcp).unwrap().owner_id, "postgresql");
-        assert_eq!(reg.check_conflict(PORT_MONGODB, PortProtocol::Tcp).unwrap().owner_id, "mongodb");
-        assert_eq!(reg.check_conflict(PORT_QDRANT_HTTP, PortProtocol::Tcp).unwrap().owner_id, "qdrant");
-        assert_eq!(reg.check_conflict(PORT_MCP_SERVER, PortProtocol::Tcp).unwrap().owner_id, "mcp_server");
-        assert_eq!(reg.check_conflict(PORT_MAILPIT_SMTP, PortProtocol::Tcp).unwrap().owner_id, "mailpit");
-        assert_eq!(reg.check_conflict(PORT_MAILPIT_UI, PortProtocol::Tcp).unwrap().owner_id, "mailpit");
-        assert_eq!(reg.check_conflict(PORT_DUMPS_TCP, PortProtocol::Tcp).unwrap().owner_id, "dumps_tcp");
-        assert_eq!(reg.check_conflict(PORT_DUMPS_HTTP, PortProtocol::Tcp).unwrap().owner_id, "dumps_http");
+        assert_eq!(
+            reg.check_conflict(PORT_POSTGRESQL, PortProtocol::Tcp)
+                .unwrap()
+                .owner_id,
+            "postgresql"
+        );
+        assert_eq!(
+            reg.check_conflict(PORT_MONGODB, PortProtocol::Tcp)
+                .unwrap()
+                .owner_id,
+            "mongodb"
+        );
+        assert_eq!(
+            reg.check_conflict(PORT_QDRANT_HTTP, PortProtocol::Tcp)
+                .unwrap()
+                .owner_id,
+            "qdrant"
+        );
+        assert_eq!(
+            reg.check_conflict(PORT_MCP_SERVER, PortProtocol::Tcp)
+                .unwrap()
+                .owner_id,
+            "mcp_server"
+        );
+        assert_eq!(
+            reg.check_conflict(PORT_MAILPIT_SMTP, PortProtocol::Tcp)
+                .unwrap()
+                .owner_id,
+            "mailpit"
+        );
+        assert_eq!(
+            reg.check_conflict(PORT_MAILPIT_UI, PortProtocol::Tcp)
+                .unwrap()
+                .owner_id,
+            "mailpit"
+        );
+        assert_eq!(
+            reg.check_conflict(PORT_DUMPS_TCP, PortProtocol::Tcp)
+                .unwrap()
+                .owner_id,
+            "dumps_tcp"
+        );
+        assert_eq!(
+            reg.check_conflict(PORT_DUMPS_HTTP, PortProtocol::Tcp)
+                .unwrap()
+                .owner_id,
+            "dumps_http"
+        );
     }
 
     #[test]
@@ -581,7 +775,9 @@ mod tests {
         assert_eq!(conflict.code, ErrorCode::ErrPortInUse);
 
         // Reserved v2.0 bands: 13300-13999, 23300-23999, 33300-33999
-        for port in [13300, 13306, 13999, 23300, 23306, 23999, 33300, 33306, 33999] {
+        for port in [
+            13300, 13306, 13999, 23300, 23306, 23999, 33300, 33306, 33999,
+        ] {
             assert!(is_reserved_v2_port(port));
             let err = reg
                 .reserve(

@@ -637,10 +637,9 @@ mod tests {
         assert_eq!(franken_err.code, ErrorCode::ErrProcessStartFailed);
 
         // 5. services_diagnose_conflicts runs cleanly against real Windows TCP sockets
-        let conflicts =
-            commands::phase2::exec_services_diagnose_conflicts(&state, None)
-                .await
-                .unwrap();
+        let conflicts = commands::phase2::exec_services_diagnose_conflicts(&state, None)
+            .await
+            .unwrap();
         let conflicts_json = serde_json::to_value(&conflicts).unwrap();
         assert!(conflicts_json.is_array());
     }
@@ -741,7 +740,10 @@ mod tests {
             .as_str()
             .unwrap()
             .contains("memory_limit = 1G ; Local development memory cap"));
-        assert_eq!(patch_json["changedKeys"], serde_json::json!(["memory_limit"]));
+        assert_eq!(
+            patch_json["changedKeys"],
+            serde_json::json!(["memory_limit"])
+        );
 
         // Save v2 so `.bak` snapshots v1
         let save2 = commands::phase2::exec_services_validate_and_save_config(
@@ -1150,7 +1152,10 @@ mod tests {
             None,
         )
         .unwrap_err();
-        assert_eq!(uninstalled_apache_err.code, ErrorCode::ErrProcessStartFailed);
+        assert_eq!(
+            uninstalled_apache_err.code,
+            ErrorCode::ErrProcessStartFailed
+        );
         assert_nginx_untouched(&state);
 
         // 3. Even when apache IS installed, a non-peer port collision (3306 owned by mysql) OR
@@ -1217,7 +1222,8 @@ mod tests {
         assert_eq!(ini_err.code, ErrorCode::ErrConfigSyntaxInvalid);
 
         // 2. Nginx directive injection (`; load_module evil.so;`) must be rejected.
-        let nginx_base = "worker_processes auto;\r\nevents {\r\n    worker_connections 1024;\r\n}\r\n";
+        let nginx_base =
+            "worker_processes auto;\r\nevents {\r\n    worker_connections 1024;\r\n}\r\n";
         for payload in ["auto; load_module evil.so;", "; load_module evil.so;"] {
             let nginx_err = commands::phase2::exec_services_patch_visual_config(
                 &state,
@@ -1283,7 +1289,10 @@ mod tests {
 
         // 4. Post-patch total content exceeding MAX_CONFIG_RAW_BYTES must be rejected.
         let prefix = "[PHP]\r\nmemory_limit = 1M\r\n; ";
-        let near_cap = format!("{prefix}{}", "x".repeat(MAX_CONFIG_RAW_BYTES - prefix.len()));
+        let near_cap = format!(
+            "{prefix}{}",
+            "x".repeat(MAX_CONFIG_RAW_BYTES - prefix.len())
+        );
         assert_eq!(near_cap.len(), MAX_CONFIG_RAW_BYTES);
         let overflow_post_err = commands::phase2::exec_services_patch_visual_config(
             &state,
@@ -1383,9 +1392,22 @@ mod tests {
         )
         .unwrap();
         assert!(sync.has_local_override);
-        assert_eq!(sync.team_config.php.as_ref().unwrap().version.as_deref(), Some("8.4"));
-        assert_eq!(sync.effective_config.php.as_ref().unwrap().version.as_deref(), Some("8.3"));
-        assert!(sync.local_overridden_keys.contains(&"php.version".to_string()));
+        assert_eq!(
+            sync.team_config.php.as_ref().unwrap().version.as_deref(),
+            Some("8.4")
+        );
+        assert_eq!(
+            sync.effective_config
+                .php
+                .as_ref()
+                .unwrap()
+                .version
+                .as_deref(),
+            Some("8.3")
+        );
+        assert!(sync
+            .local_overridden_keys
+            .contains(&"php.version".to_string()));
         assert_eq!(fs::read_to_string(&local_file).unwrap(), local_raw);
 
         // 3. `.env` masking + non-overwrite of `••••••••` sentinel
@@ -1494,11 +1516,9 @@ mod tests {
         let park_root = state.resolved_paths.projects_dir.join("parked-workspace");
         fs::create_dir_all(park_root.join("alpha").join("public")).unwrap();
         fs::create_dir_all(park_root.join("beta")).unwrap();
-        let parked = commands::phase3::exec_sites_park_dir(
-            &state,
-            park_root.to_string_lossy().into_owned(),
-        )
-        .unwrap();
+        let parked =
+            commands::phase3::exec_sites_park_dir(&state, park_root.to_string_lossy().into_owned())
+                .unwrap();
         assert_eq!(parked.added_sites.len(), 2);
 
         let unparked = commands::phase3::exec_sites_unpark_dir(
@@ -1573,10 +1593,9 @@ mod tests {
             },
         )
         .unwrap();
-        let exec_res =
-            commands::phase3::exec_startup_groups_start(&state, custom.id.clone())
-                .await
-                .unwrap();
+        let exec_res = commands::phase3::exec_startup_groups_start(&state, custom.id.clone())
+            .await
+            .unwrap();
         assert!(!exec_res.halted_early);
         assert_eq!(exec_res.steps.len(), 2);
 
@@ -1671,14 +1690,13 @@ mod tests {
             let c = Connection::open(&db_file).unwrap();
             c.execute("UPDATE items SET name = 'v2-bad'", []).unwrap();
         }
-        let restore_res = commands::phase3::exec_databases_restore_snapshot_safe(
-            &state,
-            snap1.id.clone(),
-            true,
-        )
-        .await
-        .unwrap();
-        let safety = restore_res.safety_snapshot.expect("42A safety snapshot required");
+        let restore_res =
+            commands::phase3::exec_databases_restore_snapshot_safe(&state, snap1.id.clone(), true)
+                .await
+                .unwrap();
+        let safety = restore_res
+            .safety_snapshot
+            .expect("42A safety snapshot required");
         assert!(safety.is_pre_restore_safety);
         assert!(std::path::Path::new(&safety.file_path).is_file());
         {
@@ -1725,7 +1743,10 @@ mod tests {
             None,
         )
         .unwrap();
-        assert_eq!(qdrant_ui.target_url_or_dsn, "http://127.0.0.1:6333/dashboard");
+        assert_eq!(
+            qdrant_ui.target_url_or_dsn,
+            "http://127.0.0.1:6333/dashboard"
+        );
 
         // 4. Environment allowlist + toolchains (strictly in temp DataDir)
         let proj_dir = state.resolved_paths.projects_dir.join("cli-app");
@@ -1799,10 +1820,14 @@ mod tests {
         assert!(topo_json.get("secondaryRuntimes").is_some());
         assert!(topo_json.get("allocatedPortsCount").is_some());
 
-        let reapply = commands::phase3::exec_dashboard_reapply_all(&state).await.unwrap();
+        let reapply = commands::phase3::exec_dashboard_reapply_all(&state)
+            .await
+            .unwrap();
         assert_eq!(reapply.affected_sites, 1);
 
-        let stopped = commands::phase3::exec_dashboard_stop_all(&state).await.unwrap();
+        let stopped = commands::phase3::exec_dashboard_stop_all(&state)
+            .await
+            .unwrap();
         assert!(!stopped.topology.master_power_on);
         state.shutdown_all();
     }
@@ -1934,7 +1959,9 @@ mod tests {
         assert!(preview.ipv6_enabled);
         assert_eq!(preview.preset, VhostRewritePreset::Wordpress);
         assert!(preview.content.contains("listen [::1]:80;"));
-        assert!(preview.content.contains("try_files $uri $uri/ /index.php?$args;"));
+        assert!(preview
+            .content
+            .contains("try_files $uri $uri/ /index.php?$args;"));
 
         // 3. P0-2: databases_create rejects <DataDir>\myenv.db
         let db_err = commands::phase3::exec_databases_create(
@@ -1967,7 +1994,9 @@ mod tests {
                 .unwrap();
             sup.spawn_managed("php:8.4.5:w0", &benign).unwrap();
         }
-        let stopped = commands::phase3::exec_dashboard_stop_all(&state).await.unwrap();
+        let stopped = commands::phase3::exec_dashboard_stop_all(&state)
+            .await
+            .unwrap();
         assert_eq!(stopped.affected_services, 1);
         let remaining_php_845_ports = state
             .port_registry
@@ -2058,7 +2087,9 @@ mod tests {
             tray_snap
                 .services
                 .iter()
-                .any(|s| s.id == "custom:tray-ping-worker" && s.name == "Tray Ping Worker" && s.port_summary == ":18421"),
+                .any(|s| s.id == "custom:tray-ping-worker"
+                    && s.name == "Tray Ping Worker"
+                    && s.port_summary == ":18421"),
             "Expected is_tray=true custom module in TrayStateSnapshot, got {:?}",
             tray_snap.services
         );
@@ -2097,9 +2128,11 @@ mod tests {
         .unwrap();
         assert!(http_started.running);
         assert!(http_started.port > 0);
-        assert!(commands::phase4::exec_services_embedded_http_status(&state)
-            .unwrap()
-            .running);
+        assert!(
+            commands::phase4::exec_services_embedded_http_status(&state)
+                .unwrap()
+                .running
+        );
 
         let http_stopped = commands::phase4::exec_services_embedded_http_control(
             &state,
@@ -2123,9 +2156,11 @@ mod tests {
         .unwrap();
         assert!(ftp_started.running);
         assert!(ftp_started.read_only);
-        assert!(commands::phase4::exec_services_embedded_ftp_status(&state)
-            .unwrap()
-            .running);
+        assert!(
+            commands::phase4::exec_services_embedded_ftp_status(&state)
+                .unwrap()
+                .running
+        );
 
         let ftp_stopped = commands::phase4::exec_services_embedded_ftp_control(
             &state,
@@ -2242,9 +2277,7 @@ mod tests {
 
     #[tokio::test]
     async fn phase4_domain_c_hosts_profiles_dns_toggle_and_nic_snapshot_recovery() {
-        use myenv_core::hosts::{
-            ManagedHostEntry, SaveHostsProfileRequest, SaveHostsRequest,
-        };
+        use myenv_core::hosts::{ManagedHostEntry, SaveHostsProfileRequest, SaveHostsRequest};
         use myenv_core::nic_dns::{save_dns_snapshot, NicDnsAdapter, NicDnsSnapshot};
 
         let (_root_guard, state) = temp_app_state("myenv-p4-domain-c");
@@ -2393,7 +2426,10 @@ mod tests {
             .contains("SuperSecretProxyPass#99"));
 
         let loaded_proxy = commands::phase4::exec_network_get_proxy_config(&state).unwrap();
-        assert_eq!(loaded_proxy.http_proxy_url, "http://proxy.internal.local:8080");
+        assert_eq!(
+            loaded_proxy.http_proxy_url,
+            "http://proxy.internal.local:8080"
+        );
         assert!(!loaded_proxy
             .powershell_snippet
             .contains("SuperSecretProxyPass#99"));

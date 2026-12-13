@@ -325,8 +325,9 @@ pub mod sqlite_runner {
 
     pub fn run_migrations_in_memory() -> MyEnvResult<Connection> {
         verify_migration_sql(MIGRATION_0001_INIT)?;
-        let conn = Connection::open_in_memory()
-            .map_err(|e| MyEnvError::internal(format!("Failed opening in-memory SQLite DB: {e}")))?;
+        let conn = Connection::open_in_memory().map_err(|e| {
+            MyEnvError::internal(format!("Failed opening in-memory SQLite DB: {e}"))
+        })?;
         apply_init_migration(&conn)?;
         Ok(conn)
     }

@@ -274,7 +274,9 @@ impl Settings {
                 ErrorCode::ErrMcpDenied,
                 "mcp.destructiveAlwaysAllowForbidden cannot be disabled in MyEnv v1.0",
             )
-            .with_hint("Keep destructiveAlwaysAllowForbidden set to true (fail-closed contract)."));
+            .with_hint(
+                "Keep destructiveAlwaysAllowForbidden set to true (fail-closed contract).",
+            ));
         }
 
         for origin in &self.mcp.allowed_origins {
@@ -416,7 +418,10 @@ mod tests {
         assert_eq!(json["schemaVersion"], 2);
         assert_eq!(json["theme"], "light");
         assert_eq!(json["tray"]["style"], "classic");
-        assert_eq!(json["tray"]["modernPopoverSize"], serde_json::json!([320, 480]));
+        assert_eq!(
+            json["tray"]["modernPopoverSize"],
+            serde_json::json!([320, 480])
+        );
         assert_eq!(json["editor"]["engine"], "codemirror6");
         assert_eq!(json["mcp"]["port"], 7685);
         assert_eq!(json["mcp"]["approvalTimeoutSec"], 30);

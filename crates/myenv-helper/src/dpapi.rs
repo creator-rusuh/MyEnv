@@ -271,7 +271,8 @@ pub fn save_dpapi_secret_with_scope(
     scope: DpapiScope,
 ) -> MyEnvResult<()> {
     reject_reparse_points_in_ancestry(path)?;
-    let ciphertext = protect_bytes_with_scope(secret.as_bytes(), Some(DPAPI_SECRET_ENTROPY), scope)?;
+    let ciphertext =
+        protect_bytes_with_scope(secret.as_bytes(), Some(DPAPI_SECRET_ENTROPY), scope)?;
     write_bytes_atomic(path, &ciphertext)
 }
 
@@ -367,7 +368,10 @@ fn write_bytes_atomic(path: &Path, bytes: &[u8]) -> MyEnvResult<()> {
     let parent = path.parent().ok_or_else(|| {
         MyEnvError::new(
             ErrorCode::ErrPathOutsideAllowlist,
-            format!("Target DPAPI path has no parent directory: {}", path.display()),
+            format!(
+                "Target DPAPI path has no parent directory: {}",
+                path.display()
+            ),
         )
     })?;
     fs::create_dir_all(parent).map_err(|e| {
@@ -432,7 +436,8 @@ mod tests {
         let plaintext = b"myenv-dpapi-roundtrip-secret-material-2026";
         let entropy = Some(b"MyEnv.Test.Entropy.v1".as_slice());
 
-        let ciphertext = protect_bytes(plaintext, entropy).expect("CryptProtectData should succeed");
+        let ciphertext =
+            protect_bytes(plaintext, entropy).expect("CryptProtectData should succeed");
         assert_ne!(ciphertext, plaintext);
 
         let recovered =
@@ -459,9 +464,8 @@ mod tests {
 
     #[test]
     fn save_and_load_dpapi_secret_and_oneshot_request_domain_separation() {
-        let dir = TempDirGuard(
-            std::env::temp_dir().join(format!("myenv-dpapi-test-{}", new_uuid_v4())),
-        );
+        let dir =
+            TempDirGuard(std::env::temp_dir().join(format!("myenv-dpapi-test-{}", new_uuid_v4())));
         fs::create_dir_all(&dir.0).unwrap();
 
         // 1. Secret round-trip

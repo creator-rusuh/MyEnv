@@ -304,14 +304,9 @@ mod tests {
             ErrorCode::ErrConfigSyntaxInvalid
         );
         assert_eq!(
-            parse_cli_mode([
-                "myenv.exe",
-                "--helper",
-                "--daemon",
-                "--target-sid"
-            ])
-            .unwrap_err()
-            .code,
+            parse_cli_mode(["myenv.exe", "--helper", "--daemon", "--target-sid"])
+                .unwrap_err()
+                .code,
             ErrorCode::ErrConfigSyntaxInvalid
         );
     }

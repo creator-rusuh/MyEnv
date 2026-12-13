@@ -390,8 +390,8 @@ impl SiteOrchestrator {
 
         let mut sites = Vec::new();
         for row in rows {
-            let mut site = row
-                .map_err(|e| MyEnvError::internal(format!("Failed decoding site row: {e}")))?;
+            let mut site =
+                row.map_err(|e| MyEnvError::internal(format!("Failed decoding site row: {e}")))?;
             enrich_site_runtime(&mut site, &live_procs);
             sites.push(site);
         }
@@ -463,7 +463,12 @@ impl SiteOrchestrator {
         validate_local_path_no_reparse(&root_path)?;
         guard_non_cloud_sync_dir(&root_path)?;
 
-        let doc_root = match req.doc_root.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
+        let doc_root = match req
+            .doc_root
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+        {
             Some(explicit) => PathBuf::from(explicit),
             None => detect_default_doc_root(&root_path, &req.framework),
         };
@@ -593,7 +598,9 @@ impl SiteOrchestrator {
                         params![&clean, &current.id],
                         |row| row.get(0),
                     )
-                    .map_err(|e| MyEnvError::internal(format!("Failed checking domain conflict: {e}")))?;
+                    .map_err(|e| {
+                        MyEnvError::internal(format!("Failed checking domain conflict: {e}"))
+                    })?;
                 if conflict > 0 {
                     return Err(MyEnvError::new(
                         ErrorCode::ErrVhostInvalid,
@@ -648,7 +655,8 @@ impl SiteOrchestrator {
             current.dev_executable = next_exe;
         } else if let Some(ref existing_exe) = current.dev_executable {
             if req.dev_args.is_some() {
-                let _ = NonShellCommand::new(existing_exe)?.args(current.dev_args.iter().cloned())?;
+                let _ =
+                    NonShellCommand::new(existing_exe)?.args(current.dev_args.iter().cloned())?;
             }
         }
         if let Some(next_port) = req.dev_port {
@@ -776,7 +784,11 @@ impl SiteOrchestrator {
         }
 
         let clean_tld = tld.trim().trim_start_matches('.').to_ascii_lowercase();
-        let effective_tld = if clean_tld.is_empty() { "test" } else { &clean_tld };
+        let effective_tld = if clean_tld.is_empty() {
+            "test"
+        } else {
+            &clean_tld
+        };
 
         let mut existing_domains: HashSet<String> = HashSet::new();
         {
@@ -898,7 +910,9 @@ impl SiteOrchestrator {
                 .prepare("SELECT id, parked_from_dir FROM sites WHERE parked_from_dir IS NOT NULL")
                 .map_err(|e| MyEnvError::internal(format!("Failed querying parked sites: {e}")))?;
             let rows = stmt
-                .query_map([], |row| Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?)))
+                .query_map([], |row| {
+                    Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))
+                })
                 .map_err(|e| MyEnvError::internal(format!("Failed scanning parked sites: {e}")))?;
             for row in rows.flatten() {
                 if normalize_dir_key(Path::new(&row.1)) == target_norm {
@@ -1288,11 +1302,8 @@ impl SiteOrchestrator {
         let status_out = run_git_checked(&git_exe, root, &["status", "--porcelain=v1", "-b"])?;
         let (branch, ahead, behind, files) = parse_git_porcelain_status(&status_out);
 
-        let branches_raw = run_git_allow_err(
-            &git_exe,
-            root,
-            &["branch", "--format=%(refname:short)"],
-        );
+        let branches_raw =
+            run_git_allow_err(&git_exe, root, &["branch", "--format=%(refname:short)"]);
         let branches: Vec<String> = branches_raw
             .unwrap_or_default()
             .lines()
@@ -1301,13 +1312,10 @@ impl SiteOrchestrator {
             .map(str::to_string)
             .collect();
 
-        let last_commit_summary = run_git_allow_err(
-            &git_exe,
-            root,
-            &["log", "-1", "--pretty=%h %s"],
-        )
-        .map(|s| s.trim().to_string())
-        .filter(|s| !s.is_empty());
+        let last_commit_summary =
+            run_git_allow_err(&git_exe, root, &["log", "-1", "--pretty=%h %s"])
+                .map(|s| s.trim().to_string())
+                .filter(|s| !s.is_empty());
 
         let clean = files.is_empty();
         Ok(GitStatusReport {
@@ -1536,7 +1544,9 @@ impl SiteOrchestrator {
             let certs_dir = data_dir.join("certs");
             match ssl_manager.issue_site_cert(&certs_dir, &site.domain, &[]) {
                 Ok(_) => cert_issued = true,
-                Err(err) => warnings.push(format!("TLS certificate issuance skipped: {}", err.message)),
+                Err(err) => {
+                    warnings.push(format!("TLS certificate issuance skipped: {}", err.message))
+                }
             }
         }
 
@@ -1676,7 +1686,10 @@ fn normalize_site_path_ci(path: &Path) -> MyEnvResult<PathBuf> {
             Component::ParentDir | Component::CurDir => {
                 return Err(MyEnvError::new(
                     ErrorCode::ErrPathOutsideAllowlist,
-                    format!("Relative segment forbidden in site path '{}'", path.display()),
+                    format!(
+                        "Relative segment forbidden in site path '{}'",
+                        path.display()
+                    ),
                 ));
             }
             Component::Prefix(prefix_comp) => match prefix_comp.kind() {
@@ -1684,7 +1697,10 @@ fn normalize_site_path_ci(path: &Path) -> MyEnvResult<PathBuf> {
                 _ => {
                     return Err(MyEnvError::new(
                         ErrorCode::ErrPathOutsideAllowlist,
-                        format!("Non-disk prefix forbidden in site path '{}'", path.display()),
+                        format!(
+                            "Non-disk prefix forbidden in site path '{}'",
+                            path.display()
+                        ),
                     ));
                 }
             },
@@ -1698,13 +1714,19 @@ fn normalize_site_path_ci(path: &Path) -> MyEnvResult<PathBuf> {
         let Some(drive) = drive_letter else {
             return Err(MyEnvError::new(
                 ErrorCode::ErrPathOutsideAllowlist,
-                format!("Site path must be an absolute drive path: '{}'", path.display()),
+                format!(
+                    "Site path must be an absolute drive path: '{}'",
+                    path.display()
+                ),
             ));
         };
         if !has_root_dir {
             return Err(MyEnvError::new(
                 ErrorCode::ErrPathOutsideAllowlist,
-                format!("Site path must be an absolute drive path: '{}'", path.display()),
+                format!(
+                    "Site path must be an absolute drive path: '{}'",
+                    path.display()
+                ),
             ));
         }
         PathBuf::from(format!("{drive}:\\"))
@@ -1803,7 +1825,10 @@ fn run_git_checked(git_exe: &Path, repo_root: &Path, args: &[&str]) -> MyEnvResu
     cmd_builder = cmd_builder.args(args.iter().copied())?;
     let mut std_cmd = cmd_builder.build_std_command()?;
     let output = std_cmd.output().map_err(|e| {
-        MyEnvError::from_io(format!("Failed running git in '{}'", repo_root.display()), e)
+        MyEnvError::from_io(
+            format!("Failed running git in '{}'", repo_root.display()),
+            e,
+        )
     })?;
     if !output.status.success() {
         let stderr = String::from_utf8_lossy(&output.stderr).trim().to_string();
@@ -2117,7 +2142,11 @@ mod tests {
         assert_eq!(res1.added_sites.len(), 2);
         assert!(res1.skipped_existing_domains.is_empty());
 
-        let shop = res1.added_sites.iter().find(|s| s.domain == "shop.test").unwrap();
+        let shop = res1
+            .added_sites
+            .iter()
+            .find(|s| s.domain == "shop.test")
+            .unwrap();
         assert_eq!(shop.framework, "laravel");
         assert_eq!(shop.site_type, SiteType::Parked);
         assert!(shop.doc_root.ends_with("public"));
@@ -2148,9 +2177,12 @@ mod tests {
         assert_eq!(onedrive_err.code, ErrorCode::ErrCloudSyncDatadir);
 
         // Unpark removes exactly the 2 parked sites
-        let unparked = SiteOrchestrator::unpark_dir(&conn, &data_dir, &mut sup, &sites_dir).unwrap();
+        let unparked =
+            SiteOrchestrator::unpark_dir(&conn, &data_dir, &mut sup, &sites_dir).unwrap();
         assert_eq!(unparked, 2);
-        assert!(SiteOrchestrator::list_sites(&conn, Some(&mut sup)).unwrap().is_empty());
+        assert!(SiteOrchestrator::list_sites(&conn, Some(&mut sup))
+            .unwrap()
+            .is_empty());
     }
 
     #[test]
@@ -2190,7 +2222,13 @@ mod tests {
         assert!(prov.cert_issued);
         assert!(Path::new(&prov.vhost_path).is_file());
 
-        for bad_exe in ["cmd.exe", "cmd", "powershell.exe", "php.exe && calc.exe", "run.bat"] {
+        for bad_exe in [
+            "cmd.exe",
+            "cmd",
+            "powershell.exe",
+            "php.exe && calc.exe",
+            "run.bat",
+        ] {
             let err = SiteOrchestrator::upsert_process(
                 &conn,
                 &UpsertSiteProcessRequest {
@@ -2312,7 +2350,9 @@ mod tests {
         )
         .unwrap_err();
         assert_eq!(doc_err.code, ErrorCode::ErrPathOutsideAllowlist);
-        assert!(SiteOrchestrator::list_sites(&conn, None).unwrap().is_empty());
+        assert!(SiteOrchestrator::list_sites(&conn, None)
+            .unwrap()
+            .is_empty());
 
         // 2. P1-4: Invalid proxy_target rejected BEFORE DB write -> 0 orphaned rows
         let proxy_err = SiteOrchestrator::create_site(
@@ -2340,7 +2380,9 @@ mod tests {
         )
         .unwrap_err();
         assert_eq!(proxy_err.code, ErrorCode::ErrVhostInvalid);
-        assert!(SiteOrchestrator::list_sites(&conn, None).unwrap().is_empty());
+        assert!(SiteOrchestrator::list_sites(&conn, None)
+            .unwrap()
+            .is_empty());
 
         // 3. P1-4: SAVEPOINT rollback when VHost provisioning fails leaves 0 orphaned rows in SQLite
         let bad_tmpl_dir = data_dir.join("templates").join("vhost");
@@ -2374,7 +2416,9 @@ mod tests {
         .unwrap_err();
         assert_eq!(sp_err.code, ErrorCode::ErrVhostInvalid);
         assert!(
-            SiteOrchestrator::list_sites(&conn, None).unwrap().is_empty(),
+            SiteOrchestrator::list_sites(&conn, None)
+                .unwrap()
+                .is_empty(),
             "SQLite SAVEPOINT must roll back INSERT when VHost provisioning fails"
         );
         fs::remove_file(&bad_tmpl_path).unwrap();
@@ -2419,14 +2463,9 @@ mod tests {
         assert_eq!(clear_req.proxy_target, Some(None));
         assert_eq!(clear_req.node_version, None);
 
-        let updated = SiteOrchestrator::update_site(
-            &conn,
-            &data_dir,
-            &ssl,
-            VhostEngine::Nginx,
-            &clear_req,
-        )
-        .unwrap();
+        let updated =
+            SiteOrchestrator::update_site(&conn, &data_dir, &ssl, VhostEngine::Nginx, &clear_req)
+                .unwrap();
         assert_eq!(updated.site.php_version, None);
         assert_eq!(updated.site.proxy_target, None);
         assert_eq!(updated.site.node_version.as_deref(), Some("22.14.0"));
@@ -2449,7 +2488,10 @@ mod tests {
         assert!(preview.content.contains("listen 127.0.0.1:80;"));
         assert!(preview.content.contains("listen [::1]:80;"));
         assert!(preview.content.contains("/index.html;"));
-        assert_eq!(fs::read_to_string(&updated.vhost_path).unwrap(), disk_before);
+        assert_eq!(
+            fs::read_to_string(&updated.vhost_path).unwrap(),
+            disk_before
+        );
 
         // Reject empty VHost save when neither preset nor ipv6_enabled was requested
         let empty_save_err = SiteOrchestrator::save_site_vhost_template(

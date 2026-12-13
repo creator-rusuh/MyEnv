@@ -197,7 +197,10 @@ pub fn validate_vhost_domain(domain: &str) -> MyEnvResult<()> {
         || domain.chars().any(|c| {
             c.is_whitespace()
                 || c.is_control()
-                || matches!(c, '/' | '\\' | ';' | '{' | '}' | '$' | '"' | '\'' | '*' | '#')
+                || matches!(
+                    c,
+                    '/' | '\\' | ';' | '{' | '}' | '$' | '"' | '\'' | '*' | '#'
+                )
         })
     {
         return Err(MyEnvError::new(
@@ -251,12 +254,10 @@ fn validate_upstream_token(label: &str, value: &str) -> MyEnvResult<()> {
 fn validate_vhost_context_path(label: &str, path: &Path) -> MyEnvResult<()> {
     validate_config_path_safe(path)?;
     let raw = path.to_string_lossy();
-    if raw.chars().any(|c| {
-        matches!(
-            c,
-            ';' | '{' | '}' | '$' | '"' | '\'' | '\r' | '\n' | '\0'
-        )
-    }) {
+    if raw
+        .chars()
+        .any(|c| matches!(c, ';' | '{' | '}' | '$' | '"' | '\'' | '\r' | '\n' | '\0'))
+    {
         return Err(MyEnvError::new(
             ErrorCode::ErrVhostInvalid,
             format!(
@@ -380,7 +381,11 @@ pub fn validate_proxy_target(target: &str) -> MyEnvResult<()> {
 }
 
 /// Returns the canonical rendered VHost output path `<DataDir>\vhosts\<engine>\<site_id>.{conf|caddy}`.
-pub fn vhost_file_path(data_dir: &Path, engine: VhostEngine, site_id: &str) -> MyEnvResult<PathBuf> {
+pub fn vhost_file_path(
+    data_dir: &Path,
+    engine: VhostEngine,
+    site_id: &str,
+) -> MyEnvResult<PathBuf> {
     validate_config_path_safe(data_dir)?;
     validate_site_id(site_id)?;
     Ok(data_dir
@@ -545,7 +550,10 @@ pub fn render_vhost_template(
     let mut flags = BTreeMap::new();
     flags.insert("ssl_enabled", ctx.ssl_enabled);
     flags.insert("ipv6_enabled", ctx.ipv6_enabled);
-    flags.insert("php_enabled", ctx.php_enabled && ctx.preset != VhostRewritePreset::Proxy);
+    flags.insert(
+        "php_enabled",
+        ctx.php_enabled && ctx.preset != VhostRewritePreset::Proxy,
+    );
     flags.insert("proxy_mode", ctx.preset == VhostRewritePreset::Proxy);
 
     let expanded = evaluate_conditionals(template, &flags)?;
@@ -619,8 +627,7 @@ fn eval_conditional_slice<'a>(
                 )
             })?;
             let cond_val = flags.get(cond_name.trim()).copied().unwrap_or(false);
-            let (then_lines, after_then) =
-                eval_conditional_slice(lines, idx + 1, flags, true)?;
+            let (then_lines, after_then) = eval_conditional_slice(lines, idx + 1, flags, true)?;
             if after_then >= lines.len() {
                 return Err(MyEnvError::new(
                     ErrorCode::ErrVhostInvalid,
@@ -724,20 +731,14 @@ pub fn validate_vhost_syntax(engine: VhostEngine, content: &str) -> (bool, Strin
                     } else if ch == '}' {
                         brace_depth -= 1;
                         if brace_depth < 0 {
-                            return (
-                                false,
-                                format!("Unmatched closing '}}' on line {line_no}"),
-                            );
+                            return (false, format!("Unmatched closing '}}' on line {line_no}"));
                         }
                     }
                 }
             }
         }
         if in_double {
-            return (
-                false,
-                format!("Unclosed double quote on line {line_no}"),
-            );
+            return (false, format!("Unclosed double quote on line {line_no}"));
         }
 
         if engine == VhostEngine::Apache && trimmed.starts_with('<') && trimmed.ends_with('>') {
@@ -793,10 +794,7 @@ pub fn validate_vhost_syntax(engine: VhostEngine, content: &str) -> (bool, Strin
         );
     }
 
-    (
-        true,
-        format!("Valid {} VHost syntax", engine.as_str()),
-    )
+    (true, format!("Valid {} VHost syntax", engine.as_str()))
 }
 
 /// Atomically writes validated VHost content to `<DataDir>\vhosts\<engine>\<site_id>.{conf|caddy}`.
@@ -815,7 +813,10 @@ pub fn write_vhost_atomic(
     validate_local_path_no_reparse(&target_path)?;
 
     let parent = target_path.parent().ok_or_else(|| {
-        MyEnvError::new(ErrorCode::ErrVhostInvalid, "VHost path has no parent directory")
+        MyEnvError::new(
+            ErrorCode::ErrVhostInvalid,
+            "VHost path has no parent directory",
+        )
     })?;
     fs::create_dir_all(parent).map_err(|e| {
         MyEnvError::from_io(
@@ -848,7 +849,10 @@ pub fn write_vhost_atomic(
     if let Err(err) = fs::rename(&tmp_path, &target_path) {
         let _ = fs::remove_file(&tmp_path);
         return Err(MyEnvError::from_io(
-            format!("Failed atomically replacing VHost {}", target_path.display()),
+            format!(
+                "Failed atomically replacing VHost {}",
+                target_path.display()
+            ),
             err,
         ));
     }
@@ -918,8 +922,16 @@ mod tests {
             http_port: 80,
             https_port: 443,
             ssl_enabled: true,
-            cert_path: base.join("MyEnv Data").join("certs").join("sites").join("shop.test.crt"),
-            key_path: base.join("MyEnv Data").join("certs").join("sites").join("shop.test.key"),
+            cert_path: base
+                .join("MyEnv Data")
+                .join("certs")
+                .join("sites")
+                .join("shop.test.crt"),
+            key_path: base
+                .join("MyEnv Data")
+                .join("certs")
+                .join("sites")
+                .join("shop.test.key"),
             php_fastcgi_upstream: "127.0.0.1:9500".to_string(),
             php_xdebug_upstream: "127.0.0.1:9600".to_string(),
             proxy_target: Some("http://127.0.0.1:5173".to_string()),
@@ -962,14 +974,19 @@ mod tests {
                 doc.content
             );
             assert_eq!(doc.variables_used.len(), 14);
-            assert!(!doc.content.contains("{{"), "Unreplaced placeholder in {}", engine.as_str());
+            assert!(
+                !doc.content.contains("{{"),
+                "Unreplaced placeholder in {}",
+                engine.as_str()
+            );
             assert!(doc.content.contains("Budi Santoso/My Shop/public\""));
             assert!(doc.content.contains("127.0.0.1:9500"));
             assert!(doc.content.contains("127.0.0.1:9600"));
             assert!(doc.content.contains("::1"));
 
             // Persist atomically and verify file exists
-            let written = write_vhost_atomic(&data_dir, engine, &ctx.site_id, &doc.content).unwrap();
+            let written =
+                write_vhost_atomic(&data_dir, engine, &ctx.site_id, &doc.content).unwrap();
             assert!(written.is_file());
         }
 
@@ -979,7 +996,12 @@ mod tests {
         proxy_ctx.ssl_enabled = false;
         for engine in VhostEngine::ALL {
             let doc = render_vhost_for_site(&data_dir, engine, &proxy_ctx).unwrap();
-            assert!(doc.syntax_valid, "Proxy preset invalid for {}: {}", engine.as_str(), doc.syntax_message);
+            assert!(
+                doc.syntax_valid,
+                "Proxy preset invalid for {}: {}",
+                engine.as_str(),
+                doc.syntax_message
+            );
             assert!(doc.content.contains("http://127.0.0.1:5173"));
         }
 
@@ -993,12 +1015,8 @@ mod tests {
         let dir = TempDirGuard(env::temp_dir().join(format!("myenv-vhost-sec-{}", new_uuid_v4())));
         let mut bad_ctx = sample_context(&dir.0);
         bad_ctx.domain = "shop.test\nserver { listen 80; }".to_string();
-        let err = render_vhost_template(
-            VhostEngine::Nginx,
-            DEFAULT_NGINX_VHOST_TEMPLATE,
-            &bad_ctx,
-        )
-        .unwrap_err();
+        let err = render_vhost_template(VhostEngine::Nginx, DEFAULT_NGINX_VHOST_TEMPLATE, &bad_ctx)
+            .unwrap_err();
         assert_eq!(err.code, ErrorCode::ErrVhostInvalid);
 
         let (valid_brace, _) = validate_vhost_syntax(VhostEngine::Nginx, "server { listen 80;");
@@ -1008,8 +1026,10 @@ mod tests {
             validate_vhost_syntax(VhostEngine::Nginx, "server { root \"C:/unclosed; }");
         assert!(!valid_quote);
 
-        let (valid_apache, _) =
-            validate_vhost_syntax(VhostEngine::Apache, "<VirtualHost *:80>\nServerName a.test\n");
+        let (valid_apache, _) = validate_vhost_syntax(
+            VhostEngine::Apache,
+            "<VirtualHost *:80>\nServerName a.test\n",
+        );
         assert!(!valid_apache);
     }
 

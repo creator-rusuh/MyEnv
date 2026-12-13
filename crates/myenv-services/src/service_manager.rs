@@ -227,9 +227,7 @@ impl ServiceManager {
 
             let matching_procs: Vec<_> = live_procs
                 .iter()
-                .filter(|p| {
-                    p.id == entry.id || p.id.starts_with(&format!("{}:", entry.id))
-                })
+                .filter(|p| p.id == entry.id || p.id.starts_with(&format!("{}:", entry.id)))
                 .collect();
 
             let running_procs: Vec<_> = matching_procs.iter().filter(|p| p.running).collect();
@@ -547,12 +545,7 @@ impl ServiceManager {
                     if saved.backup_path.is_some() && revert_config_file(&config_path).is_ok() {
                         rolled_back = true;
                         let _ = self.restart_service(
-                            data_dir,
-                            service_id,
-                            version,
-                            None,
-                            registry,
-                            supervisor,
+                            data_dir, service_id, version, None, registry, supervisor,
                         );
                     }
                     return Ok(ConfigSaveResult {
@@ -703,9 +696,12 @@ impl ServiceManager {
             if let Some(xd_port) = pool.xdebug_port {
                 all_pool_ports.push(xd_port);
             }
-            if let Err(err) =
-                check_live_ports_for_service_start(service_id, &all_pool_ports, registry, &live_ports)
-            {
+            if let Err(err) = check_live_ports_for_service_start(
+                service_id,
+                &all_pool_ports,
+                registry,
+                &live_ports,
+            ) {
                 *registry = registry_snapshot;
                 return Err(err);
             }
@@ -892,15 +888,9 @@ impl ServiceManager {
             if let Some(ver) = version {
                 registry.release_owner(PortOwnerKind::PhpFpmPool, &format!("php:{ver}"));
                 for idx in 1..=8 {
-                    registry.release_owner(
-                        PortOwnerKind::PhpFpmPool,
-                        &format!("php:{ver}:w{idx}"),
-                    );
+                    registry.release_owner(PortOwnerKind::PhpFpmPool, &format!("php:{ver}:w{idx}"));
                 }
-                registry.release_owner(
-                    PortOwnerKind::PhpXdebugPool,
-                    &format!("php:{ver}:xdebug"),
-                );
+                registry.release_owner(PortOwnerKind::PhpXdebugPool, &format!("php:{ver}:xdebug"));
             }
         }
 
@@ -1161,7 +1151,9 @@ fn read_bounded_config_utf8(path: &Path, max_bytes: usize) -> MyEnvResult<String
     let mut buf = Vec::new();
     file.take((max_bytes as u64).saturating_add(1))
         .read_to_end(&mut buf)
-        .map_err(|e| MyEnvError::from_io(format!("Failed reading config '{}'", path.display()), e))?;
+        .map_err(|e| {
+            MyEnvError::from_io(format!("Failed reading config '{}'", path.display()), e)
+        })?;
     if buf.len() > max_bytes {
         return Err(MyEnvError::new(
             ErrorCode::ErrConfigSyntaxInvalid,
@@ -1375,9 +1367,10 @@ fn validate_non_ini_patch_value(
         ));
     }
 
-    if value.chars().any(|ch| {
-        ch.is_control() || matches!(ch, ';' | '{' | '}' | '#' | '<' | '>' | '"' | '\'')
-    }) {
+    if value
+        .chars()
+        .any(|ch| ch.is_control() || matches!(ch, ';' | '{' | '}' | '#' | '<' | '>' | '"' | '\''))
+    {
         return Err(MyEnvError::new(
             ErrorCode::ErrConfigSyntaxInvalid,
             format!(
@@ -1474,9 +1467,9 @@ fn validate_non_ini_patch_value(
                     ));
                 }
             } else if value.is_empty()
-                || !value
-                    .bytes()
-                    .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'_' | b'.' | b'-' | b'/' | b':'))
+                || !value.bytes().all(|b| {
+                    b.is_ascii_alphanumeric() || matches!(b, b'_' | b'.' | b'-' | b'/' | b':')
+                })
             {
                 return Err(MyEnvError::new(
                     ErrorCode::ErrConfigSyntaxInvalid,
@@ -1539,7 +1532,11 @@ fn patch_non_ini_directives(
         }
     }
 
-    let eol = if source.contains("\r\n") { "\r\n" } else { "\n" };
+    let eol = if source.contains("\r\n") {
+        "\r\n"
+    } else {
+        "\n"
+    };
     let had_trailing_eol = source.ends_with('\n');
     let mut lines: Vec<String> = source.lines().map(str::to_string).collect();
     let mut updated_keys = Vec::new();
@@ -1672,7 +1669,8 @@ mod tests {
     }
 
     #[test]
-    fn catalog_loads_all_33_modules_with_12_phase2_core_frankenphp_unsupported_and_community_builds() {
+    fn catalog_loads_all_33_modules_with_12_phase2_core_frankenphp_unsupported_and_community_builds(
+    ) {
         let dir = TempDirGuard(env::temp_dir().join(format!("myenv-cat-test-{}", new_uuid_v4())));
         fs::create_dir_all(&dir.0).unwrap();
 
@@ -1980,10 +1978,14 @@ mod tests {
             },
         ];
 
-        let pid4_err = check_live_ports_for_service_start("nginx", &[80, 443], &registry, &live)
-            .unwrap_err();
+        let pid4_err =
+            check_live_ports_for_service_start("nginx", &[80, 443], &registry, &live).unwrap_err();
         assert_eq!(pid4_err.code, ErrorCode::ErrPid4SystemProtected);
-        assert!(pid4_err.remediation_hint.as_deref().unwrap().contains("8080/8443"));
+        assert!(pid4_err
+            .remediation_hint
+            .as_deref()
+            .unwrap()
+            .contains("8080/8443"));
 
         let busy_err =
             check_live_ports_for_service_start("mysql", &[3306], &registry, &live).unwrap_err();
@@ -2016,7 +2018,13 @@ mod tests {
         let cat = list_php_extensions(&php_dir, "8.3.17", None, None, "x64").unwrap();
         assert_eq!(cat.thread_safety, PhpThreadSafety::Ts);
         assert_eq!(cat.compiler, PhpCompiler::Vs16);
-        assert!(cat.extensions.iter().find(|e| e.id == "gd").unwrap().installed);
+        assert!(
+            cat.extensions
+                .iter()
+                .find(|e| e.id == "gd")
+                .unwrap()
+                .installed
+        );
 
         // Rejects incompatible VS17 compiler override for PHP 8.3
         let bad_toggle = toggle_php_extension(
@@ -2126,11 +2134,14 @@ mod tests {
 
         // Simulate a currently running supervised process under "redis:7.4.2" while the real
         // redis-server.exe binary is intentionally absent so restart_service fails cleanly.
-        let benign_cmd = myenv_core::platform::NonShellCommand::new(r"C:\Windows\System32\ping.exe")
-            .unwrap()
-            .args(["-n", "30", "127.0.0.1"])
+        let benign_cmd =
+            myenv_core::platform::NonShellCommand::new(r"C:\Windows\System32\ping.exe")
+                .unwrap()
+                .args(["-n", "30", "127.0.0.1"])
+                .unwrap();
+        supervisor
+            .spawn_managed("redis:7.4.2", &benign_cmd)
             .unwrap();
-        supervisor.spawn_managed("redis:7.4.2", &benign_cmd).unwrap();
 
         let cfg_v2 = cfg_v1.replace("maxmemory 256mb", "maxmemory 512mb");
         let save_res = mgr
@@ -2163,7 +2174,10 @@ mod tests {
 
         // 1. Nginx single-line directive injection `; load_module evil.so;` rejected
         let mut nginx_inject = BTreeMap::new();
-        nginx_inject.insert("worker_processes".into(), "auto; load_module evil.so;".into());
+        nginx_inject.insert(
+            "worker_processes".into(),
+            "auto; load_module evil.so;".into(),
+        );
         assert_eq!(
             mgr.patch_visual_config(&data_dir, "nginx", "1.27.4", None, &nginx_inject)
                 .unwrap_err()
@@ -2289,7 +2303,11 @@ mod tests {
         // and then fails at supervisor.spawn_managed, proving newly reserved ports are rolled back!
         let nginx_install = service_install_dir(&data_dir, "nginx", "1.27.4").unwrap();
         fs::create_dir_all(&nginx_install).unwrap();
-        fs::write(nginx_install.join("nginx.exe"), b"not-a-valid-pe-executable").unwrap();
+        fs::write(
+            nginx_install.join("nginx.exe"),
+            b"not-a-valid-pe-executable",
+        )
+        .unwrap();
 
         let mut registry = GlobalPortRegistry::with_v1_defaults();
         let mut supervisor = ProcessSupervisor::new().unwrap();
@@ -2323,7 +2341,9 @@ mod tests {
             "Port 18443 must be rolled back when spawn_managed fails"
         );
         // Pre-existing v1 default ports (e.g. MySQL :3306) must remain intact
-        assert!(registry.check_conflict(PORT_MYSQL, PortProtocol::Tcp).is_some());
+        assert!(registry
+            .check_conflict(PORT_MYSQL, PortProtocol::Tcp)
+            .is_some());
 
         // Privileged port override for redis is blocked inside start_service too
         let redis_install = service_install_dir(&data_dir, "redis", "7.4.2").unwrap();

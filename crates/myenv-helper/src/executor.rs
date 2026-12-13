@@ -78,11 +78,7 @@ impl HelperExecutor {
 
     /// Dispatches a verified [`HelperRpcCommand`], enforcing peer SID, Allowed-Roots ACL,
     /// reparse-point checks, SHA-256 verification, and PID 4 protection.
-    pub fn execute_result(
-        &self,
-        command: &HelperRpcCommand,
-        peer_sid: &str,
-    ) -> MyEnvResult<Value> {
+    pub fn execute_result(&self, command: &HelperRpcCommand, peer_sid: &str) -> MyEnvResult<Value> {
         if peer_sid != self.config.expected_sid {
             return Err(MyEnvError::new(
                 ErrorCode::ErrHelperRequired,
@@ -293,7 +289,10 @@ impl HelperExecutor {
         if !cert_path.is_file() {
             return Err(MyEnvError::new(
                 ErrorCode::ErrPathOutsideAllowlist,
-                format!("Root CA certificate file not found: {}", cert_path.display()),
+                format!(
+                    "Root CA certificate file not found: {}",
+                    cert_path.display()
+                ),
             ));
         }
 
@@ -750,7 +749,12 @@ mod tests {
             acl,
             "S-1-5-21-1001-2002-3003-1001",
         );
-        (TempDirGuard(root), HelperExecutor::new(cfg), hosts_path, data_dir)
+        (
+            TempDirGuard(root),
+            HelperExecutor::new(cfg),
+            hosts_path,
+            data_dir,
+        )
     }
 
     #[test]
@@ -801,7 +805,10 @@ mod tests {
             },
             sid,
         );
-        assert!(ok_resp.ok, "Expected dry-run InstallRootCa success: {ok_resp:?}");
+        assert!(
+            ok_resp.ok,
+            "Expected dry-run InstallRootCa success: {ok_resp:?}"
+        );
         assert_eq!(ok_resp.data.as_ref().unwrap()["dryRun"], true);
 
         // 4. Arbitrary unparsed blob rejected with ErrConfigSyntaxInvalid and NO actual_file_sha256 echo
@@ -826,7 +833,9 @@ mod tests {
         );
 
         // 5. Non-CA leaf certificate copied into ca dir MUST be rejected (BasicConstraints CA=TRUE required)
-        let leaf = ssl_mgr.issue_site_cert(&certs_dir, "leaf.test", &[]).unwrap();
+        let leaf = ssl_mgr
+            .issue_site_cert(&certs_dir, "leaf.test", &[])
+            .unwrap();
         let fake_ca = data_dir.join("certs").join("ca").join("leaf-as-ca.crt");
         fs::copy(&leaf.cert_path, &fake_ca).unwrap();
         let leaf_resp = exec.execute(
@@ -877,7 +886,10 @@ mod tests {
             },
             sid,
         );
-        assert!(dry_resp.ok, "Expected dry-run kill validation to pass: {dry_resp:?}");
+        assert!(
+            dry_resp.ok,
+            "Expected dry-run kill validation to pass: {dry_resp:?}"
+        );
         assert_eq!(dry_resp.data.as_ref().unwrap()["dryRun"], true);
         assert_eq!(dry_resp.data.as_ref().unwrap()["terminated"], false);
 

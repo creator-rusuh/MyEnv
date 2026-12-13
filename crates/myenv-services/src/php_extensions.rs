@@ -333,10 +333,7 @@ pub fn parse_php_major_minor(version: &str) -> MyEnvResult<String> {
         ));
     };
     let minor_digits: String = minor.chars().take_while(|c| c.is_ascii_digit()).collect();
-    if major.is_empty()
-        || minor_digits.is_empty()
-        || !major.bytes().all(|b| b.is_ascii_digit())
-    {
+    if major.is_empty() || minor_digits.is_empty() || !major.bytes().all(|b| b.is_ascii_digit()) {
         return Err(MyEnvError::new(
             ErrorCode::ErrConfigSyntaxInvalid,
             format!("Invalid PHP major.minor version '{version}'"),
@@ -408,10 +405,7 @@ fn detect_on_disk_php_thread_safety_marker(php_dir: &Path) -> Option<PhpThreadSa
 
 /// Cross-checks a requested/overridden `PhpThreadSafety` against on-disk `php8.dll` / `php8ts.dll`
 /// binaries whenever present in `php_dir`, rejecting mismatched overrides with `ErrConfigSyntaxInvalid`.
-fn enforce_on_disk_thread_safety(
-    php_dir: &Path,
-    requested_ts: PhpThreadSafety,
-) -> MyEnvResult<()> {
+fn enforce_on_disk_thread_safety(php_dir: &Path, requested_ts: PhpThreadSafety) -> MyEnvResult<()> {
     if let Some(on_disk_ts) = detect_on_disk_php_thread_safety_marker(php_dir) {
         if on_disk_ts != requested_ts {
             let reason = format!(
@@ -472,7 +466,9 @@ pub fn validate_php_extension_compatibility(
         );
         return Err(
             MyEnvError::new(ErrorCode::ErrConfigSyntaxInvalid, reason.clone())
-                .with_hint("Select a matching PHP major.minor release or compatible extension build.")
+                .with_hint(
+                    "Select a matching PHP major.minor release or compatible extension build.",
+                )
                 .with_detail("incompatibilityReason", Value::String(reason)),
         );
     }
@@ -524,7 +520,9 @@ pub fn validate_php_extension_compatibility(
         );
         return Err(
             MyEnvError::new(ErrorCode::ErrConfigSyntaxInvalid, reason.clone())
-                .with_hint("Match NTS builds for Nginx FastCGI and TS builds for Apache module mode.")
+                .with_hint(
+                    "Match NTS builds for Nginx FastCGI and TS builds for Apache module mode.",
+                )
                 .with_detail("incompatibilityReason", Value::String(reason)),
         );
     }
@@ -543,8 +541,7 @@ pub fn validate_dll_artifact_match(
 ) -> MyEnvResult<()> {
     validate_sha256_hex(&artifact.sha256)?;
 
-    if !artifact.arch.eq_ignore_ascii_case(target_arch)
-        || !target_arch.eq_ignore_ascii_case("x64")
+    if !artifact.arch.eq_ignore_ascii_case(target_arch) || !target_arch.eq_ignore_ascii_case("x64")
     {
         let reason = format!(
             "DLL architecture mismatch: artifact is '{}', PHP runtime is '{}'",
@@ -636,7 +633,8 @@ pub fn list_php_extensions(
     for ext in &mut extensions {
         let dll_lower = ext.dll_name.to_ascii_lowercase();
         // On Windows PHP 8.x, bcmath is statically linked in php8.dll when no separate DLL exists.
-        ext.installed = installed_dlls.contains(&dll_lower) || (ext.id == "bcmath" && php_exe_present);
+        ext.installed =
+            installed_dlls.contains(&dll_lower) || (ext.id == "bcmath" && php_exe_present);
         ext.enabled = is_php_extension_enabled_in_ini(&ini_content, &ext.dll_name, ext.is_zend);
 
         match validate_php_extension_compatibility(
@@ -781,7 +779,10 @@ pub fn install_php_extension_dll_verified(
         .open(&tmp_path)
         .map_err(|e| {
             MyEnvError::from_io(
-                format!("Failed creating staged PHP extension DLL '{}'", tmp_path.display()),
+                format!(
+                    "Failed creating staged PHP extension DLL '{}'",
+                    tmp_path.display()
+                ),
                 e,
             )
         })?;
@@ -826,7 +827,10 @@ pub fn install_php_extension_dll_verified(
 
         tmp_file.sync_all().map_err(|e| {
             MyEnvError::from_io(
-                format!("Failed flushing staged PHP extension DLL '{}'", tmp_path.display()),
+                format!(
+                    "Failed flushing staged PHP extension DLL '{}'",
+                    tmp_path.display()
+                ),
                 e,
             )
         })?;
@@ -855,7 +859,9 @@ pub fn install_php_extension_dll_verified(
                 dll_source_path.display()
             ),
         )
-        .with_hint("Re-download the verified Windows PHP extension DLL from the official release catalog.")
+        .with_hint(
+            "Re-download the verified Windows PHP extension DLL from the official release catalog.",
+        )
         .with_detail("expected", Value::String(expected_sha))
         .with_detail("actual", Value::String(actual_sha)));
     }
@@ -937,7 +943,8 @@ pub fn toggle_php_extension(
         "[PHP]\r\nextension_dir = \"ext\"\r\n".to_string()
     };
 
-    let updated_ini = toggle_php_extension_in_ini(&current_ini, &ext.dll_name, ext.is_zend, enable)?;
+    let updated_ini =
+        toggle_php_extension_in_ini(&current_ini, &ext.dll_name, ext.is_zend, enable)?;
     let saved = save_config_with_backup(&php_ini_path, &updated_ini, ConfigFormat::Ini)?;
 
     Ok(PhpExtensionToggleResult {
@@ -953,9 +960,8 @@ pub fn toggle_php_extension(
 }
 
 fn read_bounded_utf8(path: &Path, max_bytes: usize) -> MyEnvResult<String> {
-    let file = File::open(path).map_err(|e| {
-        MyEnvError::from_io(format!("Failed opening '{}'", path.display()), e)
-    })?;
+    let file = File::open(path)
+        .map_err(|e| MyEnvError::from_io(format!("Failed opening '{}'", path.display()), e))?;
     let mut buf = Vec::new();
     file.take((max_bytes as u64).saturating_add(1))
         .read_to_end(&mut buf)
@@ -1199,30 +1205,14 @@ extension_dir = \"ext\"\r\n\
         assert!(installed_path.is_file());
 
         // 4. Toggle xdebug & mbstring ON -> lossless php.ini update + .bak created
-        let res_xd = toggle_php_extension(
-            &php_dir,
-            "8.4.5",
-            "xdebug",
-            true,
-            None,
-            None,
-            "x64",
-        )
-        .unwrap();
+        let res_xd =
+            toggle_php_extension(&php_dir, "8.4.5", "xdebug", true, None, None, "x64").unwrap();
         assert!(res_xd.enabled);
         assert!(res_xd.is_zend);
         assert!(res_xd.backup_path.is_some());
 
-        let res_mb = toggle_php_extension(
-            &php_dir,
-            "8.4.5",
-            "mbstring",
-            true,
-            None,
-            None,
-            "x64",
-        )
-        .unwrap();
+        let res_mb =
+            toggle_php_extension(&php_dir, "8.4.5", "mbstring", true, None, None, "x64").unwrap();
         assert!(res_mb.enabled);
 
         let catalog_after = list_php_extensions(&php_dir, "8.4.5", None, None, "x64").unwrap();
@@ -1279,13 +1269,21 @@ extension_dir = \"ext\"\r\n\
         )
         .unwrap_err();
         assert_eq!(err_ts_vs_nts.code, ErrorCode::ErrConfigSyntaxInvalid);
-        assert!(err_ts_vs_nts.message.contains("Thread Safety override mismatch"));
+        assert!(err_ts_vs_nts
+            .message
+            .contains("Thread Safety override mismatch"));
         assert!(!php_ts_dir.join("ext").join("php_redis.dll").exists());
 
         assert_eq!(
-            list_php_extensions(&php_ts_dir, "8.4.5", Some(PhpThreadSafety::Nts), None, "x64")
-                .unwrap_err()
-                .code,
+            list_php_extensions(
+                &php_ts_dir,
+                "8.4.5",
+                Some(PhpThreadSafety::Nts),
+                None,
+                "x64"
+            )
+            .unwrap_err()
+            .code,
             ErrorCode::ErrConfigSyntaxInvalid
         );
         assert_eq!(

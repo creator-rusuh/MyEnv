@@ -164,7 +164,10 @@ impl ServiceManifest {
         if self.schema_version != 1 {
             return Err(MyEnvError::new(
                 ErrorCode::ErrConfigSyntaxInvalid,
-                format!("Unsupported service manifest schemaVersion {}", self.schema_version),
+                format!(
+                    "Unsupported service manifest schemaVersion {}",
+                    self.schema_version
+                ),
             ));
         }
 
@@ -337,9 +340,16 @@ mod tests {
 
         // Category breakdown: 7 (4 web + 3 network) + 10 lang + 6 db + 7 cache/search/mail + 3 local_ai = 33
         let count_cat = |cat: ServiceCategory| {
-            manifest.services.iter().filter(|s| s.category == cat).count()
+            manifest
+                .services
+                .iter()
+                .filter(|s| s.category == cat)
+                .count()
         };
-        assert_eq!(count_cat(ServiceCategory::WebServer) + count_cat(ServiceCategory::Network), 7);
+        assert_eq!(
+            count_cat(ServiceCategory::WebServer) + count_cat(ServiceCategory::Network),
+            7
+        );
         assert_eq!(count_cat(ServiceCategory::LanguageRuntime), 10);
         assert_eq!(count_cat(ServiceCategory::Database), 6);
         assert_eq!(

@@ -54,7 +54,9 @@ pub fn validate_policy_update(policy: &McpToolPolicy) -> MyEnvResult<()> {
                 policy.tool_name
             ),
         )
-        .with_hint("Destructive tools require explicit per-call confirmation ('confirm') or 'disabled'.")
+        .with_hint(
+            "Destructive tools require explicit per-call confirmation ('confirm') or 'disabled'.",
+        )
         .with_detail("tool_name", Value::String(policy.tool_name.clone())));
     }
     Ok(())

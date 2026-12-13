@@ -131,7 +131,10 @@ pub fn verify_signature(secret: &SharedSecret, req: &SignedRpcRequest) -> MyEnvR
     if req.protocol_version != PROTOCOL_VERSION {
         return Err(MyEnvError::new(
             ErrorCode::ErrHelperRequired,
-            format!("Unsupported helper RPC protocol version {}", req.protocol_version),
+            format!(
+                "Unsupported helper RPC protocol version {}",
+                req.protocol_version
+            ),
         ));
     }
 
@@ -167,9 +170,7 @@ fn validate_nonce_format(nonce_hex: &str) -> MyEnvResult<()> {
     if nonce_hex.len() != NONCE_HEX_LEN || hex::decode(nonce_hex).is_err() {
         return Err(MyEnvError::new(
             ErrorCode::ErrHelperRequired,
-            format!(
-                "Helper RPC nonce must be a 128-bit ({NONCE_HEX_LEN}-char) hex string"
-            ),
+            format!("Helper RPC nonce must be a 128-bit ({NONCE_HEX_LEN}-char) hex string"),
         ));
     }
     Ok(())
@@ -275,7 +276,8 @@ impl RequestAuthenticator {
         verify_signature(&self.secret, req)?;
 
         // 4. Sliding nonce replay cache
-        self.replay_cache.check_and_record(&req.nonce_hex, now_utc)?;
+        self.replay_cache
+            .check_and_record(&req.nonce_hex, now_utc)?;
 
         Ok(())
     }
@@ -312,8 +314,14 @@ mod tests {
         let sid = "S-1-5-21-1001-2002-3003-1001";
         let now = 1_765_000_000i64;
 
-        let mut req =
-            sign_request(&secret, now, generate_nonce_128(), sid, HelperRpcCommand::Ping).unwrap();
+        let mut req = sign_request(
+            &secret,
+            now,
+            generate_nonce_128(),
+            sid,
+            HelperRpcCommand::Ping,
+        )
+        .unwrap();
         assert!(verify_signature(&wrong_secret, &req).is_err());
 
         // Tamper command payload after signing
@@ -349,8 +357,14 @@ mod tests {
         let other_sid = "S-1-5-21-9999-9999-9999-1002";
         let now = 1_765_000_000i64;
 
-        let req =
-            sign_request(&secret, now, generate_nonce_128(), sid, HelperRpcCommand::Ping).unwrap();
+        let req = sign_request(
+            &secret,
+            now,
+            generate_nonce_128(),
+            sid,
+            HelperRpcCommand::Ping,
+        )
+        .unwrap();
         let mut auth = RequestAuthenticator::new(secret, sid);
         let err = auth.authenticate(&req, other_sid, now).unwrap_err();
         assert_eq!(err.code, ErrorCode::ErrHelperRequired);

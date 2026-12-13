@@ -100,7 +100,10 @@ impl fmt::Debug for SaveProxyConfigRequest {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("SaveProxyConfigRequest")
             .field("http_proxy_url", &redact_proxy_url(&self.http_proxy_url))
-            .field("socks5_proxy_url", &redact_proxy_url(&self.socks5_proxy_url))
+            .field(
+                "socks5_proxy_url",
+                &redact_proxy_url(&self.socks5_proxy_url),
+            )
             .field("no_proxy", &self.no_proxy)
             .field("proxy_auth_enabled", &self.proxy_auth_enabled)
             .field("username", &self.username)
@@ -404,11 +407,7 @@ pub fn redact_proxy_url(raw: &str) -> String {
 
 /// Validates a proxy URL (`http://`, `https://`, `socks5://`, `socks5h://`) and strictly blocks
 /// embedded credentials (`user:pass@`), whitespace, quotes, and shell metacharacters.
-pub fn validate_proxy_url(
-    raw: &str,
-    allow_http: bool,
-    allow_socks5: bool,
-) -> MyEnvResult<String> {
+pub fn validate_proxy_url(raw: &str, allow_http: bool, allow_socks5: bool) -> MyEnvResult<String> {
     let trimmed = raw.trim();
     if trimmed.is_empty() {
         return Ok(String::new());
@@ -586,7 +585,10 @@ fn validate_proxy_username(username: &str) -> MyEnvResult<String> {
     }
     if trimmed.chars().any(|c| {
         c.is_control()
-            || matches!(c, '@' | ':' | '/' | '\\' | '"' | '\'' | '`' | '$' | ';' | '|' | '&')
+            || matches!(
+                c,
+                '@' | ':' | '/' | '\\' | '"' | '\'' | '`' | '$' | ';' | '|' | '&'
+            )
     }) {
         return Err(MyEnvError::new(
             ErrorCode::ErrConfigSyntaxInvalid,
@@ -712,7 +714,10 @@ pub fn load_proxy_credentials(data_dir: &Path) -> MyEnvResult<Option<ProxyCreden
 
     let ciphertext = fs::read(&secret_path).map_err(|e| {
         MyEnvError::from_io(
-            format!("Failed reading DPAPI proxy secret {}", secret_path.display()),
+            format!(
+                "Failed reading DPAPI proxy secret {}",
+                secret_path.display()
+            ),
             e,
         )
     })?;
@@ -733,7 +738,10 @@ pub fn load_proxy_config_view(data_dir: &Path) -> MyEnvResult<ProxyConfigView> {
         validate_local_path_no_reparse(&meta_path)?;
         let raw = fs::read_to_string(&meta_path).map_err(|e| {
             MyEnvError::from_io(
-                format!("Failed reading proxy config metadata {}", meta_path.display()),
+                format!(
+                    "Failed reading proxy config metadata {}",
+                    meta_path.display()
+                ),
                 e,
             )
         })?;
@@ -822,7 +830,10 @@ pub fn save_proxy_config(
         if secret_path.is_file() {
             fs::remove_file(&secret_path).map_err(|e| {
                 MyEnvError::from_io(
-                    format!("Failed clearing DPAPI proxy secret {}", secret_path.display()),
+                    format!(
+                        "Failed clearing DPAPI proxy secret {}",
+                        secret_path.display()
+                    ),
                     e,
                 )
             })?;
@@ -859,20 +870,20 @@ pub fn save_proxy_config(
         // Preserve existing DPAPI password; if username was updated, re-encrypt under DPAPI.
         let existing = load_proxy_credentials(data_dir)?;
         if let Some(mut creds) = existing {
-            let final_user = if !requested_username.is_empty() && requested_username != creds.username
-            {
-                creds.username = requested_username.clone();
-                let mut serialized = serde_json::to_vec(&creds)?;
-                let protected = protect_user_bytes(&serialized, DPAPI_PROXY_AUTH_ENTROPY);
-                zeroize_slice(&mut serialized);
-                let ciphertext = protected?;
-                write_bytes_atomic(&secret_path, &ciphertext)?;
-                requested_username
-            } else if !requested_username.is_empty() {
-                requested_username
-            } else {
-                creds.username.clone()
-            };
+            let final_user =
+                if !requested_username.is_empty() && requested_username != creds.username {
+                    creds.username = requested_username.clone();
+                    let mut serialized = serde_json::to_vec(&creds)?;
+                    let protected = protect_user_bytes(&serialized, DPAPI_PROXY_AUTH_ENTROPY);
+                    zeroize_slice(&mut serialized);
+                    let ciphertext = protected?;
+                    write_bytes_atomic(&secret_path, &ciphertext)?;
+                    requested_username
+                } else if !requested_username.is_empty() {
+                    requested_username
+                } else {
+                    creds.username.clone()
+                };
             (final_user, true)
         } else {
             (requested_username, false)
@@ -1074,7 +1085,10 @@ fn write_bytes_atomic(path: &Path, bytes: &[u8]) -> MyEnvResult<()> {
     let parent = path.parent().ok_or_else(|| {
         MyEnvError::new(
             ErrorCode::ErrPathOutsideAllowlist,
-            format!("Secret target path has no parent directory: {}", path.display()),
+            format!(
+                "Secret target path has no parent directory: {}",
+                path.display()
+            ),
         )
     })?;
     fs::create_dir_all(parent).map_err(|e| {
@@ -1140,7 +1154,8 @@ mod tests {
 
     #[test]
     fn dpapi_proxy_credentials_roundtrip_preserves_password_and_never_leaks_plaintext() {
-        let dir = TempDirGuard(env::temp_dir().join(format!("myenv-proxy-dpapi-{}", new_uuid_v4())));
+        let dir =
+            TempDirGuard(env::temp_dir().join(format!("myenv-proxy-dpapi-{}", new_uuid_v4())));
         fs::create_dir_all(&dir.0).unwrap();
 
         let req = SaveProxyConfigRequest {
@@ -1164,7 +1179,9 @@ mod tests {
 
         // PowerShell snippet MUST use <YOUR_PROXY_PASSWORD> placeholder and NEVER plaintext password
         assert!(view.powershell_snippet.contains(PROXY_PASSWORD_PLACEHOLDER));
-        assert!(!view.powershell_snippet.contains("UltraSecretProxyPass!2026"));
+        assert!(!view
+            .powershell_snippet
+            .contains("UltraSecretProxyPass!2026"));
         assert!(view
             .powershell_snippet
             .contains("http://corp-dev:<YOUR_PROXY_PASSWORD>@proxy.corp.local:8080"));
@@ -1262,7 +1279,8 @@ mod tests {
 
     #[test]
     fn dpapi_tunnel_token_roundtrip_domain_separation_and_slug_validation() {
-        let dir = TempDirGuard(env::temp_dir().join(format!("myenv-tunnel-dpapi-{}", new_uuid_v4())));
+        let dir =
+            TempDirGuard(env::temp_dir().join(format!("myenv-tunnel-dpapi-{}", new_uuid_v4())));
         fs::create_dir_all(&dir.0).unwrap();
 
         let token = "eyJhIjoiMTIzNDU2Nzg5MCIsInQiOiJhYmNkZWYtMTIzNCIsInMiOiJzZWNyZXQtdG9rZW4ifQ==";
@@ -1270,9 +1288,12 @@ mod tests {
         assert_eq!(info.profile_name, "staging_api-1");
         assert!(info.stored_via_dpapi);
 
-        let disk_bytes = fs::read(tunnel_token_secret_path(&dir.0, "staging_api-1").unwrap()).unwrap();
+        let disk_bytes =
+            fs::read(tunnel_token_secret_path(&dir.0, "staging_api-1").unwrap()).unwrap();
         assert!(
-            !disk_bytes.windows(token.len()).any(|w| w == token.as_bytes()),
+            !disk_bytes
+                .windows(token.len())
+                .any(|w| w == token.as_bytes()),
             "DPAPI tunnel blob must not contain plaintext token"
         );
 
@@ -1287,7 +1308,15 @@ mod tests {
         assert_eq!(profiles[0].profile_name, "staging_api-1");
 
         // Invalid profile slugs rejected
-        for bad_slug in ["", "../evil", "a/b", "my profile", "CON", "a.b", &"x".repeat(65)] {
+        for bad_slug in [
+            "",
+            "../evil",
+            "a/b",
+            "my profile",
+            "CON",
+            "a.b",
+            &"x".repeat(65),
+        ] {
             assert_eq!(
                 validate_tunnel_profile_name(bad_slug).unwrap_err().code,
                 ErrorCode::ErrConfigSyntaxInvalid,

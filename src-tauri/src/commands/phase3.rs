@@ -4,9 +4,7 @@ use crate::tray::{
 };
 use crate::AppState;
 use myenv_core::config::{Settings, TrayStyle};
-use myenv_core::env_file::{
-    read_env_masked, save_env_entries, SaveEnvEntryInput, SiteEnvDocument,
-};
+use myenv_core::env_file::{read_env_masked, save_env_entries, SaveEnvEntryInput, SiteEnvDocument};
 use myenv_core::environment::{
     get_toolchains, inspect_shell_hooks, install_shell_hook, list_allowlist, list_path_entries,
     remove_allowlist_dir, save_user_path, trust_project_dir, uninstall_shell_hook,
@@ -179,7 +177,13 @@ pub struct DashboardActionResult {
 // ---------------------------------------------------------------------------
 
 fn default_vhost_engine_from_settings(settings: &Settings) -> VhostEngine {
-    match settings.web.default_server.trim().to_ascii_lowercase().as_str() {
+    match settings
+        .web
+        .default_server
+        .trim()
+        .to_ascii_lowercase()
+        .as_str()
+    {
         "apache" => VhostEngine::Apache,
         "caddy" => VhostEngine::Caddy,
         _ => VhostEngine::Nginx,
@@ -327,13 +331,8 @@ pub(crate) fn exec_sites_create(
         .lock()
         .map_err(|_| MyEnvError::internal("SQLite database mutex poisoned"))?;
 
-    let mut result = SiteOrchestrator::create_site(
-        &db,
-        &paths.data_dir,
-        &state.ssl_manager,
-        engine,
-        &request,
-    )?;
+    let mut result =
+        SiteOrchestrator::create_site(&db, &paths.data_dir, &state.ssl_manager, engine, &request)?;
 
     if let (Some(db_choice), Some(db_name)) = (
         request.db_engine,
@@ -387,7 +386,12 @@ pub(crate) fn exec_sites_delete(state: &AppState, site_id: String) -> MyEnvResul
         .process_supervisor
         .lock()
         .map_err(|_| MyEnvError::internal("Process supervisor mutex poisoned"))?;
-    SiteOrchestrator::delete_site(&db, &state.resolved_paths.data_dir, &mut supervisor, &site_id)
+    SiteOrchestrator::delete_site(
+        &db,
+        &state.resolved_paths.data_dir,
+        &mut supervisor,
+        &site_id,
+    )
 }
 
 pub(crate) fn exec_sites_park_dir(
@@ -438,14 +442,14 @@ pub(crate) fn exec_sites_unpark_dir(state: &AppState, directory: String) -> MyEn
         .lock()
         .map_err(|_| MyEnvError::internal("Process supervisor mutex poisoned"))?;
 
-    let removed =
-        SiteOrchestrator::unpark_dir(&db, &paths.data_dir, &mut supervisor, &dir_path)?;
+    let removed = SiteOrchestrator::unpark_dir(&db, &paths.data_dir, &mut supervisor, &dir_path)?;
 
     let norm_target = directory.trim().trim_end_matches(['\\', '/']);
     let before = settings.parked_dirs.len();
-    settings
-        .parked_dirs
-        .retain(|d| !d.trim_end_matches(['\\', '/']).eq_ignore_ascii_case(norm_target));
+    settings.parked_dirs.retain(|d| {
+        !d.trim_end_matches(['\\', '/'])
+            .eq_ignore_ascii_case(norm_target)
+    });
     if settings.parked_dirs.len() != before {
         let _ = settings.save_atomic(&paths.settings_file());
     }
@@ -864,7 +868,12 @@ pub(crate) fn exec_startup_groups_set_default(
         .process_supervisor
         .lock()
         .map_err(|_| MyEnvError::internal("Process supervisor mutex poisoned"))?;
-    StartupGroupManager::set_default_group(&db, &state.service_manager, Some(&mut supervisor), &group_id)
+    StartupGroupManager::set_default_group(
+        &db,
+        &state.service_manager,
+        Some(&mut supervisor),
+        &group_id,
+    )
 }
 
 pub(crate) fn exec_tray_get_state(state: &AppState) -> MyEnvResult<TrayStateSnapshot> {
@@ -1587,7 +1596,9 @@ fn run_dashboard_reapply_all(ctx: &BlockingPhase3Context) -> MyEnvResult<Dashboa
         action: DashboardActionKind::ReapplyAll,
         affected_sites,
         affected_services: 0,
-        message: format!("Reapplied VHost & SSL configurations for {affected_sites} active site(s)"),
+        message: format!(
+            "Reapplied VHost & SSL configurations for {affected_sites} active site(s)"
+        ),
         topology,
     })
 }
@@ -1699,7 +1710,10 @@ fn run_dashboard_stop_all(ctx: &BlockingPhase3Context) -> MyEnvResult<DashboardA
         // 1. Gracefully stop each running managed service via ServiceManager so dynamic
         //    GlobalPortRegistry allocations (e.g. PHP FastCGI/Xdebug pools) are cleanly released.
         let mut seen_services: HashSet<(String, Option<String>)> = HashSet::new();
-        for proc_info in active.iter().filter(|p| p.running && !p.id.starts_with("site:")) {
+        for proc_info in active
+            .iter()
+            .filter(|p| p.running && !p.id.starts_with("site:"))
+        {
             if let Some((svc_id, ver_opt)) = parse_managed_service_id_and_version(&proc_info.id) {
                 if seen_services.insert((svc_id.clone(), ver_opt.clone())) {
                     let _ = ctx.service_manager.stop_service(
@@ -1781,10 +1795,7 @@ pub fn sites_delete(state: State<'_, AppState>, site_id: String) -> MyEnvResult<
 }
 
 #[tauri::command]
-pub fn sites_park_dir(
-    state: State<'_, AppState>,
-    directory: String,
-) -> MyEnvResult<ParkDirResult> {
+pub fn sites_park_dir(state: State<'_, AppState>, directory: String) -> MyEnvResult<ParkDirResult> {
     exec_sites_park_dir(&state, directory)
 }
 

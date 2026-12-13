@@ -82,7 +82,9 @@ mod win {
                 let err = unsafe { GetLastError() };
                 return Err(MyEnvError::new(
                     ErrorCode::ErrProcessStartFailed,
-                    format!("Win32 SetInformationJobObject(KILL_ON_JOB_CLOSE) failed (error {err})"),
+                    format!(
+                        "Win32 SetInformationJobObject(KILL_ON_JOB_CLOSE) failed (error {err})"
+                    ),
                 )
                 .with_detail("win32_error", Value::from(err)));
             }
@@ -146,7 +148,8 @@ mod win {
             dwHighDateTime: 0,
         };
         // SAFETY: `handle` belongs to a live `Child` owned by `ProcessSupervisor`.
-        let ok = unsafe { GetProcessTimes(handle, &mut creation, &mut exit, &mut kernel, &mut user) };
+        let ok =
+            unsafe { GetProcessTimes(handle, &mut creation, &mut exit, &mut kernel, &mut user) };
         if ok != 0 {
             filetime_to_100ns(kernel).saturating_add(filetime_to_100ns(user))
         } else {
@@ -360,7 +363,10 @@ impl ProcessSupervisor {
             let current_cpu_100ns = win::query_child_cpu_time_100ns(&proc.child);
             let memory_bytes = win::query_child_memory_bytes(&proc.child);
 
-            let wall_100ns = now.saturating_duration_since(proc.last_sample_at).as_nanos() / 100;
+            let wall_100ns = now
+                .saturating_duration_since(proc.last_sample_at)
+                .as_nanos()
+                / 100;
             let cpu_delta_100ns = current_cpu_100ns.saturating_sub(proc.last_cpu_time_100ns);
             let logical_cpus = std::thread::available_parallelism()
                 .map(|n| n.get())
@@ -408,7 +414,10 @@ impl ProcessSupervisor {
             if let Err(err) = proc.child.kill() {
                 if err.kind() != std::io::ErrorKind::InvalidInput {
                     return Err(MyEnvError::from_io(
-                        format!("Failed stopping supervised process '{id}' (PID {})", proc.pid),
+                        format!(
+                            "Failed stopping supervised process '{id}' (PID {})",
+                            proc.pid
+                        ),
                         err,
                     ));
                 }
@@ -505,7 +514,10 @@ mod tests {
         assert_eq!(listed[0].pid, spawned.pid);
 
         let pid = spawned.pid;
-        assert!(is_pid_running(pid), "PID {pid} should be active before drop");
+        assert!(
+            is_pid_running(pid),
+            "PID {pid} should be active before drop"
+        );
 
         // Drop supervisor WITHOUT calling stop_managed -> Win32 KILL_ON_JOB_CLOSE must terminate child!
         drop(supervisor);

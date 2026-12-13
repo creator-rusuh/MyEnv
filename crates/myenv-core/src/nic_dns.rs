@@ -53,12 +53,18 @@ pub fn save_dns_snapshot(path: &Path, snapshot: &NicDnsSnapshot) -> MyEnvResult<
     let parent = path.parent().ok_or_else(|| {
         MyEnvError::new(
             ErrorCode::ErrConfigSyntaxInvalid,
-            format!("DNS snapshot path has no parent directory: {}", path.display()),
+            format!(
+                "DNS snapshot path has no parent directory: {}",
+                path.display()
+            ),
         )
     })?;
     fs::create_dir_all(parent).map_err(|e| {
         MyEnvError::from_io(
-            format!("Failed creating DNS snapshot directory {}", parent.display()),
+            format!(
+                "Failed creating DNS snapshot directory {}",
+                parent.display()
+            ),
             e,
         )
     })?;
@@ -90,7 +96,10 @@ pub fn save_dns_snapshot(path: &Path, snapshot: &NicDnsSnapshot) -> MyEnvResult<
     if let Err(rename_err) = fs::rename(&tmp_path, path) {
         let _ = fs::remove_file(&tmp_path);
         return Err(MyEnvError::from_io(
-            format!("Failed atomically replacing DNS snapshot {}", path.display()),
+            format!(
+                "Failed atomically replacing DNS snapshot {}",
+                path.display()
+            ),
             rename_err,
         ));
     }
@@ -118,7 +127,10 @@ pub fn clear_dns_snapshot(path: &Path) -> MyEnvResult<bool> {
         return Ok(false);
     }
     fs::remove_file(path).map_err(|e| {
-        MyEnvError::from_io(format!("Failed removing DNS snapshot {}", path.display()), e)
+        MyEnvError::from_io(
+            format!("Failed removing DNS snapshot {}", path.display()),
+            e,
+        )
     })?;
     Ok(true)
 }
@@ -267,9 +279,8 @@ mod tests {
 
     #[test]
     fn dns_snapshot_atomic_save_load_overwrite_and_clear() {
-        let dir = TempDirGuard(
-            env::temp_dir().join(format!("myenv-nic-dns-test-{}", new_uuid_v4())),
-        );
+        let dir =
+            TempDirGuard(env::temp_dir().join(format!("myenv-nic-dns-test-{}", new_uuid_v4())));
         let snap_path = dir.0.join("nic-dns-snapshot.json");
 
         // Missing snapshot loads cleanly as None and clear returns false

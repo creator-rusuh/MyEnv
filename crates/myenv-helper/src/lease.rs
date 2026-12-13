@@ -245,11 +245,17 @@ mod tests {
         let first_id = first.lease_id().to_string();
 
         let second = queue.enqueue_or_acquire("site-2", "install_root_ca", t0 + 1);
-        assert!(matches!(second, LeaseAcquireOutcome::Queued { position: 1, .. }));
+        assert!(matches!(
+            second,
+            LeaseAcquireOutcome::Queued { position: 1, .. }
+        ));
         let second_id = second.lease_id().to_string();
 
         let third = queue.enqueue_or_acquire("site-3", "flush_dns", t0 + 2);
-        assert!(matches!(third, LeaseAcquireOutcome::Queued { position: 2, .. }));
+        assert!(matches!(
+            third,
+            LeaseAcquireOutcome::Queued { position: 2, .. }
+        ));
         let third_id = third.lease_id().to_string();
 
         let snap = queue.snapshot_status();
@@ -268,7 +274,10 @@ mod tests {
         assert_eq!(promoted_second.lease_id, second_id);
         assert_eq!(promoted_second.requester_id, "site-2");
         assert_eq!(promoted_second.acquired_at_utc, t0 + 5);
-        assert_eq!(promoted_second.expires_at_utc, t0 + 5 + DEFAULT_LEASE_TTL_SECS);
+        assert_eq!(
+            promoted_second.expires_at_utc,
+            t0 + 5 + DEFAULT_LEASE_TTL_SECS
+        );
 
         let snap2 = queue.snapshot_status();
         assert_eq!(snap2.queued_count, 1);
@@ -318,7 +327,9 @@ mod tests {
         assert_eq!(expired, vec![id1, id_stale]);
 
         let status = queue.snapshot_status();
-        let active = status.active_lease.expect("fresh waiter should be promoted");
+        let active = status
+            .active_lease
+            .expect("fresh waiter should be promoted");
         assert_eq!(active.lease_id, id_fresh);
         assert_eq!(active.requester_id, "req-fresh");
         assert_eq!(active.acquired_at_utc, t0 + 40);

@@ -159,10 +159,7 @@ pub fn resolve_data_dir(
         let bootstrap_path = default_app_dir.join(BOOTSTRAP_CONFIG_FILE);
         if bootstrap_path.is_file() {
             let raw = fs::read_to_string(&bootstrap_path).map_err(|e| {
-                MyEnvError::from_io(
-                    format!("Failed reading {}", bootstrap_path.display()),
-                    e,
-                )
+                MyEnvError::from_io(format!("Failed reading {}", bootstrap_path.display()), e)
             })?;
             let bootstrap: BootstrapConfig = serde_json::from_str(&raw)?;
             ResolvedDataDir {
@@ -427,7 +424,9 @@ pub fn validate_local_path_no_reparse(path: &Path) -> MyEnvResult<()> {
         if segment == "." || segment == ".." {
             return Err(MyEnvError::new(
                 ErrorCode::ErrPathOutsideAllowlist,
-                format!("Relative dot segment ('{segment}') is strictly forbidden in path: '{raw}'"),
+                format!(
+                    "Relative dot segment ('{segment}') is strictly forbidden in path: '{raw}'"
+                ),
             ));
         }
         if !segment.is_empty() && (segment.ends_with('.') || segment.ends_with(' ')) {
@@ -479,7 +478,9 @@ pub fn validate_local_path_no_reparse(path: &Path) -> MyEnvResult<()> {
         if !has_prefix || !has_root_dir {
             return Err(MyEnvError::new(
                 ErrorCode::ErrPathOutsideAllowlist,
-                format!("Local path security check requires an absolute drive-letter path, got '{raw}'"),
+                format!(
+                    "Local path security check requires an absolute drive-letter path, got '{raw}'"
+                ),
             ));
         }
     }

@@ -140,7 +140,13 @@ pub(crate) async fn exec_services_control_custom_module(
         let mut supervisor = sup_arc
             .lock()
             .map_err(|_| MyEnvError::internal("Process supervisor mutex poisoned"))?;
-        control_custom_module(&db, &mut port_registry, &mut supervisor, &module_id, &action)
+        control_custom_module(
+            &db,
+            &mut port_registry,
+            &mut supervisor,
+            &module_id,
+            &action,
+        )
     })
     .await
     .map_err(|e| MyEnvError::internal(format!("Custom module control task join failure: {e}")))?
@@ -355,9 +361,7 @@ pub(crate) async fn exec_services_embedded_ftp_control(
 // Domain B — Cloudflared Tunnels & Print-Safe QR (8)
 // ============================================================================
 
-pub(crate) fn exec_network_list_tunnels(
-    state: &AppState,
-) -> MyEnvResult<Vec<TunnelSessionRecord>> {
+pub(crate) fn exec_network_list_tunnels(state: &AppState) -> MyEnvResult<Vec<TunnelSessionRecord>> {
     Ok(state.tunnel_manager.list_sessions())
 }
 
@@ -399,8 +403,7 @@ pub(crate) async fn exec_network_start_cloudflare_tunnel(
     state: &AppState,
     mut request: StartTunnelRequest,
 ) -> MyEnvResult<TunnelSessionRecord> {
-    let (site_root, site_domain) =
-        lookup_site_root_and_domain(state, request.site_id.as_deref())?;
+    let (site_root, site_domain) = lookup_site_root_and_domain(state, request.site_id.as_deref())?;
     if request.site_domain.is_none() {
         request.site_domain = site_domain;
     }
@@ -523,7 +526,10 @@ fn save_hosts_entries_blocking(
                 .and_then(|v| v.as_str())
                 .map(|s| s.eq_ignore_ascii_case("PermissionDenied"))
                 .unwrap_or(false)
-                || err.message.to_ascii_lowercase().contains("access is denied");
+                || err
+                    .message
+                    .to_ascii_lowercase()
+                    .contains("access is denied");
             if is_perm_denied {
                 Ok(HostsSaveResult {
                     applied: false,
@@ -605,9 +611,9 @@ fn flush_dns_blocking() -> MyEnvResult<FlushDnsResult> {
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
 
-    let output = std_cmd.output().map_err(|e| {
-        MyEnvError::from_io("Failed executing ipconfig.exe /flushdns", e)
-    })?;
+    let output = std_cmd
+        .output()
+        .map_err(|e| MyEnvError::from_io("Failed executing ipconfig.exe /flushdns", e))?;
     let flushed = output.status.success();
     let stdout = String::from_utf8_lossy(&output.stdout).trim().to_string();
     let stderr = String::from_utf8_lossy(&output.stderr).trim().to_string();
@@ -618,7 +624,10 @@ fn flush_dns_blocking() -> MyEnvResult<FlushDnsResult> {
             stdout
         }
     } else if !stderr.is_empty() {
-        format!("DNS cache flush exited with status {}: {stderr}", output.status)
+        format!(
+            "DNS cache flush exited with status {}: {stderr}",
+            output.status
+        )
     } else {
         format!("DNS cache flush exited with status {}.", output.status)
     };
@@ -697,7 +706,10 @@ pub(crate) async fn exec_network_toggle_local_dns(
             }
         }
 
-        let res = state.embedded_dns.start(&eff_tld, eff_port, true, None).await;
+        let res = state
+            .embedded_dns
+            .start(&eff_tld, eff_port, true, None)
+            .await;
         match res {
             Ok(status) => {
                 let db = state
@@ -773,7 +785,11 @@ fn validate_latency_target_url(raw: Option<String>) -> MyEnvResult<String> {
         .filter(|s| !s.is_empty())
         .unwrap_or(DEFAULT_PROXY_LATENCY_TARGET);
 
-    if candidate.len() > 512 || candidate.chars().any(|c| c.is_control() || c.is_whitespace()) {
+    if candidate.len() > 512
+        || candidate
+            .chars()
+            .any(|c| c.is_control() || c.is_whitespace())
+    {
         return Err(MyEnvError::new(
             ErrorCode::ErrConfigSyntaxInvalid,
             "Invalid proxy latency test target URL",
@@ -797,7 +813,10 @@ fn validate_latency_target_url(raw: Option<String>) -> MyEnvResult<String> {
         .host_str()
         .map(str::to_ascii_lowercase)
         .unwrap_or_default();
-    let is_loopback = matches!(host_lower.as_str(), "127.0.0.1" | "localhost" | "[::1]" | "::1");
+    let is_loopback = matches!(
+        host_lower.as_str(),
+        "127.0.0.1" | "localhost" | "[::1]" | "::1"
+    );
     let scheme_allowed = match parsed.scheme() {
         "https" => true,
         "http" => is_loopback,
@@ -968,7 +987,9 @@ pub(crate) async fn exec_network_reissue_site_certs(
     let certs_dir_list = certs_dir.clone();
     let certs = tokio::task::spawn_blocking(move || list_site_certs(&certs_dir_list))
         .await
-        .map_err(|e| MyEnvError::internal(format!("Site cert inventory task join failure: {e}")))??;
+        .map_err(|e| {
+            MyEnvError::internal(format!("Site cert inventory task join failure: {e}"))
+        })??;
 
     let message = if target_domains.is_empty() {
         "No site domains found to renew.".to_string()
@@ -1172,9 +1193,7 @@ pub async fn services_embedded_http_control(
 }
 
 #[tauri::command]
-pub fn services_embedded_ftp_status(
-    state: State<'_, AppState>,
-) -> MyEnvResult<EmbeddedFtpStatus> {
+pub fn services_embedded_ftp_status(state: State<'_, AppState>) -> MyEnvResult<EmbeddedFtpStatus> {
     exec_services_embedded_ftp_status(&state)
 }
 
@@ -1190,9 +1209,7 @@ pub async fn services_embedded_ftp_control(
 }
 
 #[tauri::command]
-pub fn network_list_tunnels(
-    state: State<'_, AppState>,
-) -> MyEnvResult<Vec<TunnelSessionRecord>> {
+pub fn network_list_tunnels(state: State<'_, AppState>) -> MyEnvResult<Vec<TunnelSessionRecord>> {
     exec_network_list_tunnels(&state)
 }
 
@@ -1275,9 +1292,7 @@ pub fn network_save_tunnel_token(
 }
 
 #[tauri::command]
-pub async fn network_save_hosts_entries(
-    request: SaveHostsRequest,
-) -> MyEnvResult<HostsSaveResult> {
+pub async fn network_save_hosts_entries(request: SaveHostsRequest) -> MyEnvResult<HostsSaveResult> {
     exec_network_save_hosts_entries(request).await
 }
 

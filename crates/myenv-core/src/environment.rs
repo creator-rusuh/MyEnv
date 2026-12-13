@@ -167,9 +167,8 @@ pub fn parse_myenv_file(project_dir: &Path) -> MyEnvResult<Option<MyEnvProjectFi
         return Ok(None);
     }
     validate_local_path_no_reparse(&file_path)?;
-    let raw = fs::read_to_string(&file_path).map_err(|e| {
-        MyEnvError::from_io(format!("Failed reading {}", file_path.display()), e)
-    })?;
+    let raw = fs::read_to_string(&file_path)
+        .map_err(|e| MyEnvError::from_io(format!("Failed reading {}", file_path.display()), e))?;
     let parsed: MyEnvProjectFile = serde_json::from_str(&raw)?;
     validate_myenv_project_file(&parsed)?;
     Ok(Some(parsed))
@@ -1026,7 +1025,9 @@ pub fn validate_and_join_user_path(entries: &[String]) -> MyEnvResult<String> {
         {
             return Err(MyEnvError::new(
                 ErrorCode::ErrConfigSyntaxInvalid,
-                format!("PATH entry '{trimmed}' contains forbidden separator or control characters"),
+                format!(
+                    "PATH entry '{trimmed}' contains forbidden separator or control characters"
+                ),
             ));
         }
         cleaned.push(trimmed.to_string());
@@ -1061,15 +1062,14 @@ pub fn save_user_path(data_dir: &Path, entries: &[String]) -> MyEnvResult<Window
 
 /// Inspects managed developer companion toolchains under `<DataDir>`.
 pub fn get_toolchains(data_dir: &Path) -> Vec<DevToolchainSummary> {
-    let composer_path = find_first_existing_file(&[
-        data_dir.join("tools").join("composer").join("composer.phar"),
-    ])
+    let composer_path = find_first_existing_file(&[data_dir
+        .join("tools")
+        .join("composer")
+        .join("composer.phar")])
     .or_else(|| find_file_in_php_versions(data_dir, "composer.phar"));
 
-    let pie_path = find_first_existing_file(&[
-        data_dir.join("tools").join("pie").join("pie.phar"),
-    ])
-    .or_else(|| find_file_in_php_versions(data_dir, "pie.phar"));
+    let pie_path = find_first_existing_file(&[data_dir.join("tools").join("pie").join("pie.phar")])
+        .or_else(|| find_file_in_php_versions(data_dir, "pie.phar"));
 
     let xdebug_dll = find_file_in_php_ext(data_dir, "php_xdebug.dll");
     let xdebug_enabled = xdebug_dll
@@ -1187,9 +1187,7 @@ mod win_reg {
     use std::ffi::OsStr;
     use std::os::windows::ffi::OsStrExt;
     use std::ptr;
-    use windows_sys::Win32::Foundation::{
-        ERROR_FILE_NOT_FOUND, ERROR_SUCCESS, LPARAM, WPARAM,
-    };
+    use windows_sys::Win32::Foundation::{ERROR_FILE_NOT_FOUND, ERROR_SUCCESS, LPARAM, WPARAM};
     use windows_sys::Win32::System::Registry::{
         RegCloseKey, RegCreateKeyExW, RegOpenKeyExW, RegQueryValueExW, RegSetValueExW, HKEY,
         HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE, KEY_READ, KEY_SET_VALUE, REG_EXPAND_SZ,
@@ -1401,7 +1399,8 @@ mod win_reg {
     }
 
     pub fn set_current_user_ps_execution_policy(policy: &str) -> MyEnvResult<()> {
-        let subkey_w = to_wide_nul(r"SOFTWARE\Microsoft\PowerShell\1\ShellIds\Microsoft.PowerShell");
+        let subkey_w =
+            to_wide_nul(r"SOFTWARE\Microsoft\PowerShell\1\ShellIds\Microsoft.PowerShell");
         let value_w = to_wide_nul("ExecutionPolicy");
         let data_w = to_wide_nul(policy);
 
@@ -1505,8 +1504,14 @@ mod tests {
 
         let trusted = trust_project_dir(&data_dir, &project_a).unwrap();
         assert!(trusted.has_myenv_file);
-        assert_eq!(trusted.detected_env.get("php").map(String::as_str), Some("8.4.5"));
-        assert_eq!(trusted.detected_env.get("node").map(String::as_str), Some("22.14.0"));
+        assert_eq!(
+            trusted.detected_env.get("php").map(String::as_str),
+            Some("8.4.5")
+        );
+        assert_eq!(
+            trusted.detected_env.get("node").map(String::as_str),
+            Some("22.14.0")
+        );
 
         assert!(is_project_dir_allowed(&data_dir, &project_a).unwrap());
         assert!(is_project_dir_allowed(&data_dir, &project_a.join("subdir")).unwrap());
@@ -1629,7 +1634,9 @@ mod tests {
             "HTTPS_PROXY",
             "RUSTC_WRAPPER",
         ] {
-            let content = format!(r#"{{"allow":true,"env":{{"php":"8.4.5"}},"vars":{{"{bad_key}":"evil"}}}}"#);
+            let content = format!(
+                r#"{{"allow":true,"env":{{"php":"8.4.5"}},"vars":{{"{bad_key}":"evil"}}}}"#
+            );
             fs::write(project.join(".myenv"), content).unwrap();
             let err = parse_myenv_file(&project).unwrap_err();
             assert_eq!(

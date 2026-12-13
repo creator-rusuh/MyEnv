@@ -186,11 +186,8 @@ pub fn run_daemon_with_roots(
     reject_reparse_points_in_ancestry(&secret_path)?;
     let secret = load_dpapi_secret(&secret_path)?;
     let pipe_name = pipe_name_for_sid(&effective_sid);
-    let allowed_roots = AllowedRootsAcl::new(
-        hosts_path.clone(),
-        data_dir.to_path_buf(),
-        secret_dir,
-    );
+    let allowed_roots =
+        AllowedRootsAcl::new(hosts_path.clone(), data_dir.to_path_buf(), secret_dir);
     let execution = HelperExecutionConfig::new(
         hosts_path,
         allowed_roots,
@@ -288,11 +285,8 @@ pub fn run_oneshot_with_roots(
     let secret_path = locate_provisioned_secret(&secret_dir, data_dir)?;
     let secret = load_dpapi_secret(&secret_path)?;
 
-    let allowed_roots = AllowedRootsAcl::new(
-        hosts_path.clone(),
-        data_dir.to_path_buf(),
-        secret_dir,
-    );
+    let allowed_roots =
+        AllowedRootsAcl::new(hosts_path.clone(), data_dir.to_path_buf(), secret_dir);
     let execution = HelperExecutionConfig::new(
         hosts_path,
         allowed_roots,
@@ -378,7 +372,9 @@ fn check_and_record_oneshot_nonce(
     };
 
     // Prune expired entries past the 2 * MAX_TIMESTAMP_SKEW_SECS retention window.
-    journal.entries.retain(|entry| entry.expires_at_utc > now_utc);
+    journal
+        .entries
+        .retain(|entry| entry.expires_at_utc > now_utc);
 
     let normalized = nonce_hex.to_ascii_lowercase();
     if journal
@@ -454,8 +450,8 @@ fn locate_provisioned_secret(secret_dir: &Path, data_dir: &Path) -> MyEnvResult<
         return Ok(per_sid_path);
     }
 
-    let data_dir_secret = MyEnvPaths::new(data_dir.to_path_buf(), data_dir.to_path_buf())
-        .helper_secret_file();
+    let data_dir_secret =
+        MyEnvPaths::new(data_dir.to_path_buf(), data_dir.to_path_buf()).helper_secret_file();
     if data_dir_secret.is_file() {
         return Ok(data_dir_secret);
     }
@@ -505,8 +501,8 @@ mod tests {
         assert_eq!(resolve_daemon_target_sid(user_sid, None).unwrap(), user_sid);
 
         // Malformed --target-sid rejected
-        let bad = resolve_daemon_target_sid(user_sid, Some("S-1-5-21-bad)(A;;GA;;;WD"))
-            .unwrap_err();
+        let bad =
+            resolve_daemon_target_sid(user_sid, Some("S-1-5-21-bad)(A;;GA;;;WD")).unwrap_err();
         assert_eq!(bad.code, ErrorCode::ErrConfigSyntaxInvalid);
     }
 

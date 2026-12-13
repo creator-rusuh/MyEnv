@@ -347,10 +347,14 @@ fn ensure_root_ca_locked(certs_dir: &Path) -> MyEnvResult<RootCaInfo> {
     params.not_after = not_after;
 
     let key_pair = KeyPair::generate_for(&PKCS_ECDSA_P256_SHA256).map_err(|e| {
-        MyEnvError::internal(format!("Failed generating ECDSA P-256 Root CA keypair: {e}"))
+        MyEnvError::internal(format!(
+            "Failed generating ECDSA P-256 Root CA keypair: {e}"
+        ))
     })?;
     let cert = params.self_signed(&key_pair).map_err(|e| {
-        MyEnvError::internal(format!("Failed self-signing MyEnv Root CA certificate: {e}"))
+        MyEnvError::internal(format!(
+            "Failed self-signing MyEnv Root CA certificate: {e}"
+        ))
     })?;
 
     let cert_pem = cert.pem();
@@ -445,7 +449,9 @@ fn issue_site_cert_locked(
     let ca_key = KeyPair::from_pem(&ca_key_pem)
         .map_err(|e| MyEnvError::internal(format!("Failed parsing Root CA private key: {e}")))?;
     let ca_params = CertificateParams::from_ca_cert_pem(&ca_cert_pem).map_err(|e| {
-        MyEnvError::internal(format!("Failed parsing Root CA certificate parameters: {e}"))
+        MyEnvError::internal(format!(
+            "Failed parsing Root CA certificate parameters: {e}"
+        ))
     })?;
     let ca_cert = ca_params.self_signed(&ca_key).map_err(|e| {
         MyEnvError::internal(format!("Failed reconstructing Root CA issuer context: {e}"))
@@ -529,7 +535,10 @@ fn issue_site_cert_locked(
     let sites_dir = certs_dir.join("sites");
     fs::create_dir_all(&sites_dir).map_err(|e| {
         MyEnvError::from_io(
-            format!("Failed creating site certs directory {}", sites_dir.display()),
+            format!(
+                "Failed creating site certs directory {}",
+                sites_dir.display()
+            ),
             e,
         )
     })?;
@@ -598,10 +607,7 @@ fn build_combined_ca_bundle_locked(
         }
         validate_local_path_no_reparse(source)?;
         let raw = fs::read_to_string(source).map_err(|e| {
-            MyEnvError::from_io(
-                format!("Failed reading PEM source {}", source.display()),
-                e,
-            )
+            MyEnvError::from_io(format!("Failed reading PEM source {}", source.display()), e)
         })?;
         append_unique_cert_pems(&raw, &mut seen_fingerprints, &mut bundle_chunks)?;
     }
@@ -613,7 +619,8 @@ fn build_combined_ca_bundle_locked(
             e,
         )
     })?;
-    let root_added = append_unique_cert_pems(&root_raw, &mut seen_fingerprints, &mut bundle_chunks)?;
+    let root_added =
+        append_unique_cert_pems(&root_raw, &mut seen_fingerprints, &mut bundle_chunks)?;
     if root_added == 0 && bundle_chunks.is_empty() {
         return Err(MyEnvError::new(
             ErrorCode::ErrConfigSyntaxInvalid,
@@ -722,10 +729,7 @@ pub fn export_windows_system_root_cas_pem() -> MyEnvResult<Vec<u8>> {
             }
             // SAFETY: CryptoAPI guarantees `pbCertEncoded` points to `cbCertEncoded` DER bytes.
             let der = unsafe {
-                std::slice::from_raw_parts(
-                    cert_ref.pbCertEncoded,
-                    cert_ref.cbCertEncoded as usize,
-                )
+                std::slice::from_raw_parts(cert_ref.pbCertEncoded, cert_ref.cbCertEncoded as usize)
             };
             let Ok((_, parsed)) = x509_parser::parse_x509_certificate(der) else {
                 continue;
@@ -793,7 +797,10 @@ pub fn export_windows_system_root_cas_pem() -> MyEnvResult<Vec<u8>> {
         let p = Path::new(candidate);
         if p.is_file() {
             let bytes = fs::read(p).map_err(|e| {
-                MyEnvError::from_io(format!("Failed reading system CA bundle {}", p.display()), e)
+                MyEnvError::from_io(
+                    format!("Failed reading system CA bundle {}", p.display()),
+                    e,
+                )
             })?;
             if !bytes.is_empty() {
                 return Ok(bytes);
@@ -867,7 +874,10 @@ pub fn list_site_certs(certs_dir: &Path) -> MyEnvResult<Vec<SiteCertInventoryIte
     let now_ts = current_offset_datetime().unix_timestamp();
     let entries = fs::read_dir(&sites_dir).map_err(|e| {
         MyEnvError::from_io(
-            format!("Failed reading site certificates directory {}", sites_dir.display()),
+            format!(
+                "Failed reading site certificates directory {}",
+                sites_dir.display()
+            ),
             e,
         )
     })?;
@@ -955,13 +965,19 @@ fn parse_site_cert_inventory_item(
     let parsed_pem = pem::parse(&raw_pem).map_err(|e| {
         MyEnvError::new(
             ErrorCode::ErrConfigSyntaxInvalid,
-            format!("Malformed site certificate PEM '{}': {e}", cert_path.display()),
+            format!(
+                "Malformed site certificate PEM '{}': {e}",
+                cert_path.display()
+            ),
         )
     })?;
     if !parsed_pem.tag().eq_ignore_ascii_case("CERTIFICATE") {
         return Err(MyEnvError::new(
             ErrorCode::ErrConfigSyntaxInvalid,
-            format!("File '{}' is not a CERTIFICATE PEM block", cert_path.display()),
+            format!(
+                "File '{}' is not a CERTIFICATE PEM block",
+                cert_path.display()
+            ),
         ));
     }
 
@@ -969,7 +985,10 @@ fn parse_site_cert_inventory_item(
     let (_, x509) = x509_parser::parse_x509_certificate(der).map_err(|e| {
         MyEnvError::new(
             ErrorCode::ErrConfigSyntaxInvalid,
-            format!("Failed parsing site X.509 certificate '{}': {e}", cert_path.display()),
+            format!(
+                "Failed parsing site X.509 certificate '{}': {e}",
+                cert_path.display()
+            ),
         )
     })?;
 
@@ -1056,7 +1075,10 @@ pub fn export_root_ca_cert(certs_dir: &Path, dest_dir: &Path) -> MyEnvResult<Roo
 
     let raw_pem = fs::read_to_string(&source_path).map_err(|e| {
         MyEnvError::from_io(
-            format!("Failed reading Root CA certificate {}", source_path.display()),
+            format!(
+                "Failed reading Root CA certificate {}",
+                source_path.display()
+            ),
             e,
         )
     })?;
@@ -1088,7 +1110,10 @@ pub fn export_root_ca_cert(certs_dir: &Path, dest_dir: &Path) -> MyEnvResult<Roo
 
     fs::create_dir_all(dest_dir).map_err(|e| {
         MyEnvError::from_io(
-            format!("Failed creating Root CA export destination {}", dest_dir.display()),
+            format!(
+                "Failed creating Root CA export destination {}",
+                dest_dir.display()
+            ),
             e,
         )
     })?;
@@ -1280,11 +1305,12 @@ pub(crate) fn apply_owner_only_ntfs_dacl(path: &Path) -> MyEnvResult<()> {
         }
     }
 
-    let word_count = (required_bytes as usize).div_ceil(size_of::<usize>()).max(1);
+    let word_count = (required_bytes as usize)
+        .div_ceil(size_of::<usize>())
+        .max(1);
     let mut aligned_buf: Vec<usize> = vec![0; word_count];
-    let buf_len = u32::try_from(aligned_buf.len().saturating_mul(size_of::<usize>())).map_err(
-        |_| MyEnvError::internal("TokenUser buffer size overflowed u32"),
-    )?;
+    let buf_len = u32::try_from(aligned_buf.len().saturating_mul(size_of::<usize>()))
+        .map_err(|_| MyEnvError::internal("TokenUser buffer size overflowed u32"))?;
 
     // SAFETY: `aligned_buf` is pointer-aligned and at least `required_bytes` bytes long.
     let second_ok = unsafe {
@@ -1332,7 +1358,8 @@ pub(crate) fn apply_owner_only_ntfs_dacl(path: &Path) -> MyEnvResult<()> {
     while unsafe { *wide_sid_ptr.add(sid_len) } != 0 {
         sid_len += 1;
     }
-    let sid_str = String::from_utf16_lossy(unsafe { std::slice::from_raw_parts(wide_sid_ptr, sid_len) });
+    let sid_str =
+        String::from_utf16_lossy(unsafe { std::slice::from_raw_parts(wide_sid_ptr, sid_len) });
     if !sid_str.starts_with("S-1-")
         || !sid_str[4..]
             .bytes()
@@ -1469,8 +1496,7 @@ pub fn inspect_ca_trust_matrix(root_ca_path: &Path, data_dir: &Path) -> CaTrustM
 fn inspect_windows_root(expected_sha256: Option<&str>) -> CaRuntimeStatus {
     #[cfg(windows)]
     {
-        let (matched, store_label) =
-            check_windows_root_store(expected_sha256, ROOT_CA_COMMON_NAME);
+        let (matched, store_label) = check_windows_root_store(expected_sha256, ROOT_CA_COMMON_NAME);
         if matched && expected_sha256.is_some() {
             CaRuntimeStatus {
                 runtime: CaRuntimeId::WindowsRoot,
@@ -1652,7 +1678,9 @@ fn inspect_firefox_enterprise_roots(root_ca_path: &Path, windows_trusted: bool) 
         };
         CaRuntimeStatus {
             runtime: CaRuntimeId::FirefoxEnterpriseRoots,
-            display_name: CaRuntimeId::FirefoxEnterpriseRoots.display_name().to_string(),
+            display_name: CaRuntimeId::FirefoxEnterpriseRoots
+                .display_name()
+                .to_string(),
             state: CaTrustState::Trusted,
             detail: format!("ImportEnterpriseRoots enabled via {source}"),
             remediation_hint: None,
@@ -1660,10 +1688,13 @@ fn inspect_firefox_enterprise_roots(root_ca_path: &Path, windows_trusted: bool) 
     } else if enterprise_enabled {
         CaRuntimeStatus {
             runtime: CaRuntimeId::FirefoxEnterpriseRoots,
-            display_name: CaRuntimeId::FirefoxEnterpriseRoots.display_name().to_string(),
-            state: CaTrustState::NotTrusted,
-            detail: "Firefox ImportEnterpriseRoots policy is enabled, awaiting Windows Root CA trust"
+            display_name: CaRuntimeId::FirefoxEnterpriseRoots
+                .display_name()
                 .to_string(),
+            state: CaTrustState::NotTrusted,
+            detail:
+                "Firefox ImportEnterpriseRoots policy is enabled, awaiting Windows Root CA trust"
+                    .to_string(),
             remediation_hint: Some(
                 "Trust MyEnv Root CA in Windows Root Store so Firefox inherits it automatically."
                     .to_string(),
@@ -1672,7 +1703,9 @@ fn inspect_firefox_enterprise_roots(root_ca_path: &Path, windows_trusted: bool) 
     } else if !firefox_detected {
         CaRuntimeStatus {
             runtime: CaRuntimeId::FirefoxEnterpriseRoots,
-            display_name: CaRuntimeId::FirefoxEnterpriseRoots.display_name().to_string(),
+            display_name: CaRuntimeId::FirefoxEnterpriseRoots
+                .display_name()
+                .to_string(),
             state: CaTrustState::NotInstalled,
             detail: "Mozilla Firefox installation and Enterprise Roots policy were not detected"
                 .to_string(),
@@ -1792,11 +1825,7 @@ fn firefox_policies_json_enables_trust(raw_json: &str, root_ca_path: &Path) -> b
     let Some(certs) = val.get("policies").and_then(|p| p.get("Certificates")) else {
         return false;
     };
-    if certs
-        .get("ImportEnterpriseRoots")
-        .and_then(|v| v.as_bool())
-        == Some(true)
-    {
+    if certs.get("ImportEnterpriseRoots").and_then(|v| v.as_bool()) == Some(true) {
         return true;
     }
     if let Some(install_list) = certs.get("Install").and_then(|v| v.as_array()) {
@@ -1997,12 +2026,7 @@ fn strip_ini_quotes_and_comments(raw: &str) -> String {
             return rest[..end].trim().to_string();
         }
     }
-    trimmed
-        .split(';')
-        .next()
-        .unwrap_or("")
-        .trim()
-        .to_string()
+    trimmed.split(';').next().unwrap_or("").trim().to_string()
 }
 
 fn inspect_git_ssl_cainfo(
@@ -2170,10 +2194,10 @@ fn inspect_python_ssl_cert_file(
         };
     }
 
-    let ssl_ok = ssl_cert_clean
-        .map(|p| ca_path_matches_root(Path::new(p), root_ca_path, expected_sha256));
-    let req_ok = req_bundle_clean
-        .map(|p| ca_path_matches_root(Path::new(p), root_ca_path, expected_sha256));
+    let ssl_ok =
+        ssl_cert_clean.map(|p| ca_path_matches_root(Path::new(p), root_ca_path, expected_sha256));
+    let req_ok =
+        req_bundle_clean.map(|p| ca_path_matches_root(Path::new(p), root_ca_path, expected_sha256));
 
     let any_trusted = ssl_ok == Some(true) || req_ok == Some(true);
     let any_mismatch = ssl_ok == Some(false) || req_ok == Some(false);
@@ -2288,10 +2312,7 @@ fn write_file_atomic(path: &Path, bytes: &[u8]) -> MyEnvResult<()> {
         )
     })?;
     fs::create_dir_all(parent).map_err(|e| {
-        MyEnvError::from_io(
-            format!("Failed creating directory {}", parent.display()),
-            e,
-        )
+        MyEnvError::from_io(format!("Failed creating directory {}", parent.display()), e)
     })?;
     validate_local_path_no_reparse(parent)?;
 
@@ -2377,9 +2398,9 @@ mod tests {
         });
         assert!(has_key_cert_sign_and_crl);
 
-        let validity_days =
-            (x509.validity().not_after.timestamp() - x509.validity().not_before.timestamp())
-                / 86_400;
+        let validity_days = (x509.validity().not_after.timestamp()
+            - x509.validity().not_before.timestamp())
+            / 86_400;
         assert!(
             (3649..=3652).contains(&validity_days),
             "Expected ~10-year Root CA validity, got {validity_days} days"
@@ -2392,8 +2413,7 @@ mod tests {
 
     #[test]
     fn issue_site_cert_generates_valid_san_leaf_signed_by_root_ca() {
-        let dir =
-            TempDirGuard(env::temp_dir().join(format!("myenv-ssl-site-{}", new_uuid_v4())));
+        let dir = TempDirGuard(env::temp_dir().join(format!("myenv-ssl-site-{}", new_uuid_v4())));
         let mgr = SslManager::new();
 
         let root = mgr.ensure_root_ca(&dir.0).unwrap();
@@ -2472,18 +2492,14 @@ mod tests {
 
     #[test]
     fn renew_all_site_certs_and_build_combined_ca_bundle() {
-        let dir =
-            TempDirGuard(env::temp_dir().join(format!("myenv-ssl-renew-{}", new_uuid_v4())));
+        let dir = TempDirGuard(env::temp_dir().join(format!("myenv-ssl-renew-{}", new_uuid_v4())));
         let mgr = SslManager::new();
 
         let root = mgr.ensure_root_ca(&dir.0).unwrap();
         let initial_a = mgr.issue_site_cert(&dir.0, "alpha.test", &[]).unwrap();
 
         let renewed = mgr
-            .renew_all_site_certs(
-                &dir.0,
-                &["alpha.test".to_string(), "beta.test".to_string()],
-            )
+            .renew_all_site_certs(&dir.0, &["alpha.test".to_string(), "beta.test".to_string()])
             .unwrap();
         assert_eq!(renewed.len(), 2);
         assert_eq!(renewed[0].domain, "alpha.test");
@@ -2513,8 +2529,7 @@ mod tests {
 
     #[tokio::test]
     async fn async_ssl_wrappers_serialize_mutations_cleanly() {
-        let dir =
-            TempDirGuard(env::temp_dir().join(format!("myenv-ssl-async-{}", new_uuid_v4())));
+        let dir = TempDirGuard(env::temp_dir().join(format!("myenv-ssl-async-{}", new_uuid_v4())));
         let mgr = SslManager::new();
 
         let root = mgr.ensure_root_ca_async(dir.0.clone()).await.unwrap();
@@ -2528,8 +2543,7 @@ mod tests {
 
     #[test]
     fn live_ca_trust_matrix_returns_all_six_runtimes_and_runtime_detectors_match() {
-        let dir =
-            TempDirGuard(env::temp_dir().join(format!("myenv-ssl-matrix-{}", new_uuid_v4())));
+        let dir = TempDirGuard(env::temp_dir().join(format!("myenv-ssl-matrix-{}", new_uuid_v4())));
         let certs_dir = dir.0.join("certs");
         let mgr = SslManager::new();
         let root = mgr.ensure_root_ca(&certs_dir).unwrap();
@@ -2634,8 +2648,21 @@ mod tests {
 
         // Windows reserved DOS device names MUST be rejected both bare and prefixed
         for reserved in [
-            "con", "CON", "con.test", "nul", "nul.test", "aux", "aux.test", "prn", "prn.test",
-            "com1", "com9", "com1.test", "lpt1", "lpt9", "lpt9.test",
+            "con",
+            "CON",
+            "con.test",
+            "nul",
+            "nul.test",
+            "aux",
+            "aux.test",
+            "prn",
+            "prn.test",
+            "com1",
+            "com9",
+            "com1.test",
+            "lpt1",
+            "lpt9",
+            "lpt9.test",
         ] {
             let err = validate_domain_name(reserved).unwrap_err();
             assert_eq!(
@@ -2726,9 +2753,8 @@ mod tests {
 
     #[test]
     fn list_site_certs_and_export_root_ca_cert_exports_only_public_crt() {
-        let dir = TempDirGuard(
-            env::temp_dir().join(format!("myenv-ssl-inventory-{}", new_uuid_v4())),
-        );
+        let dir =
+            TempDirGuard(env::temp_dir().join(format!("myenv-ssl-inventory-{}", new_uuid_v4())));
         let certs_dir = dir.0.join("certs");
         let export_dir = dir.0.join("exported");
         let mgr = SslManager::new();

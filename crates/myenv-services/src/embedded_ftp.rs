@@ -3,8 +3,7 @@ use crate::port_registry::{
 };
 use myenv_core::error::{ErrorCode, MyEnvError, MyEnvResult};
 use myenv_core::paths::{
-    is_metadata_reparse_or_symlink, is_windows_reserved_device_name,
-    validate_local_path_no_reparse,
+    is_metadata_reparse_or_symlink, is_windows_reserved_device_name, validate_local_path_no_reparse,
 };
 use myenv_core::utc_now_rfc3339;
 use serde::{Deserialize, Serialize};
@@ -166,13 +165,19 @@ impl EmbeddedFtpServer {
         let meta = fs::symlink_metadata(root_dir).map_err(|e| {
             MyEnvError::new(
                 ErrorCode::ErrPathOutsideAllowlist,
-                format!("FTP root directory '{}' does not exist: {e}", root_dir.display()),
+                format!(
+                    "FTP root directory '{}' does not exist: {e}",
+                    root_dir.display()
+                ),
             )
         })?;
         if !meta.is_dir() || is_metadata_reparse_or_symlink(&meta) {
             return Err(MyEnvError::new(
                 ErrorCode::ErrPathOutsideAllowlist,
-                format!("FTP root '{}' must be a regular non-reparse directory", root_dir.display()),
+                format!(
+                    "FTP root '{}' must be a regular non-reparse directory",
+                    root_dir.display()
+                ),
             ));
         }
 
@@ -380,9 +385,17 @@ async fn handle_ftp_client(
 
         match verb.as_str() {
             "USER" => {
-                let display_user = if arg_raw.is_empty() { "anonymous" } else { arg_raw };
+                let display_user = if arg_raw.is_empty() {
+                    "anonymous"
+                } else {
+                    arg_raw
+                };
                 shared.log(format!("USER {display_user}"));
-                let _ = write_reply(&mut writer, "331 Anonymous/local dev login ok, send PASS\r\n").await;
+                let _ = write_reply(
+                    &mut writer,
+                    "331 Anonymous/local dev login ok, send PASS\r\n",
+                )
+                .await;
             }
             "PASS" => {
                 // Never log passwords
@@ -418,33 +431,43 @@ async fn handle_ftp_client(
             }
             "PWD" | "XPWD" => {
                 let display = format_virtual_path(&cwd_segments);
-                let _ = write_reply(&mut writer, &format!("257 \"{display}\" is current directory\r\n")).await;
+                let _ = write_reply(
+                    &mut writer,
+                    &format!("257 \"{display}\" is current directory\r\n"),
+                )
+                .await;
             }
             "CDUP" => {
                 cwd_segments.pop();
                 let display = format_virtual_path(&cwd_segments);
-                let _ = write_reply(&mut writer, &format!("250 Directory changed to {display}\r\n")).await;
+                let _ = write_reply(
+                    &mut writer,
+                    &format!("250 Directory changed to {display}\r\n"),
+                )
+                .await;
             }
-            "CWD" => match resolve_ftp_virtual_path(&shared.root_dir, &cwd_segments, arg_raw, false) {
-                Ok((new_segs, target_path)) => {
-                    if target_path.is_dir() {
-                        cwd_segments = new_segs;
-                        let display = format_virtual_path(&cwd_segments);
-                        shared.log(format!("CWD {display} -> 250"));
-                        let _ = write_reply(
-                            &mut writer,
-                            &format!("250 Directory changed to {display}\r\n"),
-                        )
-                        .await;
-                    } else {
-                        let _ = write_reply(&mut writer, "550 Not a directory\r\n").await;
+            "CWD" => {
+                match resolve_ftp_virtual_path(&shared.root_dir, &cwd_segments, arg_raw, false) {
+                    Ok((new_segs, target_path)) => {
+                        if target_path.is_dir() {
+                            cwd_segments = new_segs;
+                            let display = format_virtual_path(&cwd_segments);
+                            shared.log(format!("CWD {display} -> 250"));
+                            let _ = write_reply(
+                                &mut writer,
+                                &format!("250 Directory changed to {display}\r\n"),
+                            )
+                            .await;
+                        } else {
+                            let _ = write_reply(&mut writer, "550 Not a directory\r\n").await;
+                        }
+                    }
+                    Err(msg) => {
+                        shared.log(format!("CWD blocked: {msg}"));
+                        let _ = write_reply(&mut writer, &format!("550 {msg}\r\n")).await;
                     }
                 }
-                Err(msg) => {
-                    shared.log(format!("CWD blocked: {msg}"));
-                    let _ = write_reply(&mut writer, &format!("550 {msg}\r\n")).await;
-                }
-            },
+            }
             "PASV" => match TcpListener::bind(SocketAddr::from(([127, 0, 0, 1], 0))).await {
                 Ok(data_listener) => {
                     let port = data_listener.local_addr().map(|a| a.port()).unwrap_or(0);
@@ -462,21 +485,28 @@ async fn handle_ftp_client(
                         .await;
                 }
             },
-            "SIZE" => match resolve_ftp_virtual_path(&shared.root_dir, &cwd_segments, arg_raw, false) {
-                Ok((_, target_path)) => match fs::symlink_metadata(&target_path) {
-                    Ok(meta) if meta.is_file() && !is_metadata_reparse_or_symlink(&meta) => {
-                        let _ = write_reply(&mut writer, &format!("213 {}\r\n", meta.len())).await;
+            "SIZE" => {
+                match resolve_ftp_virtual_path(&shared.root_dir, &cwd_segments, arg_raw, false) {
+                    Ok((_, target_path)) => match fs::symlink_metadata(&target_path) {
+                        Ok(meta) if meta.is_file() && !is_metadata_reparse_or_symlink(&meta) => {
+                            let _ =
+                                write_reply(&mut writer, &format!("213 {}\r\n", meta.len())).await;
+                        }
+                        _ => {
+                            let _ = write_reply(&mut writer, "550 File not found\r\n").await;
+                        }
+                    },
+                    Err(msg) => {
+                        let _ = write_reply(&mut writer, &format!("550 {msg}\r\n")).await;
                     }
-                    _ => {
-                        let _ = write_reply(&mut writer, "550 File not found\r\n").await;
-                    }
-                },
-                Err(msg) => {
-                    let _ = write_reply(&mut writer, &format!("550 {msg}\r\n")).await;
                 }
-            },
+            }
             "LIST" | "NLST" => {
-                let target_arg = if arg_raw.starts_with('-') { "" } else { arg_raw };
+                let target_arg = if arg_raw.starts_with('-') {
+                    ""
+                } else {
+                    arg_raw
+                };
                 let resolved = if target_arg.is_empty() {
                     resolve_ftp_virtual_path(&shared.root_dir, &cwd_segments, "", false)
                 } else {
@@ -516,54 +546,66 @@ async fn handle_ftp_client(
                     }
                 }
             }
-            "RETR" => match resolve_ftp_virtual_path(&shared.root_dir, &cwd_segments, arg_raw, false) {
-                Ok((_, file_path)) => {
-                    let Ok(meta) = fs::symlink_metadata(&file_path) else {
-                        let _ = write_reply(&mut writer, "550 File not found\r\n").await;
-                        continue;
-                    };
-                    if !meta.is_file() || is_metadata_reparse_or_symlink(&meta) {
-                        let _ = write_reply(&mut writer, "550 Not a regular file\r\n").await;
-                        continue;
-                    }
-                    let Some(listener) = pasv_listener.take() else {
-                        let _ = write_reply(&mut writer, "425 Use PASV first\r\n").await;
-                        continue;
-                    };
-                    let _ = write_reply(
-                        &mut writer,
-                        &format!("150 Opening BINARY data connection ({} bytes)\r\n", meta.len()),
-                    )
-                    .await;
-                    match tokio::time::timeout(DATA_ACCEPT_TIMEOUT, listener.accept()).await {
-                        Ok(Ok((mut data_stream, _))) => match tokio::fs::File::open(&file_path).await {
-                            Ok(mut file) => {
-                                if tokio::io::copy(&mut file, &mut data_stream).await.is_ok() {
-                                    let _ = data_stream.shutdown().await;
-                                    shared.log(format!("RETR {arg_raw} -> 226"));
-                                    let _ = write_reply(&mut writer, "226 Transfer complete\r\n").await;
-                                } else {
-                                    let _ = write_reply(&mut writer, "426 Transfer aborted\r\n").await;
+            "RETR" => {
+                match resolve_ftp_virtual_path(&shared.root_dir, &cwd_segments, arg_raw, false) {
+                    Ok((_, file_path)) => {
+                        let Ok(meta) = fs::symlink_metadata(&file_path) else {
+                            let _ = write_reply(&mut writer, "550 File not found\r\n").await;
+                            continue;
+                        };
+                        if !meta.is_file() || is_metadata_reparse_or_symlink(&meta) {
+                            let _ = write_reply(&mut writer, "550 Not a regular file\r\n").await;
+                            continue;
+                        }
+                        let Some(listener) = pasv_listener.take() else {
+                            let _ = write_reply(&mut writer, "425 Use PASV first\r\n").await;
+                            continue;
+                        };
+                        let _ = write_reply(
+                            &mut writer,
+                            &format!(
+                                "150 Opening BINARY data connection ({} bytes)\r\n",
+                                meta.len()
+                            ),
+                        )
+                        .await;
+                        match tokio::time::timeout(DATA_ACCEPT_TIMEOUT, listener.accept()).await {
+                            Ok(Ok((mut data_stream, _))) => match tokio::fs::File::open(&file_path)
+                                .await
+                            {
+                                Ok(mut file) => {
+                                    if tokio::io::copy(&mut file, &mut data_stream).await.is_ok() {
+                                        let _ = data_stream.shutdown().await;
+                                        shared.log(format!("RETR {arg_raw} -> 226"));
+                                        let _ =
+                                            write_reply(&mut writer, "226 Transfer complete\r\n")
+                                                .await;
+                                    } else {
+                                        let _ =
+                                            write_reply(&mut writer, "426 Transfer aborted\r\n")
+                                                .await;
+                                    }
                                 }
+                                Err(_) => {
+                                    let _ = write_reply(&mut writer, "550 Failed opening file\r\n")
+                                        .await;
+                                }
+                            },
+                            _ => {
+                                let _ = write_reply(
+                                    &mut writer,
+                                    "425 Timed out accepting passive data connection\r\n",
+                                )
+                                .await;
                             }
-                            Err(_) => {
-                                let _ = write_reply(&mut writer, "550 Failed opening file\r\n").await;
-                            }
-                        },
-                        _ => {
-                            let _ = write_reply(
-                                &mut writer,
-                                "425 Timed out accepting passive data connection\r\n",
-                            )
-                            .await;
                         }
                     }
+                    Err(msg) => {
+                        shared.log(format!("RETR blocked: {msg}"));
+                        let _ = write_reply(&mut writer, &format!("550 {msg}\r\n")).await;
+                    }
                 }
-                Err(msg) => {
-                    shared.log(format!("RETR blocked: {msg}"));
-                    let _ = write_reply(&mut writer, &format!("550 {msg}\r\n")).await;
-                }
-            },
+            }
             "STOR" | "APPE" => {
                 if shared.read_only {
                     shared.log(format!("{verb} {arg_raw} blocked (read-only mode)"));
@@ -580,11 +622,9 @@ async fn handle_ftp_client(
                             let _ = write_reply(&mut writer, "425 Use PASV first\r\n").await;
                             continue;
                         };
-                        let _ = write_reply(
-                            &mut writer,
-                            "150 Ready to receive data connection\r\n",
-                        )
-                        .await;
+                        let _ =
+                            write_reply(&mut writer, "150 Ready to receive data connection\r\n")
+                                .await;
                         match tokio::time::timeout(DATA_ACCEPT_TIMEOUT, listener.accept()).await {
                             Ok(Ok((data_stream, _))) => {
                                 let mut limited = data_stream.take(MAX_FTP_UPLOAD_BYTES + 1);
@@ -596,14 +636,22 @@ async fn handle_ftp_client(
                                             "552 Exceeded maximum upload size\r\n",
                                         )
                                         .await;
-                                    } else if tokio::fs::write(&target_path, &payload).await.is_ok() {
-                                        shared.log(format!("{verb} {arg_raw} ({} B) -> 226", payload.len()));
-                                        let _ = write_reply(&mut writer, "226 Transfer complete\r\n").await;
+                                    } else if tokio::fs::write(&target_path, &payload).await.is_ok()
+                                    {
+                                        shared.log(format!(
+                                            "{verb} {arg_raw} ({} B) -> 226",
+                                            payload.len()
+                                        ));
+                                        let _ =
+                                            write_reply(&mut writer, "226 Transfer complete\r\n")
+                                                .await;
                                     } else {
-                                        let _ = write_reply(&mut writer, "550 Write failed\r\n").await;
+                                        let _ =
+                                            write_reply(&mut writer, "550 Write failed\r\n").await;
                                     }
                                 } else {
-                                    let _ = write_reply(&mut writer, "426 Transfer aborted\r\n").await;
+                                    let _ =
+                                        write_reply(&mut writer, "426 Transfer aborted\r\n").await;
                                 }
                             }
                             _ => {
@@ -800,7 +848,9 @@ fn build_directory_listing(dir_path: &Path, names_only: bool) -> String {
             out.push_str(&format!("{name}\r\n"));
         } else {
             let mode = if is_dir { "drwxr-xr-x" } else { "-rw-r--r--" };
-            out.push_str(&format!("{mode} 1 myenv myenv {size:>10} Jan 01 00:00 {name}\r\n"));
+            out.push_str(&format!(
+                "{mode} 1 myenv myenv {size:>10} Jan 01 00:00 {name}\r\n"
+            ));
         }
     }
     out

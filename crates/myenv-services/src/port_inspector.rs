@@ -38,8 +38,7 @@ mod u64_as_decimal_string {
             where
                 E: de::Error,
             {
-                u64::try_from(value)
-                    .map_err(|_| E::custom(format!("negative u64 value: {value}")))
+                u64::try_from(value).map_err(|_| E::custom(format!("negative u64 value: {value}")))
             }
 
             fn visit_str<E>(self, value: &str) -> Result<Self::Value, E>
@@ -439,7 +438,8 @@ mod win {
             dwHighDateTime: 0,
         };
         // SAFETY: `handle` is valid with `PROCESS_QUERY_LIMITED_INFORMATION`.
-        let ok = unsafe { GetProcessTimes(handle, &mut creation, &mut exit, &mut kernel, &mut user) };
+        let ok =
+            unsafe { GetProcessTimes(handle, &mut creation, &mut exit, &mut kernel, &mut user) };
         if ok != 0 {
             filetime_to_ns(creation)
         } else {
@@ -591,13 +591,14 @@ pub use win::{inspect_http_sys_suspects, inspect_live_tcp_ports};
 mod tests {
     use super::*;
     use crate::port_registry::{PortBandTag, PortOwnerKind, PORT_MYSQL};
-    use myenv_core::db::sqlite_runner::run_migrations_in_memory;
     use myenv_core::db::list_allocated_ports;
+    use myenv_core::db::sqlite_runner::run_migrations_in_memory;
     use std::net::TcpListener;
 
     #[test]
     fn live_tcp_inspector_detects_ephemeral_listener_with_current_pid() {
-        let listener = TcpListener::bind("127.0.0.1:0").expect("ephemeral loopback bind must succeed");
+        let listener =
+            TcpListener::bind("127.0.0.1:0").expect("ephemeral loopback bind must succeed");
         let bound_port = listener.local_addr().unwrap().port();
         let current_pid = std::process::id();
 
@@ -686,7 +687,11 @@ mod tests {
         ];
 
         let diagnoses = diagnose_port_conflicts(&registry, &live);
-        assert_eq!(diagnoses.len(), 3, "Unrelated ephemeral port 54321 should not conflict");
+        assert_eq!(
+            diagnoses.len(),
+            3,
+            "Unrelated ephemeral port 54321 should not conflict"
+        );
 
         let d80 = diagnoses.iter().find(|d| d.port == 80).unwrap();
         assert_eq!(d80.expected_owner_id.as_deref(), Some("web_server"));
@@ -728,11 +733,15 @@ mod tests {
 
         let db_rows = list_allocated_ports(&conn).unwrap();
         assert_eq!(db_rows.len(), written);
-        assert!(db_rows.iter().any(|r| r.port == php_port && r.owner_id == "php:8.4.5"));
+        assert!(db_rows
+            .iter()
+            .any(|r| r.port == php_port && r.owner_id == "php:8.4.5"));
         assert!(db_rows
             .iter()
             .any(|r| r.port == xdebug_port && r.owner_id == "php:8.4.5:xdebug"));
-        assert!(db_rows.iter().any(|r| r.port == 4040 && r.owner_id == "custom-api"));
+        assert!(db_rows
+            .iter()
+            .any(|r| r.port == 4040 && r.owner_id == "custom-api"));
 
         let loaded = GlobalPortRegistry::load_from_sqlite(&conn).unwrap();
         assert_eq!(loaded.list_allocations(), registry.list_allocations());
@@ -773,8 +782,8 @@ mod tests {
         );
         assert_eq!(json["startTimeNs"], "13440000000123456789");
 
-        let round_tripped: LivePortOwner =
-            serde_json::from_value(json).expect("LivePortOwner must deserialize from decimal string");
+        let round_tripped: LivePortOwner = serde_json::from_value(json)
+            .expect("LivePortOwner must deserialize from decimal string");
         assert_eq!(round_tripped.start_time_ns, precise_ns);
         assert_eq!(round_tripped, owner);
 
