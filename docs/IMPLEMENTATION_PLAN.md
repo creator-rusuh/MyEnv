@@ -1,8 +1,8 @@
 # Implementation Plan & Roadmap — MyEnv (v1.0 Clean Scope)
 
-**Versi Dokumen:** 1.5 (Phase 1 Architecture, Security & Design Freeze Sync)  
-**Tanggal:** 9 Desember 2026  
-**Status:** Rencana eksekusi bertahap (Phase 0 -> Phase 9) — **Phase 1 Design & Spec Freeze `PASS (GO)`**, menunggu persetujuan Owner untuk mulai menulis kode di Phase 2  
+**Versi Dokumen:** 1.6 (Phase 4 Implementation Sync)  
+**Tanggal:** 13 Desember 2026  
+**Status:** Rencana eksekusi bertahap (Phase 0 -> Phase 9) — **Phase 1 Design & Spec Freeze `PASS (GO)`**, **Phase 2 `DONE`**, **Phase 3 `DONE`**, **Phase 4 `DONE`** di branch `phase-4`; Phase 5 belum dimulai  
 **Dokumen Pendamping (SSOT):** [PRD.md](PRD.md) v1.4 · [ARCHITECTURE.md](ARCHITECTURE.md) v1.5 · [SERVICE_MANIFEST.md](SERVICE_MANIFEST.md) v1.3 · [USER_FLOW.md](USER_FLOW.md) v1.3 · [DESAIN.md](DESAIN.md) v1.5 · [design/tokens.css](../design/tokens.css) · [figcraft.connect.json](../figcraft.connect.json) (`69/69`) · [design/MyEnv-UI.figcraft](../design/MyEnv-UI.figcraft) (`42` layar)
 
 ---
@@ -111,6 +111,19 @@ flowchart LR
     P7 --> P8["Phase 8: Packaging (<25MB), Security Audit & Windows E2E"]
     P8 --> P9["Phase 9 (v2.0): Open Plugin Market & macOS/Linux"]
 ```
+
+### Status implementasi (per 13 Desember 2026)
+
+| Phase | Status | Bukti di repository |
+| --- | --- | --- |
+| Phase 0 — Bootstrap, single multi-call binary, Tailwind v4 | `DONE` | `Cargo.toml` (workspace), `src-tauri/src/main.rs`, `src/`, `design/tokens.css` |
+| Phase 1 — Privileged helper, port registry, supervisor, multi-runtime CA | `DONE` | `crates/myenv-helper/src/`, `crates/myenv-services/src/{port_registry,supervisor}.rs`, `crates/myenv-core/src/ssl.rs` |
+| Phase 2 — Service engine, core stack, PTY, CodeMirror 6 | `DONE` | `crates/myenv-services/src/{service_manager,driver,manifest}.rs`, `src-tauri/src/pty_manager.rs` |
+| Phase 3 — Sites, startup groups, `.myenv`, 6 portable DB | `DONE` | commit `93d3545`, `crates/myenv-services/src/{site_orchestrator,startup_groups,database_manager}.rs` |
+| Phase 4 — Custom modules non-shell, network tunnel, embedded DNS/FTP/HTTP, proxy secrets, QR | `DONE` | commit `5da6640`, `crates/myenv-services/src/{custom_modules,tunnel_manager,embedded_*}.rs`, `crates/myenv-core/src/{proxy_secrets,qr}.rs` |
+| Phase 5 — Unified Debug Hub, cron unprivileged, onboarding 3 langkah | `NEXT` | belum dimulai |
+
+Verification gate otomatis untuk Phase 0–4 ada di `.github/workflows/ci.yml` (tsc, vitest, `cargo fmt --check`, `cargo test --workspace`) dan dijalankan pada `windows-latest`.
 
 ### Phase 0 — Project bootstrap, Single Multi-Call Binary & Tailwind v4 foundation
 * **Tujuan:** Menyiapkan workspace Rust/Tauri v2 dengan **1 Single Multi-Call Binary (`myenv.exe`)**, frontend React 19 + Tailwind CSS v4 (`design/tokens.css`), font `.woff2` *self-hosted*, migrasi SQLite v1.5, dan komponen App Chrome sesuai `figcraft.connect.json`.
