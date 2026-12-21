@@ -1,4 +1,5 @@
 pub mod core_drivers;
+pub mod cron_output;
 pub mod custom_modules;
 pub mod database_manager;
 pub mod downloader;
