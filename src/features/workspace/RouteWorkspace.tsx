@@ -252,7 +252,7 @@ export function RouteWorkspace() {
           <Tabs
             value={debugTab}
             onValueChange={setDebugTab}
-            ariaLabel="Debug hub tabs"
+            ariaLabel={t('routes.debugTabsLabel')}
             items={[
               { id: 'logs', label: 'Logs' },
               { id: 'dumps', label: 'Dumps & SQL N+1' },
@@ -261,13 +261,7 @@ export function RouteWorkspace() {
           />
           <div className="pt-4">
             <CodeWellDark title={`Debug · ${debugTab}`}>
-              <bdi dir="ltr">
-                {debugTab === 'logs'
-                  ? 'Ring buffer ready · Tauri v2 Channel batching (32-50ms)'
-                  : debugTab === 'dumps'
-                    ? 'TCP :9912 + HTTP :9913 collector armed · N+1 threshold = 5'
-                    : 'Sandboxed Mailpit host (:8025) isolated from window.__TAURI__'}
-              </bdi>
+              <p role="status">{t(`routes.debugUnavailable.${debugTab}`)}</p>
             </CodeWellDark>
           </div>
         </section>
