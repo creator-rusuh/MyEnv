@@ -1,5 +1,7 @@
 pub mod config;
 pub mod config_patcher;
+#[cfg(feature = "sqlite-bundled")]
+pub mod cron_repository;
 pub mod db;
 pub mod dispatch;
 pub mod env_file;
