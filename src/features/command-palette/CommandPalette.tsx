@@ -23,6 +23,7 @@ export function CommandPalette() {
 
   const [query, setQuery] = useState('');
   const inputRef = useRef<HTMLInputElement | null>(null);
+  const dialogRef = useRef<HTMLDivElement | null>(null);
   const scrimRef = useRef<HTMLDivElement | null>(null);
   const pointerDownOnScrimRef = useRef(false);
 
@@ -34,6 +35,8 @@ export function CommandPalette() {
       return;
     }
 
+    const previousFocus =
+      document.activeElement instanceof HTMLElement ? document.activeElement : null;
     inputRef.current?.focus();
 
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -41,11 +44,41 @@ export function CommandPalette() {
         event.preventDefault();
         event.stopPropagation();
         closeDrawer();
+        return;
+      }
+
+      if (event.key === 'Tab' && dialogRef.current) {
+        const focusables = Array.from(
+          dialogRef.current.querySelectorAll<HTMLElement>(
+            'input:not([disabled]), button:not([disabled])',
+          ),
+        );
+        const first = focusables[0];
+        const last = focusables[focusables.length - 1];
+        if (!first || !last) {
+          event.preventDefault();
+          return;
+        }
+
+        const focusIsOutside = !dialogRef.current.contains(document.activeElement);
+        if (event.shiftKey && (document.activeElement === first || focusIsOutside)) {
+          event.preventDefault();
+          last.focus();
+        } else if (!event.shiftKey && (document.activeElement === last || focusIsOutside)) {
+          event.preventDefault();
+          first.focus();
+        }
       }
     };
 
     document.addEventListener('keydown', handleKeyDown, true);
-    return () => document.removeEventListener('keydown', handleKeyDown, true);
+    return () => {
+      document.removeEventListener('keydown', handleKeyDown, true);
+      // A command can open another drawer; don't steal focus from its contents.
+      if (useAppStore.getState().activeDrawer === 'none' && previousFocus?.isConnected) {
+        previousFocus.focus();
+      }
+    };
   }, [isOpen, closeDrawer]);
 
   const commands = useMemo<PaletteCommand[]>(() => {
@@ -137,6 +170,7 @@ export function CommandPalette() {
       }}
     >
       <div
+        ref={dialogRef}
         role="dialog"
         aria-modal="true"
         aria-label={t('palette.title')}
