@@ -2,11 +2,12 @@ use myenv_core::error::{ErrorCode, MyEnvError, MyEnvResult};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::fmt;
-use std::io::{BufRead, Write};
+use std::io::{BufRead, Read, Write};
 
 pub const JSONRPC_VERSION: &str = "2.0";
 pub const DEFAULT_MCP_ENDPOINT: &str = "http://127.0.0.1:7685/mcp";
 pub const MAX_STDIO_FRAME_BYTES: usize = 4 * 1024 * 1024; // 4 MiB DoS cap
+const MAX_STDIO_HEADER_BYTES: usize = 8 * 1024; // Total header bytes, including line endings
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(untagged)]
@@ -263,19 +264,45 @@ pub fn read_content_length_frame<R: BufRead>(
 ) -> MyEnvResult<Option<JsonRpcRequest>> {
     let mut content_length: Option<usize> = None;
     let mut header_line = String::new();
+    let mut header_bytes = 0;
 
     loop {
         header_line.clear();
-        let n = reader.read_line(&mut header_line)?;
-        if n == 0 {
-            return Ok(None);
+        // Limit each read before allocating: read_line alone can grow without bound if
+        // the peer never sends a newline. The extra byte detects an oversized header.
+        let remaining = MAX_STDIO_HEADER_BYTES - header_bytes;
+        let n = reader
+            .by_ref()
+            .take((remaining + 1) as u64)
+            .read_line(&mut header_line)?;
+        if n == 0 && header_bytes == 0 {
+            return Ok(None); // Clean EOF between frames.
         }
+        if n > remaining {
+            return Err(MyEnvError::new(
+                ErrorCode::ErrConfigSyntaxInvalid,
+                "MCP stdio frame headers exceed maximum allowed size",
+            ));
+        }
+        if n == 0 || !header_line.ends_with('\n') {
+            return Err(MyEnvError::new(
+                ErrorCode::ErrConfigSyntaxInvalid,
+                "Unexpected EOF in MCP stdio frame headers",
+            ));
+        }
+        header_bytes += n;
         let trimmed = header_line.trim();
         if trimmed.is_empty() {
             break;
         }
         if let Some((k, v)) = trimmed.split_once(':') {
             if k.trim().eq_ignore_ascii_case("Content-Length") {
+                if content_length.is_some() {
+                    return Err(MyEnvError::new(
+                        ErrorCode::ErrConfigSyntaxInvalid,
+                        "Duplicate Content-Length header in stdio frame",
+                    ));
+                }
                 let len = v.trim().parse::<usize>().map_err(|_| {
                     MyEnvError::new(
                         ErrorCode::ErrConfigSyntaxInvalid,
@@ -335,6 +362,41 @@ mod tests {
         let mut cursor = Cursor::new(buf);
         let framed = read_content_length_frame(&mut cursor).unwrap().unwrap();
         assert_eq!(framed, req);
+    }
+
+    #[test]
+    fn content_length_headers_are_bounded_and_fail_closed() {
+        let oversized = format!("X-Padding: {}", "a".repeat(MAX_STDIO_HEADER_BYTES));
+        assert!(read_content_length_frame(&mut Cursor::new(oversized)).is_err());
+
+        let many_headers = format!(
+            "{}\r\n",
+            "X: y\r\n".repeat(MAX_STDIO_HEADER_BYTES / 6 + 1)
+        );
+        assert!(read_content_length_frame(&mut Cursor::new(many_headers)).is_err());
+
+        let duplicate = "Content-Length: 2\r\ncontent-length: 2\r\n\r\n{}";
+        assert!(read_content_length_frame(&mut Cursor::new(duplicate)).is_err());
+        assert!(
+            read_content_length_frame(&mut Cursor::new("Content-Length: 2\r\n")).is_err()
+        );
+        assert!(read_content_length_frame(&mut Cursor::new("Content-Length: 2")).is_err());
+        assert!(read_content_length_frame(&mut Cursor::new("")).unwrap().is_none());
+    }
+
+    #[test]
+    fn content_length_frames_remain_sequential() {
+        let req = JsonRpcRequest::new(Some(JsonRpcId::Number(1)), "tools/list", None);
+        let mut buf = Vec::new();
+        write_content_length_frame(&mut buf, &req).unwrap();
+        write_content_length_frame(&mut buf, &req).unwrap();
+        let mut reader = Cursor::new(buf);
+        assert_eq!(
+            read_content_length_frame(&mut reader).unwrap(),
+            Some(req.clone())
+        );
+        assert_eq!(read_content_length_frame(&mut reader).unwrap(), Some(req));
+        assert!(read_content_length_frame(&mut reader).unwrap().is_none());
     }
 
     #[test]
