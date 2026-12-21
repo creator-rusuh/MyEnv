@@ -175,6 +175,12 @@
   "routes": {
     "phaseBadge": "Phase 0 shell ready",
     "previewNotice": "Browser preview mode active (Tauri IPC bridge uses safe local fallback).",
+    "debugTabsLabel": "Debug hub tabs",
+    "debugUnavailable": {
+      "logs": "Live logs are not available yet. No log stream is connected.",
+      "dumps": "Dumps and SQL query inspection are not available yet. No collector is connected.",
+      "mailpit": "The Mailpit view is not available yet. No webmail has been loaded."
+    },
     "descriptions": {
       "startup-groups": "Coordinate ordered multi-service groups, default stack launch, and port conflict checks.",
       "sites": "Manage local .test HTTPS sites, parked folders, myenv.json sync, and per-site runtime details.",
