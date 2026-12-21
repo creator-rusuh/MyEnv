@@ -175,6 +175,12 @@
   "routes": {
     "phaseBadge": "Shell Fase 0 siap",
     "previewNotice": "Mode pratinjau browser aktif (jembatan IPC Tauri memakai fallback lokal yang aman).",
+    "debugTabsLabel": "Tab pusat debug",
+    "debugUnavailable": {
+      "logs": "Log langsung belum tersedia. Belum ada aliran log yang terhubung.",
+      "dumps": "Pemeriksaan dump dan kueri SQL belum tersedia. Belum ada kolektor yang terhubung.",
+      "mailpit": "Tampilan Mailpit belum tersedia. Webmail belum dimuat."
+    },
     "descriptions": {
       "startup-groups": "Kelola grup multi-layanan berurutan, profil bawaan, dan deteksi konflik port.",
       "sites": "Kelola situs HTTPS .test lokal, folder parkir, sinkronisasi myenv.json, dan detail runtime per situs.",
